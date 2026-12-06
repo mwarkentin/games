@@ -31,6 +31,9 @@
   --struck: #2f4b58;
   --flare: #e2512a;
   --flare-glow: #ffc15e;
+  --smoke: rgba(58, 68, 74, 0.62);
+  --wisp: rgba(255, 255, 255, 0.7);
+  --murk: rgba(120, 145, 158, 0.5);
   --lamp: #f2b233;
   --lamp-edge: #c58a0c;
   --lamp-ink: #33260a;
@@ -67,6 +70,9 @@
     --struck: #47302a;
     --flare: #ff6a3c;
     --flare-glow: #ffd27a;
+    --smoke: rgba(172, 186, 192, 0.5);
+    --wisp: rgba(150, 180, 192, 0.2);
+    --murk: rgba(4, 10, 13, 0.5);
     --lamp: #f2b233;
     --lamp-edge: #a87608;
     --lamp-ink: #2b2008;
@@ -132,8 +138,14 @@ html[data-turn="mine"] .turn-tag { color: var(--good); }
   font: 600 15px/1.2 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft);
 }
 .tally { display: inline-flex; align-items: center; gap: 4px; }
-.tally i { display: block; height: 7px; border-radius: 4px 2px 2px 4px; background: var(--hull); }
-.tally i.down { background: var(--flare); opacity: 0.45; }
+.tally i { position: relative; display: block; height: 7px; border-radius: 4px 2px 2px 4px; background: var(--hull); }
+.tally i.down { background: var(--flare); background: color-mix(in srgb, var(--flare) 45%, transparent); }
+.tally i.down::after {
+  content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px;
+  background: var(--ink); transform: rotate(-14deg); transform-origin: 0 50%;
+}
+.tally i.now { animation: struck 0.9s ease-out; }
+.tally i.now::after { animation: strike 0.5s 0.5s ease-out backwards; }
 
 .board { display: grid; grid-template-columns: var(--label) auto; grid-template-rows: var(--label) auto; }
 .board .cols { grid-column: 2; display: grid; grid-template-columns: repeat(10, var(--cell)); }
@@ -154,6 +166,32 @@ html[data-turn="mine"] .turn-tag { color: var(--good); }
 .target .cell { background: var(--fog); cursor: pointer; }
 .target .cell:nth-child(7n + 3), .target .cell:nth-child(11n + 6) { background: var(--fog-2); }
 .target .cell:nth-child(5n + 1) { background: var(--fog-3); }
+/* And it drifts: two sheets of fog slide past under the squares, which let some of it show until they're cleared. */
+.target .grid { position: relative; isolation: isolate; }
+.target .grid::before, .target .grid::after {
+  content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 0; width: 200%; pointer-events: none;
+  background-repeat: repeat-x; background-size: 50% 100%;
+}
+.target .grid::before {
+  background-color: var(--fog);
+  background-image:
+    radial-gradient(ellipse 22% 24% at 24% 28%, var(--wisp), transparent),
+    radial-gradient(ellipse 26% 26% at 66% 70%, var(--wisp), transparent),
+    radial-gradient(ellipse 18% 10% at 50% 12%, var(--murk), transparent);
+  animation: drift 90s linear infinite;
+}
+.target .grid::after {
+  background-image:
+    radial-gradient(ellipse 24% 22% at 38% 62%, var(--murk), transparent),
+    radial-gradient(ellipse 22% 20% at 74% 34%, var(--wisp), transparent),
+    radial-gradient(ellipse 18% 16% at 26% 20%, var(--wisp), transparent);
+  animation: drift 140s linear infinite reverse;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .target .cell { background: color-mix(in srgb, var(--fog) 55%, transparent); }
+  .target .cell:nth-child(7n + 3), .target .cell:nth-child(11n + 6) { background: color-mix(in srgb, var(--fog-2) 55%, transparent); }
+  .target .cell:nth-child(5n + 1) { background: color-mix(in srgb, var(--fog-3) 55%, transparent); }
+}
 .target .cell:focus-visible { outline-offset: -3px; z-index: 2; }
 @media (hover: hover) {
   html[data-screen="battle"][data-turn="mine"] .target .cell:not(.miss):not(.hit):hover { box-shadow: inset 0 0 0 3px var(--lamp); }
@@ -190,13 +228,45 @@ html[data-screen="placing"] .fleet .cell.ship { cursor: grab; }
 @keyframes clear-fog { from { background-color: var(--fog); } }
 @keyframes ripple { 0% { transform: scale(0.2); opacity: 0; } 50% { opacity: 1; } 100% { transform: scale(1); } }
 @keyframes flare { 0% { transform: scale(2.6); opacity: 0; } 35% { opacity: 1; } 100% { transform: scale(1); } }
-@keyframes go-down { 0%, 100% { filter: none; } 40% { filter: brightness(1.7); } }
+@keyframes wreck { 0%, 45% { opacity: 0; } }
+@keyframes drift { to { transform: translateX(-50%); } }
+@keyframes smoke { 0% { transform: translate(0, 40%) scale(0.5); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translate(35%, -150%) scale(1.9); opacity: 0; } }
+@keyframes struck { 0% { background: var(--flare-glow); transform: scale(1.6); } }
+@keyframes strike { from { transform: rotate(-14deg) scaleX(0); } }
 .target .cell.fresh { animation: clear-fog 0.5s ease-out; }
 .cell.fresh.miss::after { animation: ripple 0.55s ease-out; }
 .cell.fresh.hit::after { animation: flare 0.45s ease-out; }
-.cell.sinking::before { animation: go-down 0.9s ease-in-out; }
+/* A ship just sunk: its wreck shows as the hull drawn over it goes under (see goDown). */
+.cell.sinking::before { animation: wreck 1.5s ease-in; }
+/* A square that's hit smokes for as long as its ship is afloat. */
+.cell .smoke { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.cell .smoke::before {
+  content: ""; position: absolute; left: 28%; top: 8%; width: 44%; height: 44%; border-radius: 50%;
+  background: radial-gradient(circle, var(--smoke) 0 35%, transparent 70%);
+  animation: smoke 2.6s linear infinite; animation-delay: inherit;
+}
+
+/* ---------- a shot in the air, and what it does where it lands ---------- */
+/* Drawn over the table, under the menu and its sheets, where nothing can be tapped. Each piece plays once and goes. */
+.fx { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.fx i { position: absolute; display: block; border-radius: 50%; }
+.fx .shell { background: #fff; box-shadow: 0 0 5px 2px var(--flare-glow), 0 0 12px 4px var(--flare); }
+.fx .tail { background: var(--flare-glow); }
+.fx .flash { background: radial-gradient(circle, #fff 0 16%, var(--flare-glow) 36%, var(--flare) 58%, transparent 70%); }
+.fx .shock { border: 2px solid var(--flare-glow); }
+.fx .ember { background: var(--flare-glow); box-shadow: 0 0 4px 1px var(--flare); }
+.fx .puff { background: radial-gradient(circle, var(--smoke) 0 38%, transparent 70%); }
+.fx .ring { border: 2px solid var(--ring); }
+.fx .plume { background: radial-gradient(ellipse at 50% 62%, #fff 0 28%, var(--ring) 52%, transparent 70%); }
+.fx .drop { background: var(--ring); }
+.fx .mist { background: radial-gradient(circle, var(--fog-3) 0 30%, transparent 68%); }
+.fx .hull { border-radius: 45% 14% 14% 45% / 50%; background: var(--hull); }
+.fx .hull.v { border-radius: 50% / 45% 45% 14% 14%; }
+.fx .bubble { border: 1.5px solid var(--ring); }
 @media (prefers-reduced-motion: reduce) {
-  .cell.fresh, .cell.fresh::after, .cell.sinking::before { animation: none; }
+  .cell.fresh, .cell.fresh::after, .cell.sinking::before, .tally i.now, .tally i.now::after { animation: none; }
+  .target .grid::before, .target .grid::after { animation: none; }
+  .cell .smoke::before { animation: none; opacity: 0.7; transform: translate(15%, -45%) scale(1.3); }
 }
 
 .lower { display: flex; gap: 14px; align-items: stretch; width: 100%; max-width: calc(var(--cell) * 10 + var(--label)); }
@@ -317,7 +387,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
   </header>
   <p class="says" id="says" role="status" aria-live="polite"></p>
   <div class="conn-note" id="connNote" hidden></div>
-  <main class="sea">
+  <main class="sea" id="sea">
     <section class="waters theirs" aria-labelledby="theirTitle">
       <h2><span id="theirTitle">Their waters</span><span class="tally" id="theirTally" role="img"></span></h2>
       <div class="board target" id="targetBoard"></div>
@@ -340,6 +410,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
     </div>
   </main>
 </div>
+<div class="fx" id="fx" aria-hidden="true"></div>
 
 <div class="layer" id="menu">
   <div class="card">
@@ -431,9 +502,11 @@ const store = {
 };
 const PREFS_KEY = 'fogbound.prefs', STATS_KEY = 'fogbound.stats', SAVE_KEY = 'fogbound.save', TOKEN_KEY = 'fogbound.token';
 const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+const fx = $('fx');   // where shots fly and land (see "A shot in the air")
 const finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)').matches : false;
-// #debug gives tests their hooks (window.__fog, at the end).
-const debug = location.hash === '#debug' ? { think: null } : null;
+// #debug gives tests their hooks (window.__fog, at the end). There a shot is in
+// the air for a blink, unless a test says how long.
+const debug = location.hash === '#debug' ? { think: null, flight: 40 } : null;
 
 // Only write what changed (see tests/page_changes.py).
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -724,6 +797,17 @@ const Sound = (() => {
       v.tone(240, 70, 1.1, 2.4, { type: 'sawtooth', gain: 0.05, attack: 0.3 });
       drips(v, 1.6, 2.8, 8);
     },
+    // Your gun: a thump, and the shell away.
+    launch: (v) => {
+      v.tone(560, 150, 0, 0.14, { type: 'triangle', gain: 0.36, attack: 0.003 });
+      v.tone(230, 70, 0, 0.16, { gain: 0.2, attack: 0.004 });
+      v.hiss(0, 0.26, 0.9, 900, 3200, { type: 'bandpass', attack: 0.008, q: 1 });
+    },
+    // Theirs coming in: a whistle that falls as it nears, loudest just before it lands.
+    whistle: (v) => {
+      v.tone(1900, 760, 0, 0.5, { gain: 0.15, attack: 0.42 });
+      v.tone(1912, 766, 0, 0.5, { type: 'triangle', gain: 0.07, attack: 0.42 });
+    },
     // A ship's horn, two notes: the battle's on. Each is a pair a shade apart, with the octave above to carry it.
     horn: (v) => {
       for (const [hz, at, len] of [[294, 0, 0.6], [233, 0.55, 0.95]]) {
@@ -898,6 +982,7 @@ function showSession(to, from) {
     const old = S.conn;
     S.conn = null;
     if (old) old.close();
+    dropInbox();
   }
   if (!Conn.is('off') && to !== 'room') Conn.go('off');
   renderMenu();
@@ -925,6 +1010,7 @@ function showScreen(to, from) {
     drag = null;
   }
   if (to === 'battle' || to === 'placing' || to === 'menu') { S.aim = null; S.event = ''; S.result = null; }
+  if (to === 'placing' || to === 'menu') fx.replaceChildren();   // nothing of the last battle hangs over this
   if (to === 'battle' && from === 'placing') Sound.horn();
   layout();
   renderAll();
@@ -1227,7 +1313,44 @@ function backToMenu(note = '') {
 }
 
 /* ---------- Messages from the room ---------- */
+// A shot shows in the air before the page learns what it did (out: yours,
+// in: theirs), and whatever the room says next waits behind it, so nothing on
+// screen runs ahead of the shell.
+const Flight = machine('flight', { none: ['out', 'in'], out: ['none'], in: ['none'] }, 'none');
+const inbox = [];
 function receive(m) {
+  inbox.push(m);
+  deliver();
+}
+function deliver() {
+  while (inbox.length && Flight.is('none')) {
+    const m = inbox.shift();
+    const ms = m.t === 'shot' && news(m) ? flightMs() : 0;
+    if (!ms) { handle(m); continue; }
+    Flight.go(m.by === S.you ? 'out' : 'in');
+    const at = Flight.seq;
+    launch(m, ms);
+    setTimeout(() => {
+      if (Flight.seq !== at) return;   // the game was left while it flew
+      Flight.go('none');
+      handle(m);
+      deliver();
+    }, ms);
+  }
+}
+// Whether a shot is one the page hasn't shown yet, in a battle it's following.
+function news(m) {
+  if (S.phase !== 'playing' || !Number.isInteger(m.cell) || m.cell < 0 || m.cell >= FOG.CELLS) return false;
+  return m.by === S.you ? !S.outgoing[m.cell] : !S.incoming.includes(m.cell);
+}
+// A game that's left takes with it whatever was still to come from it, a shot in the air included.
+function dropInbox() {
+  inbox.length = 0;
+  if (!Flight.is('none')) Flight.go('none');
+  fx.replaceChildren();
+}
+
+function handle(m) {
   switch (m.t) {
     case 'state': return onState(m);
     case 'shot': return onShot(m);
@@ -1340,6 +1463,7 @@ function onShot(m) {
   }
   followTurn();
   renderAll();
+  land(m, mine);
 }
 
 function shipNameAt(cell) {
@@ -1510,6 +1634,16 @@ function paint(cells, look) {
     if (el.className !== cls) el.className = cls;
     if ((el.dataset.part || '') !== part) el.dataset.part = part;
     if ((el.dataset.dir || '') !== dir) el.dataset.dir = dir;
+    // A square that's hit smokes until its ship goes down, each in its own time.
+    const smoking = cls.includes(' hit') && !cls.includes(' sunk');
+    const smoke = el.firstElementChild;
+    if (smoking && !smoke) {
+      const puff = document.createElement('i');
+      puff.className = 'smoke';
+      puff.setAttribute('aria-hidden', 'true');
+      puff.style.animationDelay = `${-((cell * 37) % 26) / 10}s`;
+      el.appendChild(puff);
+    } else if (!smoking && smoke) smoke.remove();
   });
 }
 
@@ -1536,7 +1670,7 @@ function renderTarget() {
     const tab = cell === focusAt ? 0 : -1;
     if (el.tabIndex !== tab) el.tabIndex = tab;
   });
-  renderTally($('theirTally'), FOG.FLEET.map((_, index) => S.sunk.some(([i]) => i === index)), 'their');
+  renderTally($('theirTally'), FOG.FLEET.map((_, index) => S.sunk.some(([i]) => i === index)), 'their', S.last.outSunk);
 }
 
 function renderFleet() {
@@ -1554,16 +1688,209 @@ function renderFleet() {
   paint(fleet.cells, look);
   const afloat = down.filter((d) => !d).length;
   setAttr(fleet.grid, 'aria-label', placing ? 'Your fleet, as arranged' : `Your waters: ${afloat} of ${FOG.FLEET.length} ships afloat, ${S.incoming.length} shots taken`);
-  renderTally($('myTally'), FOG.FLEET.map((_, index) => Boolean(down[index])), 'your');
+  renderTally($('myTally'), FOG.FLEET.map((_, index) => Boolean(down[index])), 'your', placing ? null : S.last.inSunk);
 }
 
-// A row of little hulls, one a ship, struck through once it's down.
-function renderTally(el, down, whose) {
+// A row of little hulls, one a ship, struck through once it's down: `now` is the one the last shot sank.
+function renderTally(el, down, whose, now) {
   if (!el.children.length) {
     for (const ship of FOG.FLEET) el.appendChild(document.createElement('i')).style.width = `${ship.size * 6}px`;
   }
-  down.forEach((d, i) => { if (el.children[i].classList.contains('down') !== d) el.children[i].classList.toggle('down', d); });
+  down.forEach((d, i) => {
+    const cls = d ? (now === i ? 'down now' : 'down') : '';
+    if (el.children[i].className !== cls) el.children[i].className = cls;
+  });
   setAttr(el, 'aria-label', `${down.filter((d) => !d).length} of ${whose} ${FOG.FLEET.length} ships afloat`);
+}
+
+/* ---------- A shot in the air, and what it does where it lands ---------- */
+// All of this is show. It's drawn from what the room has already said, over
+// the table where nothing can be tapped, and none of it runs with motion
+// reduced or the tab hidden: the squares still change, as they always did.
+const FLIGHT_MS = 460;
+const lively = () => !reduceMotion.matches && !document.hidden && typeof fx.animate === 'function';
+// How long a shot is in the air: no time at all when there's nothing to watch.
+function flightMs() {
+  if (!lively()) return 0;
+  return debug && debug.flight !== null ? debug.flight : FLIGHT_MS;
+}
+
+// The middle of a square on the screen, and how wide it is.
+function spot(el) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, size: r.width };
+}
+const px = (n) => `${n.toFixed(1)}px`;
+const frame = (x, y, scale = 1, opacity = 1, more = '') => ({ transform: `translate(${px(x)}, ${px(y)}) scale(${scale}) ${more}`, opacity });
+
+// One piece of an effect: a shape `w` by `h` that plays its frames once and is gone.
+function piece(cls, w, h, frames, ms, { delay = 0, easing = 'ease-out' } = {}) {
+  const el = document.createElement('i');
+  el.className = cls;
+  el.style.cssText = `left:${px(-w / 2)};top:${px(-h / 2)};width:${px(w)};height:${px(h)};opacity:0`;
+  fx.appendChild(el);
+  const run = el.animate(frames, { duration: ms, delay, easing });
+  run.onfinish = run.oncancel = () => el.remove();
+}
+
+// Where your shot comes from: the middle of one of your ships still afloat, a
+// different one from shot to shot. Theirs comes from somewhere in their fog.
+function gun(cell) {
+  const down = mySunk();
+  const afloat = myFleetCells().filter((_, index) => !down[index]);
+  const cells = afloat.length ? afloat[cell % afloat.length] : null;
+  return spot(cells ? fleet.cells[cells[cells.length >> 1]] : fleet.grid);
+}
+function outOfTheFog(cell) {
+  const r = target.grid.getBoundingClientRect();
+  return { x: r.left + r.width * (0.3 + ((cell * 7) % 10) / 25), y: r.top + r.height * (0.3 + ((cell * 3) % 10) / 25) };
+}
+
+// The shell, on its way for `ms`: it bows to one side (upwards, when it flies
+// across the screen), swells at the top of its arc and trails sparks.
+function launch(m, ms) {
+  const mine = m.by === S.you;
+  const to = spot((mine ? target : fleet).cells[m.cell]);
+  const from = mine ? gun(m.cell) : outOfTheFog(m.cell);
+  const u = Math.max(to.size, 16);
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const tall = Math.abs(dy) > Math.abs(dx);
+  const bow = Math.min(Math.hypot(dx, dy) * 0.22, 90);
+  const side = (from.x + to.x) / 2 < window.innerWidth / 2 ? 1 : -1;
+  const cx = (from.x + to.x) / 2 + (tall ? side * bow : 0), cy = (from.y + to.y) / 2 - (tall ? 0 : bow);
+  const path = (t, size, fade) => {
+    const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
+    // Theirs shows as it clears the fog.
+    return frame(a * from.x + b * cx + c * to.x, a * from.y + b * cy + c * to.y, size * (1 + 0.9 * Math.sin(Math.PI * t)), fade * (mine ? 1 : Math.min(1, t * 4)));
+  };
+  const steps = Array.from({ length: 13 }, (_, i) => i / 12);
+  piece('shell', u * 0.26, u * 0.26, steps.map((t) => path(t, 1, 1)), ms, { easing: 'linear' });
+  for (let k = 1; k <= 3; k++) {
+    piece('tail', u * 0.2, u * 0.2, steps.map((t) => path(t, 1 - k * 0.22, 0.7 - k * 0.18)), ms, { delay: ms * 0.07 * k, easing: 'linear' });
+  }
+  piece('flash', u * 1.5, u * 1.5, [frame(from.x, from.y, 0.3, mine ? 1 : 0.55), frame(from.x, from.y, 1, mine ? 0.8 : 0.4), frame(from.x, from.y, 1.3, 0)], 200);
+  if (mine) Sound.launch(); else Sound.whistle();
+}
+
+// The shot has landed, and the squares say what it found: now the show.
+function land(m, mine) {
+  if (!lively()) return;
+  const board = mine ? target : fleet;
+  const at = spot(board.cells[m.cell]);
+  const u = Math.max(at.size, 16);
+  if (mine) stir(m.cell, at, u);
+  if (!m.hit) return splash(at, u);
+  burst(at, u);
+  if (m.sunk) {
+    goDown(board, m, u);
+    jolt($('sea'), 7, 620);
+    buzz([70, 50, 140]);
+  } else {
+    jolt(board.grid.parentElement, 3, 260);
+    buzz(35);
+  }
+}
+
+// The fog round a square just cleared swirls away from it, and thins for a moment on the squares about it.
+function stir(cell, at, u) {
+  const row = Math.floor(cell / SIZE), col = cell % SIZE;
+  for (let r = Math.max(0, row - 1); r <= Math.min(SIZE - 1, row + 1); r++) {
+    for (let c = Math.max(0, col - 1); c <= Math.min(SIZE - 1, col + 1); c++) {
+      const near = r * SIZE + c;
+      if (near !== cell && !S.outgoing[near]) target.cells[near].animate([{ opacity: 1 }, { opacity: 0.5, offset: 0.3 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+    }
+  }
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + cell, far = u * 1.5;
+    piece('mist', u * 1.1, u * 1.1, [
+      frame(at.x, at.y, 0.5, 0.9),
+      frame(at.x + Math.cos(a + 0.7) * far * 0.6, at.y + Math.sin(a + 0.7) * far * 0.6, 1.1, 0.6),
+      frame(at.x + Math.cos(a + 1.5) * far, at.y + Math.sin(a + 1.5) * far, 1.7, 0),
+    ], 650 + k * 40);
+  }
+}
+
+// A miss: a column of water, rings that spread over the squares about it, and spray.
+function splash(at, u) {
+  const tall = u * 1.7;
+  piece('plume', u * 0.7, tall, [
+    { transform: `translate(${px(at.x)}, ${px(at.y - tall * 0.05)}) scale(0.5, 0.1)`, opacity: 0.9 },
+    { transform: `translate(${px(at.x)}, ${px(at.y - tall * 0.45)}) scale(1, 1)`, opacity: 1, offset: 0.3 },
+    { transform: `translate(${px(at.x)}, ${px(at.y - tall * 0.3)}) scale(1.3, 0.6)`, opacity: 0.6, offset: 0.65 },
+    { transform: `translate(${px(at.x)}, ${px(at.y - tall * 0.05)}) scale(1.6, 0.15)`, opacity: 0 },
+  ], 620);
+  [2.7, 2.0, 1.4].forEach((wide, k) => {
+    piece('ring', u, u, [frame(at.x, at.y, 0.2, 0.9), frame(at.x, at.y, wide, 0)], 760, { delay: k * 120 });
+  });
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + 0.4, far = u * (0.8 + (k % 3) * 0.3);
+    piece('drop', u * 0.15, u * 0.15, [
+      frame(at.x, at.y, 1, 1),
+      frame(at.x + Math.cos(a) * far * 0.6, at.y + Math.sin(a) * far * 0.6 - u * 0.9, 1, 1),
+      frame(at.x + Math.cos(a) * far, at.y + Math.sin(a) * far, 0.6, 0),
+    ], 520 + (k % 3) * 60, { delay: 60 });
+  }
+}
+
+// A hit: a flash, a ring of shock, embers thrown out and smoke going up.
+function burst(at, u, { big = 1, delay = 0 } = {}) {
+  piece('flash', u * 2.3 * big, u * 2.3 * big, [frame(at.x, at.y, 0.2, 1), frame(at.x, at.y, 1, 0.95), frame(at.x, at.y, 1.25, 0)], 340, { delay });
+  piece('shock', u, u, [frame(at.x, at.y, 0.3, 0.9), frame(at.x, at.y, 2.5 * big, 0)], 440, { delay });
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + 0.3, far = u * (1.1 + (k % 3) * 0.45) * big;
+    piece('ember', u * 0.13, u * 0.13, [
+      frame(at.x, at.y, 1.4, 1),
+      frame(at.x + Math.cos(a) * far * 0.75, at.y + Math.sin(a) * far * 0.75 - u * 0.25, 1, 1),
+      frame(at.x + Math.cos(a) * far, at.y + Math.sin(a) * far + u * 0.3, 0.4, 0),
+    ], 520 + (k % 4) * 60, { delay });
+  }
+  for (let k = 0; k < 3; k++) {
+    const lean = (k - 1) * u * 0.35;
+    piece('puff', u, u, [
+      frame(at.x, at.y, 0.5, 0),
+      frame(at.x + lean * 0.5, at.y - u * 0.6, 1.1, 0.85),
+      frame(at.x + lean, at.y - u * 1.5, 1.9, 0),
+    ], 950 + k * 120, { delay: delay + 90 + k * 80, easing: 'linear' });
+  }
+}
+
+// A ship going down: its hull shows whole, heels over and slides under, with
+// more of it blowing as the sound does, and bubbles where it went.
+function goDown(board, m, u) {
+  const [index, ...ship] = m.sunk;
+  const cells = fogShipCells(ship, FOG.FLEET[index].size);
+  if (!cells) return;
+  const first = spot(board.cells[cells[0]]), last = spot(board.cells[cells.at(-1)]);
+  const across = Boolean(ship[2]);
+  const x = (first.x + last.x) / 2, y = (first.y + last.y) / 2;
+  const long = (across ? last.x - first.x : last.y - first.y) + first.size * 0.86, wide = first.size * 0.6;
+  piece(across ? 'hull' : 'hull v', across ? long : wide, across ? wide : long, [
+    frame(x, y, 1, 1),
+    frame(x, y, 1, 1, 'rotate(0deg)'),
+    frame(x + u * 0.05, y + u * 0.08, 0.96, 0.95, 'rotate(7deg)'),
+    frame(x + u * 0.12, y + u * 0.3, 0.8, 0, 'rotate(11deg)'),
+  ].map((f, i) => ({ ...f, offset: [0, 0.2, 0.55, 1][i] })), 1500, { easing: 'ease-in' });
+  const others = cells.filter((cell) => cell !== m.cell);
+  [others[0], others.at(-1)].forEach((cell, k) => {
+    if (cell !== undefined) burst(spot(board.cells[cell]), u, { big: k ? 0.9 : 1.2, delay: k ? 750 : 300 });
+  });
+  cells.forEach((cell, k) => {
+    const at = spot(board.cells[cell]);
+    for (let n = 0; n < 2; n++) {
+      const off = ((k * 5 + n * 7) % 9 - 4) * u * 0.06;
+      piece('bubble', u * 0.24, u * 0.24, [frame(at.x + off, at.y, 0.3, 0), frame(at.x + off, at.y - u * 0.15, 1, 0.9), frame(at.x + off * 1.5, at.y - u * 0.4, 1.5, 0)], 620, { delay: 900 + k * 90 + n * 260 });
+    }
+  });
+}
+
+// The table takes the blow: a jolt from side to side, harder for a ship going down.
+function jolt(el, far, ms) {
+  el.animate([0, -1, 0.8, -0.6, 0.4, -0.2, 0].map((by) => ({ transform: `translateX(${px(by * far)})` })), { duration: ms, easing: 'ease-out' });
+}
+// And phones that can, buzz. (iPhones can't: Safari has no vibration.)
+function buzz(pattern) {
+  if (typeof navigator.vibrate !== 'function') return;
+  try { navigator.vibrate(pattern); } catch { /* not allowed just now */ }
 }
 
 function describeShip(index) {
@@ -1588,7 +1915,7 @@ function renderStatus() {
   } else if (Screen.is('battle', 'ending')) {
     tag = Turn.is('mine') ? 'Your turn' : Turn.is('sent') ? 'Firing…' : Turn.is('theirs') ? (solo() ? "Computer's turn" : "Friend's turn") : 'Fogbound';
     if (Screen.is('ending')) tag = S.winner === S.you ? 'Fleet sunk!' : 'Your fleet is sunk';
-    says = S.event || (Turn.is('mine') ? 'Call a square in their waters.' : solo() ? 'The computer is choosing…' : "Waiting for your friend's shot.");
+    says = S.event || (Turn.is('mine') ? 'Call a square in their waters.' : Turn.is('sent') ? 'Your shot is on its way…' : solo() ? 'The computer is choosing…' : "Waiting for your friend's shot.");
   } else if (Screen.is('over')) {
     const won = S.winner === S.you;
     tag = won ? 'You won!' : 'You lost';
@@ -1861,12 +2188,14 @@ renderAll();
 
 // #debug: hooks for tests. state() is the game as the page knows it; enemy()
 // the computer's ships' squares, in a game against it; think(ms) how long the
-// computer takes; script(cells) its next shots; pick() a shot it would fire;
+// computer takes; flight(ms) how long a shot is in the air (null: as long as
+// it really is); script(cells) its next shots; pick() a shot it would fire;
 // sounds() how loud each sound is, rendered offline.
 if (debug) {
   window.__fog = {
     state: () => ({
       screen: Screen.state, turn: Turn.state, session: Session.state, conn: Conn.state, overlay: Overlay.state,
+      flight: Flight.state, queued: inbox.length,
       phase: S.phase, you: S.you, code: S.code, fleet: S.fleet.map((ship) => ship.slice()), ready: S.ready, sel: S.sel,
       incoming: S.incoming.slice(), outgoing: S.outgoing.slice(), sunk: S.sunk.map((ship) => ship.slice()),
       aim: S.aim, winner: S.winner, shots: shotsFired(), level: S.level, quick: quickFire(), stats,
@@ -1874,6 +2203,7 @@ if (debug) {
     cells: (ships) => fogFleetCells(ships),
     enemy: () => (S.conn instanceof SoloRoom && S.conn.boards ? fogFleetCells(S.conn.boards[1].ships) : null),
     think: (ms) => { debug.think = ms; },
+    flight: (ms) => { debug.flight = ms; },
     script: (cells) => { if (S.conn instanceof SoloRoom) S.conn.script.push(...cells); },
     sounds: () => Sound.levels(),
     place: (ships) => { if (arranging() && fogFleetCells(ships)) { S.fleet = ships.map((ship) => ship.slice()); renderAll(); } },

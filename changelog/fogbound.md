@@ -9,3 +9,10 @@
   waits for whoever drops out, and the loser fires first in the next one.
 - On a phone a tap aims and a second tap fires, so a slip of the thumb costs
   nothing. With a keyboard, arrows aim and Enter fires.
+- Every shot flies over before it lands. A miss throws up a column of water,
+  a hit bursts and leaves the square smoking, and a ship that's sunk heels
+  over and slides under while the table shakes. The fog drifts, and swirls
+  away from each shot. Phones that can, buzz on a hit. With reduced motion
+  on, shots just land.
+- Sound: a splash for a miss, an explosion for a hit and a bigger one for a
+  sinking, a gun for your shot and a whistle for theirs coming in.

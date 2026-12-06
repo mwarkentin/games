@@ -237,6 +237,7 @@ The machines each page keeps:
 | | `turn` (whose shot it is; sent is yours, on its way) | none, mine, sent, theirs |
 | | `session` (what the page plays through) | none, joining, solo, room |
 | | `conn` (a room's WebSocket) | off, connecting, open, retrying |
+| | `flight` (a shot in the air; out is yours, in theirs) | none, out, in |
 | `war.html` | `screen` | menu, lobby, table, ending, over |
 | | `overlay` (what covers the screen) | none, pause, invite, styles, history |
 | | `session` (what the page plays through) | none, joining, solo, room |
@@ -794,6 +795,13 @@ of its own, the same codes and `?room=<code>` invite links, and a token in
 - A shot on its way (`turn` is `sent`) is given up on only when the socket
   that carried it has gone: the room sends its state for other reasons too,
   and one arriving first mustn't hand the turn back for a second shot.
+- A shot is shown in the air before the page acts on its answer (`flight`),
+  and whatever the room says next waits its turn behind it, so nothing on
+  screen runs ahead of the shell. A game that's left drops what was waiting.
+  It's all show, drawn in `#fx` from what the room already said: with
+  reduced motion, or the tab hidden, a shot just lands. In `#debug` a flight
+  is a blink, and `__fog.flight(ms)` sets it; a test that stops the clock to
+  hold a shot in the air can't use `wait_for_function`, which polls on it.
 - Game tests fake a room with `tests/fake_fogbound_room.py`, which plays the
   friend from the test (`friend()`); see `tests/test_fogbound_rooms.py`.
 
