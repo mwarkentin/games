@@ -4,7 +4,8 @@ A [Cloudflare Worker](https://developers.cloudflare.com/workers/) with a
 [D1](https://developers.cloudflare.com/d1/) (SQLite) database that stores
 global high scores for the games, and a
 [Durable Object](https://developers.cloudflare.com/durable-objects/) per
-room for War's multiplayer games (see [War rooms](#war-rooms)). The account
+room for War's multiplayer games (see [War rooms](#war-rooms)) and for
+Fogbound's (see [Fogbound rooms](#fogbound-rooms)). The account
 is on Workers Paid ($5 a month), for Letterfield's survey (see SURVEY.md); the
 leaderboard alone uses a handful of requests and database rows per game
 played.
@@ -266,6 +267,68 @@ first, which flops when time runs out). WebSocket
 messages from pages count as one request per 20. A busy evening of games is
 well within the plan's included usage.
 
+## Fogbound rooms
+
+`fogbound.html` plays a friend through rooms of two. `src/fogbound.js` holds
+the `FogboundRoom` Durable Object class, one per room, which keeps both
+fleets and each player's WebSocket and answers every shot. A page is only
+ever told its own fleet, what its shots found and the ships it has sunk, so
+nobody can read the other fleet out of their browser.
+
+```
+POST /v1/fogbound/rooms
+  → 201 {"code": "K7QP"}
+  → 429 for more than 20 new rooms in an hour from one IP address
+        (counted together with War's)
+
+GET  /v1/fogbound/rooms/K7QP
+  → 200 {"code", "phase": "placing" | "playing" | "over", "players", "full"}
+  → 404 {"error": "unknown room"}
+
+GET  /v1/fogbound/rooms/K7QP  (Upgrade: websocket)  joins the room
+```
+
+Both writes and the WebSocket need an origin in `ALLOWED_ORIGINS`. Over the
+WebSocket, pages send JSON messages:
+
+| Message | Means |
+| --- | --- |
+| `{"t":"hello","token"}` | take a seat, or take yours back with the same token (one token a socket) |
+| `{"t":"place","ships"}` | set your fleet: five ships as `[row, column, across]`, in the fleet's order. Once both are set, the game begins |
+| `{"t":"lift"}` | take your fleet back to rearrange it, while the other player is still arranging theirs |
+| `{"t":"fire","cell"}` | fire at a square (`row * 10 + column`), on your turn |
+| `{"t":"again"}` | after a game, set up another: both fleets come off the grid |
+| `{"t":"leave"}` | give up your seat, and a game in progress with it |
+
+and the room sends:
+
+| Message | Means |
+| --- | --- |
+| `{"t":"state", ...}` | the room as this player may see it: `phase`, `you` (your seat), `seats` (`taken`, `online`, `ready` for each), `turn`, `first`, `winner`, `left` (the seat that gave the game up, if one did), `games`, your `fleet`, `incoming` (squares of yours fired at), `outgoing` (`shots` as `[cell, hit]`, and the ships you've `sunk`) and, once the game is over, `reveal` (the other fleet). Sent on joining and whenever the room changes other than by a shot |
+| `{"t":"shot","by","cell","hit","sunk","turn","winner"}` | a shot and what it did; `sunk` is `[place in the fleet, row, column, across]` when it sank a ship |
+| `{"t":"error","error"}` | a message the room refused; with `"full": true`, there's no seat for you, and the socket closes with 4003 |
+
+A room is for two: a third player is turned away, and so is anyone new
+while a game is in progress or just over, until the players in it set up
+another. An unknown room closes the socket with 4004. Who fires first in a
+room's first game is random, and the loser fires first in the next. There's
+no clock: a game waits for whoever's turn it is, and a player who drops off
+takes their seat back when they reconnect. Leaving mid-game gives it to the
+other player. A room deletes itself once nobody has used it for six hours
+and nobody is connected.
+
+**States.** A room is `absent`, `placing`, `playing` or `over`, and makes
+only the moves listed in `ROOM_MOVES` in `src/fogbound.js`, all through one
+function, `go()`. `ROOM_MESSAGES` says which messages it takes in each.
+
+The rules are `js/fogbound/core.js` at the top of the repo, which
+`src/fogbound.js` imports for rooms and `fogbound.html` for games against
+the computer, so the two play by the same rules.
+
+**Cost.** Rooms are SQLite-backed Durable Objects, as `wrangler.toml`'s
+migration asks. A room writes its storage once per shot, at most a hundred
+a side in a game, and hibernates between them.
+
 ## Setup
 
 The Cloudflare side is managed with OpenTofu in mwarkentin/infra
@@ -414,7 +477,7 @@ and open
 `http://localhost:8000/funnels-and-buckets.html?leaderboard=http://localhost:8787`
 (or `doodle-chomp.html` or `air-traffic-controller.html` with the same
 query), or `http://localhost:8000/war.html?rooms=http://localhost:8787` for
-War rooms. `wrangler dev` runs the Durable Objects locally too.
+War rooms (`fogbound.html` with the same query for Fogbound's). `wrangler dev` runs the Durable Objects locally too.
 `ALLOWED_ORIGINS` in `wrangler.toml` already allows `localhost:8000`.
 
 Tests run with Node's built-in test runner against a real SQLite database

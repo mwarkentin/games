@@ -40,3 +40,4 @@ Some useful tools live next door at
 ## Strategy
 
 - [Air Traffic Controller](https://games.michaelwarkentin.com/air-traffic-controller): keep aircraft separated while you land arrivals and hand off departures, a remake of the 1985 DOS game
+- [Fogbound](https://games.michaelwarkentin.com/fogbound): hide a fleet in the fog and trade shots square by square to sink the other side's first, against the computer or a friend sharing a room code

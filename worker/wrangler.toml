@@ -50,6 +50,12 @@ migrations_dir = "migrations-log"
 name = "WAR_ROOMS"
 class_name = "WarRoom"
 
+# Fogbound rooms: one Durable Object per room, holding both players' fleets
+# and their WebSockets (see src/fogbound.js).
+[[durable_objects.bindings]]
+name = "FOGBOUND_ROOMS"
+class_name = "FogboundRoom"
+
 # Letterfield's shared survey: one Durable Object per sector of the map and
 # one Atlas for the world's totals, each with its own SQLite storage. See
 # SURVEY.md.
@@ -90,6 +96,10 @@ new_sqlite_classes = ["Guild"]
 [[migrations]]
 tag = "v4"
 new_sqlite_classes = ["Player"]
+
+[[migrations]]
+tag = "v5"
+new_sqlite_classes = ["FogboundRoom"]
 
 # Letterfield's survey limits each player's address, hashed with IP_SALT,
 # across every sector (see "Bots" in SURVEY.md). Counts are kept per
@@ -169,6 +179,10 @@ migrations_dir = "migrations-log"
 [[previews.durable_objects.bindings]]
 name = "WAR_ROOMS"
 class_name = "WarRoom"
+
+[[previews.durable_objects.bindings]]
+name = "FOGBOUND_ROOMS"
+class_name = "FogboundRoom"
 
 [[previews.durable_objects.bindings]]
 name = "SECTORS"
