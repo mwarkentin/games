@@ -143,6 +143,8 @@ html:not([data-session="room"]) #emoteSwitch { display: none; }
   border: 0; border-radius: 10px; background: transparent; color: var(--ink);
 }
 .emote-tray button:active { background: var(--fog); }
+/* The open tray lies over the line of words, which is longer than it some of the time: they step out of sight till it shuts, rather than poke out round it. Still there for a screen reader. */
+.hud:has(#emoteBtn[aria-expanded="true"]) + .says { color: transparent; }
 @media (hover: hover) {
   .emote-tray button:hover { background: var(--fog-3); }
 }
@@ -186,6 +188,7 @@ html:not([data-screen="placing"]) .mine .emote-pop .emote-art { width: 19px; hei
 @media (min-width: 760px), (orientation: landscape) and (max-height: 520px) {
   .emotes { position: relative; top: auto; }
   html[data-session="room"]:not([data-screen="menu"]) .says { padding-right: 0; }
+  .hud:has(#emoteBtn[aria-expanded="true"]) + .says { color: var(--ink-soft); }
   html:not([data-screen="placing"]) .mine .emote-pop { top: -19px; width: 30px; height: 30px; }
   html:not([data-screen="placing"]) .mine .emote-pop .emote-art { width: 21px; height: 21px; }
 }

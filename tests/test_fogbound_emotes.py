@@ -568,6 +568,11 @@ def test_on_a_phone_the_tray_and_the_emotes_cover_nothing_thats_played_on(page: 
     page.locator("#emoteBtn").tap()
     expect(page.locator("#emoteTray")).to_be_visible()
     clear_of("#emoteTray", placing)
+    # The line of words it lies over steps out of sight, rather than poke out round it, and is still read out.
+    words = "getComputedStyle(document.getElementById('says')).color"
+    assert overlap(box(page, "#emoteTray"), box(page, "#says"))
+    assert page.evaluate(words) == "rgba(0, 0, 0, 0)"
+    assert page.locator("#says").inner_text().strip()
     for emote in EMOTES:  # each big enough for a thumb
         size = box(page, f"#emoteTray button[data-emote={emote}]")
         assert size["width"] >= 40 and size["height"] >= 44, (emote, size)
@@ -575,6 +580,7 @@ def test_on_a_phone_the_tray_and_the_emotes_cover_nothing_thats_played_on(page: 
     page.locator("#emoteTray button[data-emote=ahoy]").tap()
     assert fake.wait_for(page, "emote") == [{"t": "emote", "id": "ahoy"}]
     expect(page.locator("#emoteTray")).to_be_hidden()
+    assert page.evaluate(words) != "rgba(0, 0, 0, 0)"
     friend.emote("ahoy")
     expect(page.locator("#friendEmote .emote-pop")).to_be_visible()
     clear_of(".mine .emote-pop", placing)
