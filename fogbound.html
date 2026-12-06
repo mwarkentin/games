@@ -294,6 +294,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
 .switch[aria-pressed="true"] { background: var(--panel); border-color: var(--ink-soft); }
 .switch::before { content: "○ "; }
 .switch[aria-pressed="true"]::before { content: "● "; color: var(--good); }
+.switch:disabled { opacity: 0.5; }
 .switch.plain { flex-grow: 0; text-decoration: underline; }
 .switch.plain::before { content: none; }
 .link-btn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font-size: 14px; }
@@ -366,6 +367,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
     </div>
     <div class="switches">
       <button class="switch" id="soundSwitch" type="button" aria-pressed="true">Sound</button>
+      <button class="switch" id="seaSwitch" type="button" aria-pressed="true">Sea sounds</button>
       <button class="switch" id="quickSwitch" type="button" aria-pressed="false">One tap fires</button>
       <button class="switch plain" id="helpBtn" type="button">How to play</button>
     </div>
@@ -379,6 +381,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
     <button class="btn primary" id="resumeBtn" type="button">Back to the game</button>
     <div class="switches">
       <button class="switch" id="soundSwitch2" type="button" aria-pressed="true">Sound</button>
+      <button class="switch" id="seaSwitch2" type="button" aria-pressed="true">Sea sounds</button>
       <button class="switch" id="quickSwitch2" type="button" aria-pressed="false">One tap fires</button>
     </div>
     <button class="btn" id="helpBtn2" type="button">How to play</button>
@@ -503,6 +506,7 @@ if (!LEVELS.some((l) => l.id === prefs.level)) prefs.level = 'captain';
 // touch screen a tap aims, and a second tap or the Fire button fires.
 const quickFire = () => (prefs.quick === null ? finePointer : Boolean(prefs.quick));
 const savePrefs = () => store.set(PREFS_KEY, prefs);
+if (typeof prefs.sea !== 'boolean') prefs.sea = true;   // the sea's sounds, apart from the rest (see The sea)
 
 function loadStats() {
   const stats = store.get(STATS_KEY, {}) || {};
@@ -749,7 +753,9 @@ const Sound = (() => {
         out = output(ctx);
       } catch (e) { ctx = null; }
     }
-    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (ctx && ctx.state !== 'running') ctx.resume().then(() => Sea.follow()).catch(() => {});
+    if (ctx) ctx.onstatechange = () => Sea.follow();   // the sea starts once the audio's running, and waits when it isn't
+    Sea.follow();
   }
   // Each sound plays now, or `after` seconds from now. Nothing sounds with
   // sound off, or in a tab nobody's looking at. A sound asked for as the audio
@@ -802,7 +808,220 @@ const Sound = (() => {
     }
     return got;
   }
-  return { wake, levels, ...Object.fromEntries(Object.keys(SOUNDS).map((name) => [name, play(name)])) };
+  // The audio that's running, and the way out of it, for the sea; null while there's none.
+  const running = () => (ctx && ctx.state === 'running' ? { ctx, out } : null);
+  return { wake, levels, running, output, ...Object.fromEntries(Object.keys(SOUNDS).map((name) => [name, play(name)])) };
+})();
+
+/* ---------- The sea ---------- */
+// What's heard between shots: swell coming and going, wind, water lapping at
+// the hull, a bell buoy somewhere off in the fog and, now and then, a ship's
+// horn a long way away. It's made in the page, with no audio files, and quiet
+// enough to sit under every shot. Every choice it makes comes from a seed (a
+// new one each time it starts), so one seed always gives the same sea, which
+// is how levels() can render it for tests.
+//
+// It has a switch of its own, under Sound: off, waiting (wanted, but there's
+// no audio yet, or nobody's looking at the tab) or playing.
+const Sea = (() => {
+  let now = null;   // the sea that's playing: { seed, sea, timer, written }, written being how many seconds of it are set down
+  let chosen = null;   // a seed a test has asked the next sea to start from
+  const seeded = (seed) => {
+    let s = seed >>> 0;
+    return () => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  // How loud a wash is over its length: up to `level` at `peak` of the way through, and away again, with no edges.
+  const swell = (level, peak) => Float32Array.from({ length: 65 }, (_, i) => {
+    const x = i / 64, y = x < peak ? x / peak : (1 - x) / (1 - peak);
+    return level * Math.sin((Math.PI / 2) * y) ** 2;
+  });
+  // A bell's partials: how far above its note, how loud beside it, and how many seconds each rings.
+  const BELL = [[1, 1, 2.6], [2, 0.45, 1.9], [2.76, 0.32, 1.4], [4.07, 0.16, 0.9], [5.43, 0.09, 0.6]];
+
+  // The sea, written into `to` from now on. Each kind of sound draws from a
+  // stream of its own, so the sea is the same however far ahead it's written:
+  // fill(until) adds everything that begins before `until` seconds in.
+  function sounds(c, to, seed) {
+    const stream = (n) => seeded((seed ^ Math.imul(n, 0x9e3779b1)) >>> 0);
+    const from = { hiss: stream(1), swell: stream(2), gust: stream(3), lap: stream(4), bell: stream(5), horn: stream(6) };
+    // Four seconds of hiss, which every wash plays from a place of its own: long enough that it's never heard coming round.
+    const buffer = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = from.hiss() * 2 - 1;
+    const start = c.currentTime + 0.05;
+    const master = c.createGain(), far = c.createBiquadFilter();
+    master.gain.setValueAtTime(0, start);
+    master.gain.linearRampToValueAtTime(1.55, start + 2.5);   // it comes up out of nothing, to sit well under a splash
+    master.connect(to);
+    far.type = 'lowpass';   // what carries across water: the top's gone from the bell and the horn
+    far.frequency.value = 2600;
+    far.connect(master);
+    // Hiss through a filter, whose pitch moves through `hz` as its loudness swells and dies away.
+    const wash = (at, len, level, peak, type, q, hz, offset) => {
+      const src = c.createBufferSource(), filter = c.createBiquadFilter(), g = c.createGain(), t = start + at;
+      src.buffer = buffer;
+      src.loop = true;
+      filter.type = type;
+      filter.Q.value = q;
+      filter.frequency.setValueAtTime(hz[0], t);
+      hz.slice(1).forEach((f, i) => filter.frequency.exponentialRampToValueAtTime(f, t + (len * (i + 1)) / (hz.length - 1)));
+      g.gain.setValueCurveAtTime(swell(level, peak), t, len);
+      src.connect(filter).connect(g).connect(master);
+      src.start(t, offset * 4);
+      src.stop(t + len + 0.05);
+    };
+    const bellHz = 470 + stream(7)() * 110;   // one buoy, one note
+    const next = { swell: 0, gust: 0, lap: 1.5 + from.lap() * 2, bell: 5 + from.bell() * 9, horn: 26 + from.horn() * 40 };
+    return {
+      fill(until) {
+        // Swell: a body of water coming in, and the hiss of it running out a moment behind.
+        while (next.swell < until) {
+          const r = from.swell, len = 6.5 + r() * 3, size = 0.55 + r() * 0.45;
+          wash(next.swell, len, 0.2 * size, 0.42, 'lowpass', 0.5, [170, 380 + size * 300, 190], r());
+          wash(next.swell + len * 0.2, len * 0.8, 0.05 * size, 0.45, 'bandpass', 0.7, [2500 + r() * 900, 1500], r());
+          next.swell += 3.6 + r() * 2.4;   // the next is in before this one's out
+        }
+        // Wind: long gusts that overlap, each drifting to a pitch of its own.
+        while (next.gust < until) {
+          const r = from.gust, len = 11 + r() * 6;
+          wash(next.gust, len, 0.075 + r() * 0.04, 0.5, 'bandpass', 1.4, [430 + r() * 260, 400 + r() * 360], r());
+          next.gust += 5 + r() * 3;   // so there's always some wind
+        }
+        // Water at the hull: two or three small laps, close by.
+        while (next.lap < until) {
+          const r = from.lap;
+          let at = next.lap;
+          for (let n = 2 + Math.floor(r() * 2.5); n > 0; n--) {
+            wash(at, 0.3 + r() * 0.22, 0.032 * (0.55 + r() * 0.45), 0.28, 'bandpass', 1.6, [1400 + r() * 700, 800 + r() * 300], r());
+            at += 0.36 + r() * 0.3;
+          }
+          next.lap += 3.2 + r() * 4.2;
+        }
+        // The bell buoy: a stroke or three as it rocks, never quite in time.
+        while (next.bell < until) {
+          const r = from.bell;
+          let at = next.bell;
+          for (let n = 1 + Math.floor(r() * 2.6); n > 0; n--) {
+            const level = 0.016 + r() * 0.02, t = start + at;
+            for (const [above, beside, rings] of BELL) {
+              const osc = c.createOscillator(), g = c.createGain();
+              osc.frequency.value = bellHz * above;
+              g.gain.setValueAtTime(0.0001, t);
+              g.gain.exponentialRampToValueAtTime(level * beside, t + 0.006);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + rings);
+              osc.connect(g).connect(far);
+              osc.start(t);
+              osc.stop(t + rings + 0.05);
+            }
+            at += 0.9 + r() * 0.8;
+          }
+          next.bell += 13 + r() * 18;
+        }
+        // A ship's horn, far off: two low notes together, swelling and gone.
+        while (next.horn < until) {
+          const r = from.horn, t = start + next.horn, len = 2.4 + r() * 0.8, g = c.createGain();
+          g.gain.setValueCurveAtTime(swell(0.03 + r() * 0.012, 0.3), t, len);
+          g.connect(far);
+          for (const hz of [98, 147]) {
+            const osc = c.createOscillator(), soft = c.createBiquadFilter();
+            osc.type = 'sawtooth';
+            osc.frequency.value = hz;
+            soft.type = 'lowpass';
+            soft.frequency.value = 520;
+            osc.connect(soft).connect(g);
+            osc.start(t);
+            osc.stop(t + len + 0.05);
+          }
+          next.horn += 48 + r() * 50;
+        }
+      },
+      // It goes quickly, but not at a stroke.
+      hush() {
+        master.gain.cancelScheduledValues(c.currentTime);
+        master.gain.setTargetAtTime(0, c.currentTime, 0.12);
+        setTimeout(() => master.disconnect(), 900);
+      },
+    };
+  }
+
+  function play() {
+    const audio = Sound.running();
+    if (!audio) return;
+    const seed = chosen !== null ? chosen : Math.floor(Math.random() * 2 ** 32);
+    const sea = sounds(audio.ctx, audio.out, seed), began = audio.ctx.currentTime;
+    const playing = { seed, sea, timer: 0, written: 0 };
+    // Written ten seconds ahead, every couple of seconds, for as long as it plays.
+    const write = () => { playing.written = audio.ctx.currentTime - began + 10; sea.fill(playing.written); };
+    write();
+    playing.timer = setInterval(write, 2000);
+    now = playing;
+  }
+  function stop() {
+    if (!now) return;
+    clearInterval(now.timer);
+    now.sea.hush();
+    now = null;
+  }
+  const State = machine('sea', { off: ['waiting'], waiting: ['playing', 'off'], playing: ['waiting', 'off'] }, 'off', {
+    onMove(to, from) {
+      if (from === 'playing') stop();
+      if (to === 'playing') play();
+    },
+  });
+  // Brings the sea to where it should be: called when a switch is thrown,
+  // the audio starts or stops, or the tab is hidden or shown.
+  function follow() {
+    const wanted = prefs.sound && prefs.sea;
+    if (!wanted) { if (!State.is('off')) State.go('off'); return; }
+    if (State.is('off')) State.go('waiting');
+    const can = Boolean(Sound.running()) && !document.hidden;
+    if (can && State.is('waiting')) State.go('playing');
+    else if (!can && State.is('playing')) State.go('waiting');
+  }
+
+  // `secs` seconds of the sea from a seed, as it leaves the page, or as a
+  // small speaker gives it (nothing much under 500 Hz): the same every time.
+  async function render(seed, secs, small = false) {
+    const rate = 44100, c = new OfflineAudioContext(1, rate * secs, rate);
+    let to = c.destination;
+    if (small) {
+      for (let i = 0; i < 2; i++) {
+        const cut = c.createBiquadFilter();
+        cut.type = 'highpass';
+        cut.frequency.value = 500;
+        cut.connect(to);
+        to = cut;
+      }
+    }
+    sounds(c, Sound.output(c, to), seed).fill(secs);
+    return (await c.startRendering()).getChannelData(0);
+  }
+  // For tests: how loud that is at its loudest (over 150 ms) and over its
+  // quietest second once it has come up, the same through a small speaker,
+  // and each second's loudness, to tell one sea from another.
+  async function levels(seed, secs = 30) {
+    const measure = async (small) => {
+      const audio = await render(seed, secs, small), rate = audio.length / secs, span = Math.round(rate * 0.15);
+      let peak = 0, sum = 0, most = 0;
+      const each = new Array(secs).fill(0);
+      for (let i = 0; i < audio.length; i++) {
+        const power = audio[i] * audio[i];
+        peak = Math.max(peak, Math.abs(audio[i]));
+        sum += power - (i >= span ? audio[i - span] * audio[i - span] : 0);
+        most = Math.max(most, sum);
+        each[Math.floor(i / rate)] += power / rate;
+      }
+      const seconds = each.map((power) => Math.sqrt(power));
+      return { peak, loud: Math.sqrt(most / span), quiet: Math.min(...seconds.slice(4)), seconds };
+    };
+    const full = await measure(false), small = await measure(true);
+    return { peak: full.peak, loud: full.loud, quiet: full.quiet, small: small.loud, smallQuiet: small.quiet, seconds: full.seconds };
+  }
+  return { follow, levels, render, playing: () => (now ? { seed: now.seed, written: now.written } : null), choose: (seed) => { chosen = seed; } };
 })();
 
 /* ---------- The game, as the page knows it ---------- */
@@ -1673,6 +1892,8 @@ function renderMenu() {
 function renderSwitches() {
   for (const id of ['soundSwitch', 'soundSwitch2', 'soundBtn']) setAttr($(id), 'aria-pressed', String(prefs.sound));
   for (const id of ['quickSwitch', 'quickSwitch2']) setAttr($(id), 'aria-pressed', String(quickFire()));
+  // The sea is one of the sounds: with Sound off there's none to switch.
+  for (const id of ['seaSwitch', 'seaSwitch2']) { setAttr($(id), 'aria-pressed', String(prefs.sea)); setDisabled($(id), !prefs.sound); }
   setAttr($('soundBtn'), 'aria-label', prefs.sound ? 'Sound on' : 'Sound off');
   $('soundBtn').querySelector('.waves').toggleAttribute('hidden', !prefs.sound);
   $('soundBtn').querySelector('.mute').toggleAttribute('hidden', prefs.sound);
@@ -1771,7 +1992,11 @@ for (const id of ['soundSwitch', 'soundSwitch2', 'soundBtn']) {
     renderSwitches();
     Sound.wake();
     Sound.tick();
+    Sea.follow();
   });
+}
+for (const id of ['seaSwitch', 'seaSwitch2']) {
+  $(id).addEventListener('click', () => { prefs.sea = !prefs.sea; savePrefs(); renderSwitches(); Sea.follow(); });
 }
 for (const id of ['quickSwitch', 'quickSwitch2']) {
   $(id).addEventListener('click', () => { prefs.quick = !quickFire(); savePrefs(); renderSwitches(); });
@@ -1846,6 +2071,8 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
 }
 // A game against the computer waits while nobody's looking.
 document.addEventListener('visibilitychange', layout);
+document.addEventListener('visibilitychange', () => Sea.follow());   // nobody's listening to a hidden tab
+Sea.follow();
 
 /* ---------- Start ---------- */
 for (const ship of FOG.FLEET) {
@@ -1876,6 +2103,12 @@ if (debug) {
     think: (ms) => { debug.think = ms; },
     script: (cells) => { if (S.conn instanceof SoloRoom) S.conn.script.push(...cells); },
     sounds: () => Sound.levels(),
+    // The sea: sea() is the one playing ({ seed, written: seconds of it set down }) or null, and sea(seed)
+    // sets the seed the next one starts from. seaLevels(seed, secs) is how loud that sea is, second by second, and seaAudio(seed, secs) the
+    // sound itself, both rendered offline.
+    sea: (seed) => { if (seed !== undefined) Sea.choose(seed); return Sea.playing(); },
+    seaLevels: (seed, secs) => Sea.levels(seed, secs),
+    seaAudio: (seed, secs) => Sea.render(seed, secs),
     place: (ships) => { if (arranging() && fogFleetCells(ships)) { S.fleet = ships.map((ship) => ship.slice()); renderAll(); } },
     pick: (level, seen, seed) => {
       let s = seed >>> 0;

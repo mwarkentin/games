@@ -116,7 +116,9 @@ utilities; games live here so they get their own origin and their own rules.
   no audio files, and so can a piece composed for the game itself, like
   Letterfield's Lantern, whose notes are written into the page, or
   Hinterland, the one piece Letterfield plays in the wilds (Dripstone's cave
-  drips replace the music in the void). A generated
+  drips replace the music in the void), and Fogbound's sea (swell, wind, a
+  bell buoy), with a "Sea sounds" switch of its own that Sound off silences
+  too. A generated
   piece takes a seed for every choice it makes (a new one each time it
   plays), so it can be recorded the same way twice.
 - Pause when the tab is hidden (`visibilitychange`) if the game runs on a
@@ -234,6 +236,7 @@ The machines each page keeps:
 | `letterfield-soundtrack.html` | `player` (the album's tracks) | off, idle, playing, paused, failed |
 | `fogbound.html` | `screen` | menu, placing, battle, ending, over |
 | | `overlay` (the sheet over the game) | none, pause, help, invite |
+| | `sea` (the sea's sounds between shots) | off, waiting, playing |
 | | `turn` (whose shot it is; sent is yours, on its way) | none, mine, sent, theirs |
 | | `session` (what the page plays through) | none, joining, solo, room |
 | | `conn` (a room's WebSocket) | off, connecting, open, retrying |

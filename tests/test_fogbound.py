@@ -230,7 +230,7 @@ def test_one_tap_fires_and_sound_are_remembered(page: Page, site_url, errors):
     expect(page.locator("#quickSwitch")).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#soundSwitch")).to_have_attribute("aria-pressed", "false")
     page.click("#levels button[data-level=admiral]")
-    assert stored(page, "fogbound.prefs") == {"level": "admiral", "sound": False, "quick": False}
+    assert stored(page, "fogbound.prefs") == {"level": "admiral", "sound": False, "quick": False, "sea": True}
 
     page.reload()
     expect(page.locator("#quickSwitch")).to_have_attribute("aria-pressed", "false")
@@ -279,7 +279,7 @@ COUNT_AUDIO = """
 
 def test_sound_starts_with_the_first_tap_and_that_taps_sound_plays(page: Page, site_url, errors):
     page.add_init_script(COUNT_AUDIO)
-    page.add_init_script("localStorage.setItem('fogbound.prefs', JSON.stringify({ sound: false }))")
+    page.add_init_script("localStorage.setItem('fogbound.prefs', JSON.stringify({ sound: false, sea: false }))")
     page.goto(f"{site_url}/fogbound#debug")
     expect(page.locator("#soundSwitch")).to_have_attribute("aria-pressed", "false")
     page.click("#levels button[data-level=cadet]")
