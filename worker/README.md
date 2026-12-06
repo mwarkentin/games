@@ -59,7 +59,8 @@ default). It returns the top 10.
 saved from then on: the games send the start of today, this week (Monday)
 or this month in the player's own time zone. It must be within the last 32
 days (or up to a day ahead, for a device clock that runs fast); leave it
-out for all time.
+out for all time. Fogbound's daily fleet (below) counts its days in UTC
+instead, since its fleet changes for everyone at once.
 
 **Ranks.** A POST returns each score's rank within its own difficulty and
 mode: `ranks` for all time and, when the POST includes `since`,
@@ -526,3 +527,34 @@ modes and a `check()` that rejects scores the game couldn't produce, plus
 tests in `test/leaderboard.test.js`. The game then calls the same endpoints
 with its own `game` name. Groups aren't tied to a game, so a family's group
 works in every game that has a leaderboard.
+
+`check()` is given the entry and the time. An entry can also have a
+`filedAt()`, for a score that belongs to an earlier moment than the one it
+arrived at; the Worker saves and ranks the score as of then.
+
+**Fogbound's daily fleet** is the one that needs both. Each UTC day has one
+fleet, the same for everyone (`fogDailyFleet(day)` in `js/fogbound/core.js`,
+from the date alone), hunted with nobody firing back, and fewer shots is
+better:
+
+```
+POST /v1/scores
+  {"game": "fogbound", "difficulty": "daily", "mode": "hunt",
+   "initials": "ABC", "score": 78, "level": 23, "day": "2026-12-06",
+   "shots": [44, 45, 46, ...], "groups": [], "public": true,
+   "since": 1796515200000}
+```
+
+- `day` is the fleet's date, `YYYY-MM-DD`, and must be today or yesterday
+  in UTC: yesterday for a hunt that finished just after midnight.
+- `shots` are the squares fired at, in order (`row * 10 + column`). The
+  Worker lays out that day's fleet itself and plays them over: each must be
+  a square of the grid not fired at before, the last must sink the last
+  ship, and none may come after that.
+- `level` is the number of shots, which is what the page shows, and `score`
+  is `101 - level` (84 for a perfect 17, 1 for all 100 squares), so the top
+  of a board is the fewest shots and a tie goes to whoever got there first.
+- A hunt is filed under its fleet's day: one that arrives after midnight is
+  saved as of that day's last millisecond, so it never shows among the next
+  day's hunts. The page's Today, This week and This month start at midnight
+  UTC for the same reason.

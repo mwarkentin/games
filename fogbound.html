@@ -251,6 +251,70 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
   .says { min-height: 1.4em; }
 }
 
+/* ---------- today's fleet: a hunt, its count of shots, and the leaderboard ---------- */
+/* A hunt has no waters of yours, so a count of your shots sits where they'd be. */
+.hunt-count { flex: none; min-width: 110px; justify-content: center; gap: 2px; }
+.hunt-count h2 { padding-left: 0; font-size: 13px; }
+.hunt-shots { font: 700 68px/0.95 var(--font-display); font-variant-numeric: tabular-nums; }
+.hunt-count .fine { min-height: 0; }
+@media (min-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  .hunt-count { grid-area: mine; align-self: center; min-width: 150px; }
+  .hunt-count h2 { font-size: 15px; }
+  .hunt-shots { font-size: 96px; }
+}
+/* On the menu, a hunt that's done shows as its chart, small, beside what it took. */
+.daily-done { display: flex; align-items: center; gap: 14px; }
+.daily-done p { font: 700 24px/1.1 var(--font-display); letter-spacing: 0.03em; }
+.mini { flex: none; --cell: 12px; --label: 0px; }
+.mini .cols, .mini .rows { display: none; }
+.mini .cell { background: var(--fog); }
+.mini .cell.miss, .mini .cell.ship { background: var(--water); }
+.mini .cell.miss::after { inset: 27%; border-width: 1px; }
+/* The leaderboard's sheet: who sank a day's fleet in the fewest shots. */
+.lb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.save-form, .lb-row { display: flex; flex-direction: column; gap: 6px; }
+.save-form label.fine, .lb-row label { min-height: 0; }
+.save-form .btn, .lb-row .btn { flex: none; }
+.text-input {
+  min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--panel-edge); background: var(--bg);
+  font-size: 17px;
+}
+.lb-public { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.35; color: var(--ink-soft); cursor: pointer; }
+.lb-public input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.seg.lb-periods { grid-template-columns: repeat(4, 1fr); }
+.lb-periods button { padding: 2px; font-size: 15px; letter-spacing: 0.02em; }
+.lb-scopes { display: flex; flex-wrap: wrap; gap: 6px; }
+.lb-scopes button {
+  min-height: 40px; max-width: 100%; padding: 4px 14px; border-radius: 999px; border: 1.5px solid var(--panel-edge);
+  background: transparent; font-size: 14px; overflow-wrap: anywhere;
+}
+.lb-scopes button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+/* Ten places, taken or not, so the list is one size before its answer and after. */
+.score-list { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; }
+.score-list li {
+  display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto auto; align-items: baseline; gap: 10px;
+  min-height: 32px; padding: 5px 8px; border-bottom: 1px solid var(--panel-edge);
+}
+.score-list li:last-child { border-bottom: 0; }
+.score-list .rank { font: 700 17px/1 var(--font-display); color: var(--ink-soft); }
+.score-list .who { font: 700 19px/1 var(--font-display); letter-spacing: 0.14em; }
+.score-list .when { font-size: 13px; color: var(--ink-soft); }
+.score-list li.open .who { color: var(--panel-edge); }
+.score-list li.mine { border-radius: 8px; border-bottom-color: transparent; background: var(--lamp); color: var(--lamp-ink); }
+.score-list li.mine .rank, .score-list li.mine .when { color: inherit; }
+@keyframes lb-wait { from { opacity: 0.35; } to { opacity: 0.8; } }
+.score-list.waiting li { animation: lb-wait 0.8s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .score-list.waiting li { animation: none; opacity: 0.6; }
+}
+.lb-groups { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1.5px dashed var(--panel-edge); }
+.lb-groups h3 { margin: 0; font: 600 15px/1.2 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.lb-mygroups { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lb-mygroups li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name share leave" "code share leave"; align-items: center; gap: 0 8px; }
+.lb-mygroups .gname { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
+.lb-mygroups code { grid-area: code; font: 700 15px/1.2 var(--font-display); letter-spacing: 0.14em; color: var(--ink-soft); }
+.lb-mygroups .btn { min-height: 40px; padding: 4px 12px; font-size: 16px; }
+
 /* ---------- layers over the table: the menu, and the sheets ---------- */
 .layer {
   position: fixed; inset: 0; z-index: 10; overflow-y: auto; display: flex;
@@ -323,6 +387,11 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
       <div class="board target" id="targetBoard"></div>
     </section>
     <div class="lower">
+      <section class="waters hunt-count" id="huntCount" aria-labelledby="huntTitle" hidden>
+        <h2 id="huntTitle">Shots fired</h2>
+        <p class="hunt-shots" id="huntShots">0</p>
+        <p class="fine" id="huntSunk"></p>
+      </section>
       <section class="waters mine" aria-labelledby="myTitle">
         <h2><span id="myTitle">Your waters</span><span class="tally" id="myTally" role="img"></span></h2>
         <div class="board fleet" id="fleetBoard"></div>
@@ -335,6 +404,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
         <button class="btn primary" id="fireBtn" type="button" hidden>Fire</button>
         <p class="over-note" id="overNote" hidden></p>
         <button class="btn primary" id="againBtn" type="button" hidden>Play again</button>
+        <button class="btn primary" id="lbBtn" type="button" hidden>Leaderboard</button>
         <button class="btn" id="quitBtn" type="button" hidden>Menu</button>
       </div>
     </div>
@@ -353,6 +423,16 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
       <div class="seg" id="levels" role="group" aria-label="How good the computer is"></div>
       <p class="fine" id="levelNote"></p>
       <button class="btn primary" id="newBtn" type="button">New game</button>
+    </div>
+    <div class="group" id="daily">
+      <h2>Today's fleet</h2>
+      <div class="daily-done" id="dailyDone" hidden>
+        <div class="board mini" id="dailyChart"></div>
+        <p id="dailyResult"></p>
+      </div>
+      <p class="fine" id="dailyNote"></p>
+      <button class="btn primary" id="dailyBtn" type="button">Hunt today's fleet</button>
+      <button class="btn" id="dailyBoardBtn" type="button" hidden>Leaderboard</button>
     </div>
     <div class="group" id="friends" hidden>
       <h2>Play a friend</h2>
@@ -399,6 +479,53 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
     <ul class="fleet-list" id="fleetList"></ul>
     <p class="fine">With a keyboard: arrows aim and Enter fires. While arranging, 1 to 5 pick a ship, arrows move it, R turns it and S shuffles.</p>
     <button class="btn primary" id="helpDone" type="button">Got it</button>
+  </div>
+</div>
+
+<div class="layer sheet" id="lb" hidden role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+  <div class="card">
+    <div class="lb-head">
+      <h2 id="lbTitle">Leaderboard</h2>
+      <button class="icon-btn" id="lbClose" type="button" aria-label="Close the leaderboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p id="lbResult" hidden></p>
+    <form class="save-form" id="saveForm" novalidate hidden>
+      <label class="fine" for="lbInitials">Put your initials on the leaderboard</label>
+      <div class="row">
+        <input class="code-input" id="lbInitials" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="3" placeholder="AAA">
+        <button class="btn primary" id="saveBtn" type="submit">Save</button>
+      </div>
+      <label class="lb-public" id="lbPublicRow" hidden><input type="checkbox" id="lbPublic"> Show it on the public leaderboard too, not just my groups</label>
+      <p class="fine" id="saveMsg" role="status"></p>
+    </form>
+    <p class="fine" id="saveNote" role="status"></p>
+    <div class="seg lb-periods" id="lbPeriods" role="group" aria-label="When"></div>
+    <div class="lb-scopes" id="lbScopes" role="group" aria-label="Whose hunts" hidden></div>
+    <ol class="score-list" id="lbList"></ol>
+    <p class="fine" id="lbNote" role="status"></p>
+    <section class="lb-groups" aria-labelledby="lbGroupsTitle">
+      <h3 id="lbGroupsTitle">Your groups</h3>
+      <p class="fine" id="lbNoGroups">A group is a private leaderboard for family or friends. Anyone with its four-character code can join.</p>
+      <ul class="lb-mygroups" id="lbGroupList" hidden></ul>
+      <form class="lb-row" id="lbJoinForm" novalidate>
+        <label class="fine" for="lbJoinCode">Join with a code</label>
+        <div class="row">
+          <input class="code-input" id="lbJoinCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="4" placeholder="K7QP">
+          <button class="btn" type="submit">Join</button>
+        </div>
+      </form>
+      <form class="lb-row" id="lbCreateForm" novalidate>
+        <label class="fine" for="lbGroupName">Start a group</label>
+        <div class="row">
+          <input class="text-input" id="lbGroupName" type="text" autocomplete="off" enterkeyhint="go" maxlength="24" placeholder="Family">
+          <button class="btn" type="submit">Start</button>
+        </div>
+      </form>
+      <p class="fine" id="lbGroupNote" role="status"></p>
+    </section>
+    <button class="btn primary" id="lbDone" type="button">Done</button>
   </div>
 </div>
 
@@ -928,6 +1055,7 @@ function showScreen(to, from) {
   if (to === 'battle' && from === 'placing') Sound.horn();
   layout();
   renderAll();
+  dailyScreen(to, from);
 }
 function showOverlay(to, from) {
   layout();
@@ -953,9 +1081,10 @@ function clearWaters() {
 // Which layers show, which take taps and focus, and whether a game against
 // the computer waits: all from the machines, here and nowhere else.
 function layout() {
-  const over = !Overlay.is('none');
+  const over = !Overlay.is('none') || Board.is('open');
   setHidden($('menu'), !Screen.is('menu'));
   for (const id of ['pause', 'help', 'invite']) setHidden($(id), !Overlay.is(id));
+  setHidden($('lb'), !Board.is('open'));
   $('app').inert = Screen.is('menu') || over;
   $('menu').inert = over;
   if (S.conn && S.conn.hold) S.conn.hold(over || document.hidden || Screen.is('menu'));
@@ -963,11 +1092,14 @@ function layout() {
 
 /* ---------- A game against the computer: the rules, run right here ---------- */
 // It speaks the same messages as a room (worker/src/fogbound.js), so the
-// page plays both the same way. You're seat 0 and fire first.
+// page plays both the same way. You're seat 0 and fire first. Given a day to
+// `hunt`, it's that day's fleet instead (see Today's fleet): nobody fires
+// back, so every turn is yours, and it isn't played again once it's over.
 class SoloRoom {
-  constructor(level, saved = null, random = Math.random) {
+  constructor(level, saved = null, random = Math.random, hunt = null) {
     this.level = level;
     this.random = random;
+    this.hunt = hunt;
     this.phase = saved ? 'playing' : 'placing';
     this.boards = saved ? saved.boards : null;
     this.turn = saved ? saved.turn : null;
@@ -1007,7 +1139,7 @@ class SoloRoom {
       this.emit(this.snapshot());
     } else if (message.t === 'fire' && this.phase === 'playing' && this.turn === 0) {
       this.shoot(0, message.cell);
-    } else if (message.t === 'again' && this.phase === 'over') {
+    } else if (message.t === 'again' && this.phase === 'over' && !this.hunt) {
       Object.assign(this, { phase: 'placing', boards: null, turn: null, winner: null });
       this.emit(this.snapshot());
     }
@@ -1017,7 +1149,10 @@ class SoloRoom {
     const shot = fogFire(board, cell);
     if (!shot) return false;
     if (shot.lost) Object.assign(this, { phase: 'over', winner: by, turn: null });
-    else this.turn = 1 - by;
+    else this.turn = this.hunt ? by : 1 - by;
+    // A hunt's turn comes straight back, so the answer to a shot is the end
+    // of waiting for it: nothing of yours is still on its way (see followTurn).
+    if (this.hunt) this.epoch += 1;
     this.keep();
     this.emit({
       t: 'shot', by, cell, hit: shot.hit, sunk: shot.sunk === null ? null : [shot.sunk, ...board.ships[shot.sunk]],
@@ -1045,9 +1180,11 @@ class SoloRoom {
     this.held = held;
     this.schedule();
   }
-  // Keeps the battle, so it can be picked up after the page is closed.
+  // Keeps the battle, so it can be picked up after the page is closed. A
+  // hunt is kept apart, finished or not, and leaves a kept battle alone.
   keep() {
-    if (this.phase === 'playing') store.set(SAVE_KEY, { v: 1, level: this.level, boards: this.boards, turn: this.turn });
+    if (this.hunt) keepHunt({ day: this.hunt, shots: this.boards[1].shots.slice(), done: this.phase === 'over', entry: null, initials: '' });
+    else if (this.phase === 'playing') store.set(SAVE_KEY, { v: 1, level: this.level, boards: this.boards, turn: this.turn });
     else store.del(SAVE_KEY);
   }
   close() { clearTimeout(this.timer); }
@@ -1350,6 +1487,7 @@ function shipNameAt(cell) {
 // A game this page was in has just ended: count it, once. Its fanfare comes
 // `after` seconds from now.
 function gameEnded(after = 0) {
+  if (hunting()) { huntEnded(after); return; }
   const won = S.winner === S.you;
   const shots = shotsFired();
   const record = stats[solo() ? S.level : 'friend'];
@@ -1464,6 +1602,652 @@ function leaveGame() {
   if (givingUp) { stats.friend.lost += 1; store.set(STATS_KEY, stats); }
   backToMenu();
 }
+
+/* ---------- Today's fleet: one fleet a day, the same for everyone ---------- */
+// Each UTC day has a fleet of its own, worked out from the date alone
+// (fogDailyFleet), so everyone hunts the same one. Nobody fires back: the
+// score is how many shots it takes to sink it, and it's hunted once. It runs
+// through a SoloRoom told to hunt, so the page plays it by the same messages
+// as any other game. A hunt is kept as its day and its shots, finished or
+// not, and the leaderboard Worker plays those shots over again before it
+// files them (GAMES.fogbound in worker/src/leaderboard.js).
+import { fogDailyFleet } from './js/fogbound/core.js';
+
+// The leaderboard Worker, which keeps each day's hunts. While this is empty a
+// hunt's result stays in this browser and nothing here mentions a
+// leaderboard. ?leaderboard=<url> overrides it, for tests.
+const LEADERBOARD_URL = 'https://api.games.michaelwarkentin.com';
+const DAILY_KEY = 'fogbound.daily', VIEW_KEY = 'fogbound.lbView';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PUBLIC = '*', TOP = 10, MAX_GROUPS = 5;
+const UNAVAILABLE = "Can't reach the leaderboard right now.";
+const NOT_SAVED = "Couldn't reach the leaderboard. Try again in a moment.";
+// Days are UTC dates, YYYY-MM-DD, and begin at midnight UTC.
+const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+const dayStart = (day) => Date.parse(day);
+const isDay = (day) => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day) && !Number.isNaN(dayStart(day)) && utcDay(dayStart(day)) === day;
+// Arcade-style initials: three letters, A to Z.
+const cleanInitials = (text) => String(text || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+
+const Daily = {
+  fixed: debug && isDay(params.get('day')) ? params.get('day') : null,   // the day, when a test sets it (#debug with ?day=, or __fog.day)
+  hunt: null,       // the hunt kept in this browser: { day, shots, done, entry, initials }
+  chart: null,      // the menu's small chart, built the first time a finished hunt shows
+  charted: null,    // the day whose hunt it shows
+  period: 'today',  // which of the leaderboard's periods is showing
+  request: 0,       // counts the lists asked for, so only the newest is shown
+  opener: null,     // what had focus when the leaderboard opened
+  offerNote: '', problem: '', savedNote: '',   // what the offer to save has to say for itself
+  groupsBusy: false,   // a group is being joined or started
+};
+const today = () => Daily.fixed || utcDay(Date.now());
+const hunting = () => Boolean(S.conn && S.conn.hunt);
+// "today's", or "yesterday's" for a hunt still about after midnight.
+const fleetName = (day) => (day === today() ? "today's" : day === utcDay(dayStart(today()) - DAY_MS) ? "yesterday's" : "an earlier day's");
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+const shotCount = (n) => (n === 1 ? '1 shot' : `${n} shots`);
+// When the next day's fleet comes, in the player's own time.
+function nextFleet(day) {
+  if (day !== today()) return "Today's fleet is waiting.";
+  return `A new fleet sails at ${new Date(dayStart(day) + DAY_MS).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.`;
+}
+
+// The hunt as kept in this browser, if it makes sense: a day, and squares
+// fired at in order, none twice and none after the fleet went down. Whether
+// it's finished is worked out from those, never kept.
+function readHunt() {
+  const kept = store.get(DAILY_KEY, null);
+  if (!kept || kept.v !== 1 || !isDay(kept.day) || !Array.isArray(kept.shots) || !kept.shots.length) return null;
+  const waters = fogBoard(fogDailyFleet(kept.day));
+  let done = false;
+  for (const cell of kept.shots) {
+    const shot = done ? null : fogFire(waters, cell);
+    if (!shot) return null;
+    done = shot.lost;
+  }
+  const entry = done && typeof kept.entry === 'string' && kept.entry ? kept.entry : null;
+  return { day: kept.day, shots: waters.shots, done, entry, initials: entry ? cleanInitials(kept.initials) : '' };
+}
+function keepHunt(hunt) {
+  Daily.hunt = hunt;
+  store.set(DAILY_KEY, { v: 1, day: hunt.day, shots: hunt.shots, entry: hunt.entry, initials: hunt.initials });
+}
+// A hunt from an earlier day is dropped once you're at the menu. One still
+// on screen as midnight passes can be finished and saved first: the Worker
+// takes yesterday's hunts too.
+function dropOldHunt() {
+  if (!Daily.hunt || Daily.hunt.day === today() || !Screen.is('menu')) return;
+  Daily.hunt = null;
+  store.del(DAILY_KEY);
+  if (!Save.is('none')) Save.go('none');
+}
+
+// Starts the hunt for today's fleet, or picks it up where it was left.
+function startHunt() {
+  if (!Screen.is('menu')) return;
+  dropOldHunt();
+  if (Daily.hunt && Daily.hunt.done) { renderMenu(); return; }   // sunk already, and a fleet is hunted once
+  Sound.wake();
+  // A room still being joined is dropped for this.
+  if (!Session.is('none')) Session.go('none');
+  friendsNote('');
+  Session.go('solo');
+  const day = today(), waters = fogBoard(fogDailyFleet(day));
+  for (const cell of Daily.hunt ? Daily.hunt.shots : []) fogFire(waters, cell);
+  S.conn = new SoloRoom(S.level, { boards: [fogBoard(S.fleet), waters], turn: 0 }, Math.random, day);
+  S.conn.start();
+}
+
+// The fleet is sunk. There's no win or loss to count, only the shots it
+// took, which the room has kept (SoloRoom.keep).
+function huntEnded(after) {
+  S.result = { won: true, shots: shotsFired(), hits: hitsMade(), best: false };
+  Sound.win(after);
+  offerSave();
+}
+
+// What a change of screen means here: the menu lets go of a hunt from an
+// earlier day, a fleet just sunk brings up the leaderboard, and a game that
+// starts under the leaderboard (a room joined while it was open) closes it.
+function dailyScreen(to, from) {
+  if (to === 'menu') dropOldHunt();
+  if (to === 'over' && from === 'ending' && hunting()) openBoard();
+  if (!Screen.is('menu', 'over')) closeBoard();
+}
+
+// A hunt's own words for the top of the screen, in place of a battle's.
+function huntStatus(tag, says) {
+  const day = S.conn.hunt;
+  if (Screen.is('battle')) return [`${capital(fleetName(day))} fleet`, S.event || 'Nobody fires back. Sink all five ships in as few shots as you can.'];
+  if (Screen.is('over')) return ['Fleet sunk!', `You sank ${fleetName(day)} fleet in ${shotCount(shotsFired())}. ${nextFleet(day)}`];
+  return [tag, says];
+}
+
+// A hunt has no waters of yours: a count of your shots takes their place.
+function renderHunt() {
+  const on = hunting();
+  setHidden($('huntCount'), !on);
+  setHidden($('fleetBoard').parentElement, on);
+  if (on) {
+    setText($('huntShots'), String(shotsFired()));
+    setText($('huntSunk'), `${S.sunk.length} of ${FOG.FLEET.length} sunk`);
+  }
+  setHidden($('lbBtn'), !on || !Screen.is('over') || !Leaderboard.api);
+}
+
+// The menu's Today's fleet: the hunt to start or carry on, or, once the
+// fleet is sunk, what it took and its chart, with no way to hunt it again.
+function renderDaily() {
+  const hunt = Daily.hunt && Daily.hunt.day === today() ? Daily.hunt : null;
+  const done = Boolean(hunt && hunt.done);
+  let note = 'One fleet a day, the same for everyone, and nobody fires back. Sink it in as few shots as you can.';
+  if (done) {
+    drawChart(hunt);
+    setText($('dailyResult'), `Sunk in ${shotCount(hunt.shots.length)}.`);
+    note = `${Save.is('saved') && hunt.initials ? `On the leaderboard as ${hunt.initials}. ` : ''}${nextFleet(hunt.day)}`;
+  } else if (hunt) {
+    note = `${shotCount(hunt.shots.length)} fired so far, and the fleet is still out there.`;
+  }
+  setHidden($('dailyDone'), !done);
+  setText($('dailyNote'), note);
+  setHidden($('dailyBtn'), done);
+  setText($('dailyBtn'), hunt ? 'Carry on the hunt' : "Hunt today's fleet");
+  setHidden($('dailyBoardBtn'), !Leaderboard.api);
+}
+// The finished hunt as a small chart: every ship, and every shot that missed.
+function drawChart(hunt) {
+  if (!Daily.chart) {
+    Daily.chart = buildBoard($('dailyChart'), 'div');
+    Daily.chart.grid.setAttribute('role', 'img');
+  }
+  if (Daily.charted === hunt.day) return;
+  Daily.charted = hunt.day;
+  const ships = fogDailyFleet(hunt.day), hull = new Set(fogFleetCells(ships).flat());
+  const look = blankLook();
+  ships.forEach((ship, index) => drawShip(look, ship, index, ' ship sunk'));
+  for (const cell of hunt.shots) look[cell].cls += hull.has(cell) ? ' hit' : ' miss';
+  paint(Daily.chart.cells, look);
+  const missed = hunt.shots.length - hull.size;
+  setAttr(Daily.chart.grid, 'aria-label', `Today's fleet as you found it: all five ships sunk, and ${missed === 1 ? '1 shot' : `${missed} shots`} in open water`);
+}
+
+/* ---------- Today's fleet on the site's leaderboard ---------- */
+// The Worker files each hunt by its shots (fewest first) under the day it
+// was for, and shows a day's, a week's, a month's or everyone's best. Groups
+// are private leaderboards shared by a four-character code. There are no
+// accounts: the groups you're in are remembered on this device.
+const PERIODS = { today: 'Today', week: 'This week', month: 'This month', all: 'All time' };
+const PERIOD_WORDS = { today: ' today', week: ' this week', month: ' this month', all: '' };
+// Where a period starts. Each is counted in UTC days, as the fleets are:
+// from midnight, from Monday or from the 1st.
+function periodStart(period) {
+  if (period === 'all') return null;
+  const start = new Date(dayStart(today()));
+  if (period === 'week') start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  if (period === 'month') start.setUTCDate(1);
+  return start.getTime();
+}
+const Leaderboard = {
+  api: (() => {
+    const override = params.get('leaderboard') || '';
+    return (/^https?:\/\//.test(override) ? override : LEADERBOARD_URL).replace(/\/+$/, '');
+  })(),
+  lists: new Map(),   // each list asked for, by its query: when, and the answer or the wait for it
+  async request(path, options) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 8000);
+    try {
+      const response = await fetch(this.api + path, { ...options, signal: stop.signal });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw Object.assign(new Error(body.error || `HTTP ${response.status}`), { status: response.status });
+      return body;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+  // text/plain keeps a POST a simple request, so the browser sends no CORS preflight.
+  post(path, body) {
+    return this.request(path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
+  },
+  // The top 10 for a scope since a time (null for all time). One answer
+  // does for everyone who asks while it's out, and for half a minute after.
+  scores(scope, since) {
+    const query = new URLSearchParams({ game: 'fogbound', scope, difficulty: 'daily', mode: 'hunt' });
+    if (since !== null) query.set('since', since);
+    const key = String(query), hit = this.lists.get(key);
+    if (hit && Date.now() - hit.at < 30000) return hit.scores;
+    const asked = { at: Date.now(), scores: this.request(`/v1/scores?${key}`).then((body) => (Array.isArray(body.scores) ? body.scores : [])) };
+    this.lists.set(key, asked);
+    asked.scores.catch(() => { if (this.lists.get(key) === asked) this.lists.delete(key); });
+    return asked.scores;
+  },
+  async save(entry) {
+    const body = await this.post('/v1/scores', { game: 'fogbound', difficulty: 'daily', mode: 'hunt', ...entry });
+    this.lists.clear();
+    return body;
+  },
+  createGroup(name) { return this.post('/v1/groups', { name }); },
+  group(code) { return this.request(`/v1/groups/${code}`); },
+};
+
+// Groups, initials and the public-leaderboard choice are shared with the
+// site's other games, so their keys are games.*, not fogbound.*.
+const shared = {
+  get(k, d) { try { const v = localStorage.getItem(`games.${k}`); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { store.set(`games.${k}`, v); },
+};
+function myGroups() {
+  const groups = shared.get('groups', []);
+  return (Array.isArray(groups) ? groups : []).filter((g) => g && CODE.test(g.code) && typeof g.name === 'string').slice(0, MAX_GROUPS);
+}
+const scopeName = (scope) => (scope === PUBLIC ? 'Everyone' : (myGroups().find((g) => g.code === scope) || {}).name || scope);
+// The list the leaderboard shows: whose (remembered), and since when (Today, each time the page loads).
+function lbView() {
+  const kept = store.get(VIEW_KEY, null);
+  const scope = kept && myGroups().some((g) => g.code === kept.scope) ? kept.scope : PUBLIC;
+  return { scope, period: Daily.period };
+}
+
+// Whether a finished hunt is offered a place on the leaderboard. checking,
+// until it's known whether it makes its day's top 10 (in a group, every
+// hunt is worth saving); then ineligible or offered; saving, once the
+// initials are sent; and saved. A save that fails goes back to offered,
+// with the reason. It's none while there's no finished hunt, or no
+// leaderboard, and starts where the hunt kept from earlier today left it:
+// saved if it's on the leaderboard, checking if it's sunk and isn't.
+// Joining or leaving a group asks again.
+Daily.hunt = readHunt();
+if (Daily.hunt && Daily.hunt.day !== today()) { Daily.hunt = null; store.del(DAILY_KEY); }   // an earlier day's
+const Save = machine('save', {
+  none: ['checking'],
+  checking: ['offered', 'ineligible', 'none'],
+  ineligible: ['offered', 'none'],
+  offered: ['saving', 'ineligible', 'none'],
+  saving: ['saved', 'offered', 'none'],
+  saved: ['none'],
+}, !Leaderboard.api || !Daily.hunt || !Daily.hunt.done ? 'none' : Daily.hunt.entry ? 'saved' : 'checking', { onMove: showSave });
+
+function showSave(to, from) {
+  const failed = to === 'offered' && from === 'saving';
+  setText($('saveMsg'), to === 'saving' ? 'Saving…' : failed ? Daily.problem : '');
+  $('saveMsg').classList.toggle('bad', failed);
+  renderSave();
+  renderMenu();   // which says whether today's hunt is on the leaderboard
+  if (to === 'saved') refreshBoard();   // its list has the new entry
+  if (!Board.is('open')) return;
+  // Focus follows the offer: to the initials when it arrives and nothing
+  // else was picked, off whatever of it has just gone or been switched off
+  // (to Done), and back to Save when a save failed.
+  const active = document.activeElement;
+  const lost = !$('lb').contains(active) || active.disabled || Boolean(active.closest('[hidden]'));
+  if (failed) { if (lost || active === $('lbDone')) $('saveBtn').focus({ preventScroll: true }); }
+  else if (to === 'offered' && finePointer && (lost || active === $('lbClose'))) $('lbInitials').focus({ preventScroll: true });
+  else if (lost) $('lbDone').focus({ preventScroll: true });
+}
+
+// The leaderboard's word on your own hunt: what it took, the offer to save
+// it and what that offer is doing, all from the Save machine.
+function renderSave() {
+  const hunt = Daily.hunt, done = Boolean(hunt && hunt.done), offered = Save.is('offered', 'saving');
+  setHidden($('lbResult'), !done);
+  if (done) setText($('lbResult'), `You sank ${fleetName(hunt.day)} fleet in ${shotCount(hunt.shots.length)}.`);
+  if (offered && $('saveForm').hidden) {
+    $('lbInitials').value = cleanInitials(shared.get('initials', ''));
+    $('lbPublic').checked = shared.get('public', true) !== false;
+  }
+  setHidden($('saveForm'), !offered);
+  setHidden($('lbPublicRow'), !myGroups().length);
+  for (const id of ['lbInitials', 'saveBtn', 'lbPublic']) setDisabled($(id), Save.is('saving'));
+  let note = '';
+  if (Save.is('ineligible') || offered) note = Daily.offerNote;
+  else if (Save.is('saved')) note = Daily.savedNote || (hunt && hunt.initials ? `On the leaderboard as ${hunt.initials}.` : '');
+  setText($('saveNote'), note);
+  setHidden($('saveNote'), !note);
+}
+
+// A hunt just finished: the question of saving it opens. The day's list
+// answers it when the leaderboard is next looked at (checkSave).
+function offerSave() {
+  if (!Leaderboard.api || !Daily.hunt || !Daily.hunt.done || Daily.hunt.entry || !Save.is('none')) return;
+  Save.go('checking');
+  decideSave(null);
+}
+// In a group, every hunt is worth saving. Otherwise it has to make the top
+// 10 of its day's public leaderboard, where a tie goes to whoever got there
+// first, and until that list is known it waits.
+function decideSave(scores) {
+  if (!Save.is('checking', 'ineligible', 'offered')) return;
+  const inGroup = myGroups().length > 0, { day, shots } = Daily.hunt, took = shots.length;
+  if (!inGroup && !scores) return;
+  const worth = inGroup || scores.length < TOP || took < scores[TOP - 1].level;
+  if (inGroup) Daily.offerNote = '';
+  else if (!worth) Daily.offerNote = `${capital(fleetName(day))} top 10 all took ${scores[TOP - 1].level} shots or fewer. In a group, every hunt is kept.`;
+  else {
+    const rank = 1 + scores.filter((x) => x.level <= took).length;
+    Daily.offerNote = rank > 1 ? `That's #${rank} on ${fleetName(day)} leaderboard.`
+      : scores.length ? `The fewest shots on ${fleetName(day)} leaderboard so far! The best before took ${scores[0].level}.`
+      : `The first hunt on ${fleetName(day)} leaderboard!`;
+  }
+  const next = worth ? 'offered' : 'ineligible';
+  if (Save.is(next)) renderSave(); else Save.go(next);
+}
+// Asks for the list that decides it: the public top 10 of the hunt's day.
+async function checkSave() {
+  if (!Save.is('checking', 'ineligible', 'offered')) return;
+  decideSave(null);
+  if (myGroups().length) return;
+  const hunt = Daily.hunt, at = Save.seq;
+  let scores;
+  try { scores = await Leaderboard.scores(PUBLIC, dayStart(hunt.day)); } catch (e) { return; }   // the leaderboard's own list says it can't be reached
+  if (Save.seq !== at || Daily.hunt !== hunt) return;   // decided, or gone, while the list was out
+  decideSave(scores);
+}
+// "Saved! #2 today on Everyone, #1 today in Family."
+function savedText({ ranks = {}, periodRanks = {} }, day) {
+  const when = day === today() ? 'today' : 'that day';
+  const where = Object.keys(ranks).map((scope) => {
+    const rank = periodRanks[scope] ?? ranks[scope];
+    return `${rank ? `#${rank}` : 'beyond #1,000'} ${when} ${scope === PUBLIC ? 'on Everyone' : `in ${scopeName(scope)}`}`;
+  });
+  return `Saved! ${where.join(', ')}.`;
+}
+async function saveToBoard(initials, isPublic) {
+  const hunt = Daily.hunt, groups = myGroups();
+  if (!hunt || !hunt.done || !Save.is('offered')) return;
+  Save.go('saving');
+  const at = Save.seq;
+  let reply = null, problem = NOT_SAVED;
+  try {
+    reply = await Leaderboard.save({
+      initials, score: 101 - hunt.shots.length, level: hunt.shots.length, day: hunt.day, shots: hunt.shots,
+      groups: groups.map((g) => g.code), public: !groups.length || isPublic, since: dayStart(hunt.day),
+    });
+  } catch (e) {
+    if (e.status < 500) problem = `That didn't save: ${e.message}.`;
+  }
+  // The hunt went (a new day came) while its score was out: it's not this page's to show any more.
+  if (Save.seq !== at || Daily.hunt !== hunt) return;
+  if (!reply) { Daily.problem = problem; Save.go('offered'); return; }
+  hunt.entry = String(reply.entry);
+  hunt.initials = initials;
+  keepHunt(hunt);
+  shared.set('initials', initials);
+  if (groups.length) shared.set('public', isPublic);
+  if (!(lbView().scope in (reply.ranks || {}))) store.set(VIEW_KEY, { scope: Object.keys(reply.ranks || {})[0] || PUBLIC });
+  Daily.savedNote = savedText(reply, hunt.day);
+  Save.go('saved');
+}
+
+// The leaderboard, a sheet over the menu or a hunt that's over, which take
+// no taps or focus meanwhile (see layout). Its seq tells an answer that
+// comes back after it was closed, and maybe opened again, that its note
+// isn't wanted. Closing it gives focus back to where it came from.
+const Board = machine('board', { closed: ['open'], open: ['closed'] }, 'closed', { onMove: showBoard });
+function showBoard(to) {
+  if (to === 'open') Daily.opener = document.activeElement;   // before the layers under it lose it
+  layout();
+  if (to === 'open') {
+    renderSave();
+    renderGroups();
+    checkSave();
+    refreshBoard();
+    $('lb').scrollTop = 0;
+    (finePointer && !$('saveForm').hidden ? $('lbInitials') : $('lbClose')).focus({ preventScroll: true });
+    return;
+  }
+  setText($('lbGroupNote'), '');
+  renderMenu();
+  if (!Screen.is('menu', 'over')) return;   // a game began under it, and has the focus
+  const opener = Daily.opener;
+  const back = Screen.is('over') ? $('lbBtn') : opener instanceof HTMLElement && opener.offsetParent ? opener : $('dailyBoardBtn');
+  back.focus({ preventScroll: true });
+}
+function openBoard() {
+  if (!Leaderboard.api || !Board.is('closed') || !Overlay.is('none') || !Screen.is('menu', 'over')) return;
+  dropOldHunt();
+  if (hunting()) Daily.period = 'today';   // a fleet just sunk is looked up among today's
+  Board.go('open');
+}
+function closeBoard() {
+  if (Board.is('open')) Board.go('closed');
+}
+
+// Asks for the list the leaderboard is showing, and shows the answer unless
+// another list was asked for meanwhile.
+function refreshBoard() {
+  if (!Board.is('open')) return;
+  const { scope, period } = lbView(), request = ++Daily.request;
+  for (const b of $('lbPeriods').children) setAttr(b, 'aria-pressed', String(b.dataset.period === period));
+  renderScopes(scope);
+  const list = $('lbList');
+  if (!list.children.length) scoreRows([], period);
+  list.classList.add('waiting');
+  setText($('lbNote'), '');
+  const show = (scores, note) => {
+    if (request !== Daily.request) return;
+    scoreRows(scores, period);
+    list.classList.remove('waiting');
+    setText($('lbNote'), note);
+  };
+  Leaderboard.scores(scope, periodStart(period)).then(
+    (scores) => show(scores, scores.length ? '' : `No hunts saved${scope === PUBLIC ? '' : ` in ${scopeName(scope)}`}${PERIOD_WORDS[period]} yet.`),
+    (error) => show([], error.status === 404 ? "That group doesn't exist any more." : UNAVAILABLE),
+  );
+}
+// Ten places, taken or not, so the list is one size before its answer comes
+// and after. Past today, each hunt says which day's fleet it was.
+function scoreRows(scores, period) {
+  const mine = Daily.hunt && Daily.hunt.entry;
+  $('lbList').replaceChildren(...Array.from({ length: TOP }, (_, i) => {
+    const x = scores[i], li = document.createElement('li');
+    const parts = x ? [['rank', x.rank], ['who', x.initials], ['shots', shotCount(x.level)]] : [['rank', i + 1], ['who', '···']];
+    if (x && period !== 'today') parts.push(['when', new Date(x.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })]);
+    if (!x) li.className = 'open';
+    else if (mine && x.entry === mine) li.className = 'mine';
+    for (const [cls, text] of parts) {
+      const span = li.appendChild(document.createElement('span'));
+      span.className = cls;
+      span.textContent = String(text);
+    }
+    return li;
+  }));
+}
+// Everyone, then each group you're in. Hidden when you're in none.
+function renderScopes(active) {
+  const box = $('lbScopes'), groups = myGroups();
+  const tabs = JSON.stringify([[PUBLIC, 'Everyone'], ...groups.map((g) => [g.code, g.name])]);
+  if (box.dataset.tabs !== tabs) {
+    box.dataset.tabs = tabs;
+    box.replaceChildren(...JSON.parse(tabs).map(([code, name]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.scope = code;
+      b.textContent = name;
+      return b;
+    }));
+  }
+  setHidden(box, !groups.length);
+  for (const b of box.children) setAttr(b, 'aria-pressed', String(b.dataset.scope === active));
+}
+
+function renderGroups() {
+  const groups = myGroups();
+  $('lbGroupList').replaceChildren(...groups.map((g) => {
+    const li = document.createElement('li');
+    const name = li.appendChild(document.createElement('span'));
+    name.className = 'gname';
+    name.textContent = g.name;
+    li.appendChild(document.createElement('code')).textContent = g.code;
+    for (const [what, label] of [['share', 'Share'], ['leave', 'Leave']]) {
+      const b = li.appendChild(document.createElement('button'));
+      b.type = 'button';
+      b.className = 'btn';
+      b.dataset[what] = g.code;
+      b.textContent = label;
+    }
+    return li;
+  }));
+  setHidden($('lbGroupList'), !groups.length);
+  setHidden($('lbNoGroups'), groups.length > 0);
+  setHidden($('lbJoinForm'), groups.length >= MAX_GROUPS);
+  setHidden($('lbCreateForm'), groups.length >= MAX_GROUPS);
+}
+const groupNote = (text) => setText($('lbGroupNote'), text);
+// Sends a group's invite link: the share sheet on a phone, the clipboard elsewhere.
+async function shareGroup(group) {
+  const url = new URL(location.pathname, location.origin);
+  if (params.get('leaderboard')) url.searchParams.set('leaderboard', params.get('leaderboard'));
+  url.searchParams.set('join', group.code);
+  const text = `Join "${group.name}" on Fogbound's leaderboard with code ${group.code}`;
+  try {
+    if (navigator.share && !finePointer) { await navigator.share({ title: 'Fogbound', text, url: url.href }); return; }
+    await navigator.clipboard.writeText(`${text}: ${url.href}`);
+    groupNote(`Copied an invite to ${group.name}.`);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;   // the share sheet was closed
+    groupNote(`Couldn't copy it. The link is ${url.href}`);
+  }
+}
+// A group joined or left changes which hunts are worth saving, whose lists
+// there are, and, if the leaderboard has closed meanwhile, what the menu says.
+function setGroups(groups, scope) {
+  shared.set('groups', groups);
+  store.set(VIEW_KEY, { scope });
+  renderGroups();
+  renderSave();
+  checkSave();
+  refreshBoard();
+}
+function leaveGroup(group) {
+  if (!confirm(`Leave ${group.name}? You can rejoin later with code ${group.code}.`)) return;
+  setGroups(myGroups().filter((g) => g.code !== group.code), lbView().scope === group.code ? PUBLIC : lbView().scope);
+  groupNote(`Left ${group.name}.`);
+}
+// Joining or starting a group waits for the Worker, one request at a time,
+// so a second tap can't start a second group.
+function busyGroups(on) {
+  Daily.groupsBusy = on;
+  for (const id of ['lbJoinForm', 'lbCreateForm']) setDisabled($(id).querySelector('button'), on);
+}
+const groupCode = (text) => String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+async function addGroup(ask, done, failed) {
+  const opened = Board.seq;
+  busyGroups(true);
+  try {
+    const group = await ask();
+    if (!group || !CODE.test(group.code) || typeof group.name !== 'string') throw new Error('not a group');
+    setGroups([...myGroups().filter((g) => g.code !== group.code), { code: group.code, name: group.name }], group.code);
+    if (Board.seq === opened) done(group);
+  } catch (error) {
+    if (Board.seq === opened) groupNote(failed(error));
+  } finally {
+    busyGroups(false);
+  }
+}
+function joinGroup(event) {
+  event.preventDefault();
+  if (Daily.groupsBusy) return;
+  const code = groupCode($('lbJoinCode').value);
+  if (!CODE.test(code)) { groupNote('Group codes are four letters and numbers, like K7QP.'); return; }
+  if (myGroups().some((g) => g.code === code)) { groupNote(`You're already in ${scopeName(code)}.`); return; }
+  groupNote('Looking up the group…');
+  addGroup(() => Leaderboard.group(code), (group) => {
+    $('lbJoinCode').value = '';
+    groupNote(`Joined ${group.name}. Hunts you save from now on go to ${group.name} too.`);
+  }, (error) => (error.status === 404 ? `There's no group with code ${code}.` : NOT_SAVED));
+}
+function createGroup(event) {
+  event.preventDefault();
+  if (Daily.groupsBusy) return;
+  const name = $('lbGroupName').value.trim();
+  if (!name) { groupNote('Give the group a name, like Family.'); return; }
+  groupNote('Starting the group…');
+  addGroup(() => Leaderboard.createGroup(name), (group) => {
+    $('lbGroupName').value = '';
+    groupNote(`Started ${group.name}. Share code ${group.code} so others can join.`);
+  }, (error) => (error.status < 500 ? `Couldn't start the group: ${error.message}.` : NOT_SAVED));
+}
+// An invite link (?join=CODE) opens the leaderboard ready to join.
+async function groupInvite() {
+  const code = groupCode(params.get('join'));
+  if (!Leaderboard.api || !code) return;
+  const url = new URL(location.href);
+  url.searchParams.delete('join');
+  try { history.replaceState(null, '', url); } catch (e) { /* not allowed here */ }
+  openBoard();
+  if (!Board.is('open')) return;
+  $('lbJoinCode').value = code;
+  $('lbJoinForm').scrollIntoView({ block: 'center' });
+  if (myGroups().some((g) => g.code === code)) { groupNote(`You're already in ${scopeName(code)}.`); return; }
+  if (myGroups().length >= MAX_GROUPS) { groupNote(`You're in ${MAX_GROUPS} groups already, the most there can be. Leave one to join another.`); return; }
+  // The player may join, or close the leaderboard, before the lookup answers.
+  const opened = Board.seq;
+  const stale = () => Board.seq !== opened || Daily.groupsBusy || myGroups().some((g) => g.code === code);
+  try {
+    const group = await Leaderboard.group(code);
+    if (!stale()) groupNote(`You're invited to ${group.name}. Tap Join to add it.`);
+  } catch (error) {
+    if (!stale()) groupNote(error.status === 404 ? `There's no group with code ${code}.` : UNAVAILABLE);
+  }
+}
+
+$('dailyBtn').addEventListener('click', startHunt);
+for (const id of ['dailyBoardBtn', 'lbBtn']) $(id).addEventListener('click', openBoard);
+for (const id of ['lbClose', 'lbDone']) $(id).addEventListener('click', closeBoard);
+for (const [id, name] of Object.entries(PERIODS)) {
+  const b = $('lbPeriods').appendChild(document.createElement('button'));
+  b.type = 'button';
+  b.dataset.period = id;
+  b.textContent = name;
+}
+$('lbPeriods').addEventListener('click', (event) => {
+  const b = event.target instanceof Element && event.target.closest('button[data-period]');
+  if (!b) return;
+  Daily.period = b.dataset.period;
+  refreshBoard();
+});
+$('lbScopes').addEventListener('click', (event) => {
+  const b = event.target instanceof Element && event.target.closest('button[data-scope]');
+  if (!b) return;
+  store.set(VIEW_KEY, { scope: b.dataset.scope });
+  refreshBoard();
+});
+$('lbGroupList').addEventListener('click', (event) => {
+  const b = event.target instanceof Element && event.target.closest('button');
+  const group = b && myGroups().find((g) => g.code === (b.dataset.share || b.dataset.leave));
+  if (!group) return;
+  if (b.dataset.share) shareGroup(group); else leaveGroup(group);
+});
+$('lbJoinForm').addEventListener('submit', joinGroup);
+$('lbCreateForm').addEventListener('submit', createGroup);
+$('lbJoinCode').addEventListener('input', () => { if ($('lbJoinCode').value !== groupCode($('lbJoinCode').value)) $('lbJoinCode').value = groupCode($('lbJoinCode').value); });
+$('lbInitials').addEventListener('input', () => { if ($('lbInitials').value !== cleanInitials($('lbInitials').value)) $('lbInitials').value = cleanInitials($('lbInitials').value); });
+$('saveForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!Save.is('offered')) return;
+  const initials = cleanInitials($('lbInitials').value);
+  if (initials.length < 3) {
+    setText($('saveMsg'), 'Initials are three letters, A to Z.');
+    $('saveMsg').classList.add('bad');
+    $('lbInitials').focus({ preventScroll: true });
+    return;
+  }
+  saveToBoard(initials, $('lbPublic').checked);
+});
+// Escape closes the leaderboard and goes no further: under it, the game's
+// own Escape (below) would open its menu.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !Board.is('open')) return;
+  event.stopPropagation();
+  closeBoard();
+}, true);
+// A tab left open overnight comes back to a new day, and a new fleet.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !Screen.is('menu')) return;
+  dropOldHunt();
+  renderMenu();
+  refreshBoard();
+});
 
 /* ---------- Drawing ---------- */
 const COLS = 'ABCDEFGHIJ';
@@ -1597,6 +2381,7 @@ function renderStatus() {
     else if (won) says = r ? `You sank the whole fleet in ${r.shots} shots.${r.best ? ` Your best yet against ${levelOf(S.level).the}!` : ''}` : 'You sank the whole fleet.';
     else says = `${foe()} sank your fleet. The ships you missed are showing now.`;
   }
+  if (hunting()) [tag, says] = huntStatus(tag, says);
   setText($('turnTag'), tag);
   setText($('says'), says);
   // A room's troubles: our own connection first, then the other side's.
@@ -1609,12 +2394,13 @@ function renderStatus() {
   setHidden($('connNote'), !trouble);
   setHidden($('roomBtn'), !room);
   if (room) { setText($('roomBtn'), S.code || ''); setAttr($('roomBtn'), 'aria-label', `Room ${S.code}: invite a friend`); }
-  setText($('theirTitle'), solo() ? "The computer's waters" : room ? "Your friend's waters" : 'Their waters');
+  setText($('theirTitle'), hunting() ? 'Their waters' : solo() ? "The computer's waters" : room ? "Your friend's waters" : 'Their waters');
 }
 
 function renderActions() {
   const placing = Screen.is('placing'), battle = Screen.is('battle', 'ending'), over = Screen.is('over');
   const room = Session.is('room');
+  renderHunt();
   setHidden($('shuffleBtn'), !placing || S.ready);
   setHidden($('turnBtn'), !placing || S.ready);
   setHidden($('readyBtn'), !placing || S.ready);
@@ -1628,7 +2414,7 @@ function renderActions() {
   const canFire = Screen.is('battle') && Turn.is('mine') && live() && S.aim !== null && !S.outgoing[S.aim];
   setDisabled($('fireBtn'), !canFire);
   setText($('fireBtn'), canFire ? `Fire at ${fogCellName(S.aim)}` : Turn.is('mine') ? 'Pick a square' : Turn.is('sent') ? 'Firing…' : 'Hold fire');
-  setHidden($('againBtn'), !over);
+  setHidden($('againBtn'), !over || hunting());
   setHidden($('quitBtn'), !over);
   setDisabled($('againBtn'), S.again || (S.phase !== 'placing' && !live()));
   setText($('quitBtn'), room ? 'Leave room' : 'Menu');
@@ -1658,6 +2444,7 @@ function renderMenu() {
   const saved = savedGame();
   setHidden($('continueBtn'), !saved);
   if (saved) setText($('continueBtn'), `Continue against ${levelOf(saved.level).the}`);
+  renderDaily();
   const busy = Session.is('joining', 'room');
   setHidden($('friends'), !roomsUrl());
   setDisabled($('newRoomBtn'), busy);
@@ -1684,7 +2471,8 @@ function renderPause() {
   setHidden($('inviteBtn'), !room);
   setText($('leaveBtn'), sure ? 'Yes, give up and leave' : room ? 'Leave room' : 'Leave game');
   setText($('leaveNote'), sure ? 'Leaving now gives this game to your friend.'
-    : room ? '' : S.phase === 'playing' ? 'This game is kept: Continue picks it up from the menu.' : '');
+    : room ? '' : S.phase !== 'playing' ? '' : hunting() ? 'This hunt is kept: carry it on from the menu, until the next fleet sails.'
+    : 'This game is kept: Continue picks it up from the menu.');
 }
 
 function renderInvite() {
@@ -1855,6 +2643,8 @@ for (const ship of FOG.FLEET) {
 }
 // An invite link opens with its code filled in, ready to join.
 if (invitedTo()) $('codeInput').value = invitedTo();
+// A group's invite link opens the leaderboard, ready to join.
+groupInvite();
 layout();
 renderMenu();
 renderAll();
@@ -1882,6 +2672,12 @@ if (debug) {
       const random = seed === undefined ? Math.random : () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       return aiPick(level, seen, random);
     },
+    // Today's fleet: daily() is the day, the hunt as it's kept and the
+    // leaderboard's two machines; day(d) makes it another day, as ?day=<d>
+    // does from the start; dailyFleet(d) is a day's fleet, each ship's squares.
+    daily: () => ({ day: today(), hunt: Daily.hunt && { ...Daily.hunt, shots: Daily.hunt.shots.slice() }, save: Save.state, board: Board.state }),
+    day: (day) => { Daily.fixed = day; },
+    dailyFleet: (day = today()) => fogFleetCells(fogDailyFleet(day)),
   };
 }
 </script>

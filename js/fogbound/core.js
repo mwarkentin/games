@@ -76,6 +76,25 @@ function fogRandomFleet(random = Math.random) {
   }
 }
 
+// The fleet everyone hunts on one day ('YYYY-MM-DD', a UTC date): a fleet
+// laid out at random, from random numbers that come from the date alone, so
+// the page and the Worker work out the same one wherever they run. The date
+// is hashed to 32 bits (FNV-1a), which seeds the generator (mulberry32). A
+// change here, or to how fogRandomFleet lays a fleet out, changes every
+// day's fleet, today's included: worker/test/leaderboard.test.js keeps one.
+function fogDailyFleet(day) {
+  let seed = 0x811c9dc5;
+  for (const char of `fogbound ${day}`) seed = Math.imul(seed ^ char.charCodeAt(0), 0x01000193);
+  const random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return fogRandomFleet(random);
+}
+export { fogDailyFleet };
+
 // One side's waters: its fleet, and the squares fired at so far, in order.
 // Plain data, so a room or a saved game stores it as it is.
 function fogBoard(ships) {
