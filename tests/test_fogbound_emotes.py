@@ -36,7 +36,7 @@ NAMES = {
     "laugh": "Ha ha",
     "gg": "Good game",
 }
-WAIT_MS = 1500  # between two of a player's emotes, as the room has it (EMOTE_MS)
+WAIT_MS = 1800  # between two of a player's emotes: a little longer than the room's 1500 (its EMOTE_MS)
 SHOWS_MS = 2500  # how long one shows
 THEIRS = ".theirs .emote-pop, #friendEmote .emote-pop"  # wherever a friend's can show
 

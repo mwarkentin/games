@@ -1786,10 +1786,12 @@ function renderAll() {
 // anyone typed can reach the other page. The room tells both players, and each
 // page shows it for a moment beside its sender's waters: yours too only once
 // the room has passed it on, so what you see went. The room takes one from a
-// seat every EMOTE_MS and drops the rest without a word (worker/src/fogbound.js),
-// so the button waits as long. "Friend's emotes" in the pause sheet hides
-// theirs; yours still go. In #debug, __fog.emotes() says how all this stands.
-const EMOTE_MS = 1500, EMOTE_SHOWS_MS = 2500;
+// seat every 1.5 seconds and drops the rest without a word (EMOTE_MS in
+// worker/src/fogbound.js), counting from when each reaches it. So the button
+// waits a little longer than that: one that travels faster than the one before
+// it still lands outside the room's wait. "Friend's emotes" in the pause sheet
+// hides theirs; yours still go. In #debug, __fog.emotes() says how all this stands.
+const EMOTE_WAIT_MS = 1800, EMOTE_SHOWS_MS = 2500;
 // Each drawing, by its id: its name, for screen readers and tooltips, and its
 // shapes on a 24 by 24 grid (styled by .emote-art).
 const EMOTE_ART = {
@@ -1861,7 +1863,7 @@ function sendEmote(id) {
   // The room would drop another this soon, so the button waits it out.
   Emotes.waiting = true;
   const sent = ++Emotes.sends;
-  setTimeout(() => { if (Emotes.sends === sent) { Emotes.waiting = false; renderEmotes(); } }, EMOTE_MS);
+  setTimeout(() => { if (Emotes.sends === sent) { Emotes.waiting = false; renderEmotes(); } }, EMOTE_WAIT_MS);
   setTray(false, true);
 }
 

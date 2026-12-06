@@ -792,12 +792,14 @@ of its own, the same codes and `?room=<code>` invite links, and a token in
   whatever the game is doing: it stores nothing and changes nothing.
   Anything else it drops without a word, and a seat's second emote within
   1.5 seconds (`EMOTE_MS`) too: when a seat last sent one is kept in its
-  sockets' attachments, so a woken room still knows, and the page's button
-  waits as long. The page draws them, shows one for a moment beside its
-  sender's waters and says it in a polite live region, and "Friend's
-  emotes" in the pause sheet hides the friend's (`emotes` in
-  `fogbound.prefs`). The tray is a boolean, not a machine, and an emote's
-  timer removes only itself. Never against the computer.
+  sockets' attachments, so a woken room still knows. The page's button
+  waits a little longer (1.8 seconds), since the room counts from when each
+  reaches it and one can travel faster than the one before. The page draws
+  them, shows one for a moment beside its sender's waters and says it in a
+  polite live region, and "Friend's emotes" in the pause sheet hides the
+  friend's (`emotes` in `fogbound.prefs`). The tray is a boolean, not a
+  machine, and an emote's timer removes only itself. Never against the
+  computer.
   `tests/test_fogbound_emotes.py` checks the page's side.
 - Games against the computer speak the same messages: `SoloRoom` in the page
   stands in for the room, with the rules both import from
