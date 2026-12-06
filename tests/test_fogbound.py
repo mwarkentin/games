@@ -416,7 +416,7 @@ def test_a_shot_comes_up_from_below_when_your_waters_arent_on_screen(page: Page,
     expect(html(page)).to_have_attribute("data-turn", "mine")
 
     # With your waters off the screen, it has nowhere on it to start: not from the corner, then, but from below.
-    page.evaluate("document.getElementById('fleetBoard').parentElement.hidden = true")
+    page.evaluate("document.getElementById('fleetBoard').parentElement.style.display = 'none'")
     theirs(page, 1).click()
     expect(html(page)).to_have_attribute("data-flight", "out")
     assert page.evaluate(start) == [size["width"] / 2, size["height"]]
