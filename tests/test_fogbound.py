@@ -250,11 +250,18 @@ def test_one_tap_fires_and_sound_are_remembered(page: Page, site_url, errors):
 
 
 # Counts the audio contexts the page makes and the notes it starts on them (not on the
-# offline ones sounds() renders into). Each context starts out suspended and runs a
-# moment after it's asked to, as Safari's do; Chromium's own run from the start.
+# offline ones sounds() renders into), and keeps each note's wave and how many seconds
+# ahead it was set to start. Each context starts out suspended and runs a moment after
+# it's asked to, as Safari's do; Chromium's own run from the start.
 COUNT_AUDIO = """
 (() => {
   const heard = window.__heard = { contexts: 0, notes: 0 };
+  const starts = window.__starts = [];
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (when = 0) {
+    if (!(this.context instanceof OfflineAudioContext)) starts.push({ type: this.type, after: when - this.context.currentTime });
+    return start.call(this, when);
+  };
   window.AudioContext = class extends window.AudioContext {
     #awake = false;
     constructor(...args) { super(...args); heard.contexts += 1; }
@@ -306,6 +313,16 @@ def test_every_sound_carries_on_a_phone_speaker(page: Page, site_url, errors):
         # Loudness over the loudest 150 ms; a tick is a few hundredths of a second, so its bar is lower.
         assert level["small"] > (0.02 if name == "tick" else 0.05), f"{name} is too quiet on a small speaker: {level}"
         assert level["small"] > level["loud"] / 2, f"{name} loses most of itself on a small speaker: {level}"
+
+    # A miss is a big splash, a hit a big explosion and a sinking a bigger one:
+    # each louder than the last and than everything else, on a small speaker
+    # too, and none of them over in a moment.
+    miss, hit, sunk = levels["miss"], levels["hit"], levels["sunk"]
+    rest = max(levels[name]["loud"] for name in ("tick", "horn", "win", "lose"))
+    assert sunk["loud"] > hit["loud"] > miss["loud"] > rest, levels
+    assert sunk["small"] > hit["small"] and min(miss["small"], hit["small"]) > 0.15, levels
+    assert miss["secs"] > 0.8 and hit["secs"] > 0.7, levels
+    assert sunk["secs"] > 1.5 * hit["secs"], levels
     assert errors == []
 
 
@@ -377,6 +394,7 @@ def test_the_computer_waits_while_the_menu_is_open(page: Page, site_url, errors)
 
 
 def test_sinking_the_whole_fleet_wins_and_the_next_game_plays(page: Page, site_url, errors):
+    page.add_init_script(COUNT_AUDIO)
     new_game(page, site_url)
     set_sail(page)
     hull = enemy(page)
@@ -388,11 +406,16 @@ def test_sinking_the_whole_fleet_wins_and_the_next_game_plays(page: Page, site_u
     expect(theirs(page, hull[0])).to_have_attribute(
         "aria-label", "ABCDEFGHIJ"[hull[0] % 10] + f"{hull[0] // 10 + 1}, hit, Flagship sunk"
     )
-    for cell in hull[5:]:
+    for cell in hull[5:-1]:
         fire(page, cell)
+    page.evaluate("window.__starts.length = 0")
+    fire(page, hull[-1])
 
     expect(html(page)).to_have_attribute("data-screen", "ending")
     expect(page.locator("#turnTag")).to_have_text("Fleet sunk!")
+    # The last ship goes down first, then the fanfare: its four notes wait for the sinking.
+    late = sorted(note["after"] for note in page.evaluate("window.__starts") if note["type"] == "triangle")[-4:]
+    assert late == pytest.approx([1.8, 1.92, 2.04, 2.16], abs=0.01), late
     expect(html(page)).to_have_attribute("data-screen", "over")
     expect(page.locator("#turnTag")).to_have_text("You won!")
     expect(page.locator("#says")).to_have_text(

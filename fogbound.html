@@ -590,22 +590,33 @@ function aiDensest(grid, afloat, hits, open, random) {
 
 /* ---------- Sound: a few noises made here, no files ---------- */
 // Voiced for a phone's speaker, which plays next to nothing under 400 Hz: every
-// sound keeps most of itself above that, and the hits add a low thump for
-// anything bigger. #debug's sounds() measures each one both ways.
+// sound keeps most of itself above that, and the big ones add a boom for
+// anything that can play it. #debug's sounds() measures each one both ways.
 const Sound = (() => {
   let ctx = null, out = null;
   const noise = new WeakMap();   // a second of hiss, made once for each audio context
-  // Everything leaves through a limiter, so a hit under a fanfare never clips.
+  // What a blast is pushed through: it rounds off instead of clipping, so a blast is dense and never past full.
+  const ROUNDED = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(1.6 * (i / 512 - 1)) / Math.tanh(1.6));
+  // The top of the way out: as it comes up to three quarters of full, rounding off above that, and never past 0.92.
+  const CEILING = Float32Array.from({ length: 2049 }, (_, i) => {
+    const x = i / 1024 - 1, size = Math.abs(x);
+    return Math.sign(x) * (size <= 0.75 ? size : 0.75 + 0.2 * Math.tanh((size - 0.75) / 0.2));
+  });
+  // Everything leaves through a limiter, then that ceiling for the little a
+  // limiter lets past, so a sinking under a splash never clips.
   function output(c, to = c.destination) {
-    const gain = c.createGain(), limit = c.createDynamicsCompressor();
+    const gain = c.createGain(), limit = c.createDynamicsCompressor(), top = c.createWaveShaper();
     gain.gain.value = 0.8;
     limit.threshold.value = -10; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.2;
-    gain.connect(limit).connect(to);
+    top.curve = CEILING;
+    gain.connect(limit).connect(top).connect(to);
     return gain;
   }
-  // What every sound is made of: a note that slides, and hiss through a filter that closes.
+  // What every sound is made of, `lead` seconds from now: a note that slides,
+  // and hiss through a filter that moves. Each swells over `attack`, then dies
+  // away by `len`, into `into` (the way out, unless it's a blast's own).
   const voices = (c, to, lead = 0) => ({
-    tone(from, toHz, at, len, type = 'sine', gain = 0.2, attack = 0.012) {
+    tone(from, toHz, at, len, { type = 'sine', gain = 0.2, attack = 0.012, into = to } = {}) {
       const t = c.currentTime + lead + at;
       const osc = c.createOscillator(), g = c.createGain();
       osc.type = type;
@@ -614,11 +625,11 @@ const Sound = (() => {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(gain, t + attack);
       g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      osc.connect(g).connect(to);
+      osc.connect(g).connect(into);
       osc.start(t);
       osc.stop(t + len + 0.05);
     },
-    hiss(at, len, gain, from, toHz, type = 'lowpass') {
+    hiss(at, len, gain, from, toHz, { type = 'lowpass', attack = 0, q = 0.7, into = to } = {}) {
       if (!noise.has(c)) {
         const buffer = c.createBuffer(1, c.sampleRate, c.sampleRate), data = buffer.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -627,39 +638,102 @@ const Sound = (() => {
       const t = c.currentTime + lead + at;
       const src = c.createBufferSource(), filter = c.createBiquadFilter(), g = c.createGain();
       src.buffer = noise.get(c);
+      src.loop = true;   // a rumble outlasts the second of hiss there is
       filter.type = type;
-      filter.Q.value = 0.7;
+      filter.Q.value = q;
       filter.frequency.setValueAtTime(from, t);
       filter.frequency.exponentialRampToValueAtTime(toHz, t + len);
-      g.gain.setValueAtTime(gain, t);
+      if (attack) {
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(gain, t + attack);
+      } else {
+        g.gain.setValueAtTime(gain, t);
+      }
       g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      src.connect(filter).connect(g).connect(to);
-      src.start(t);
+      src.connect(filter).connect(g).connect(into);
+      src.start(t, Math.random());   // each from its own place in the hiss, so layers don't move as one
       src.stop(t + len + 0.05);
     },
+    // Where a blast goes: rounded off rather than clipped, then at `level`, with two echoes back off the water.
+    blasts(level) {
+      const round = c.createWaveShaper(), mix = c.createGain();
+      round.curve = ROUNDED;
+      round.oversample = '2x';
+      mix.gain.value = level;
+      round.connect(mix).connect(to);
+      for (const [secs, gain] of [[0.12, 0.3], [0.25, 0.17]]) {
+        const delay = c.createDelay(0.5), dull = c.createBiquadFilter(), g = c.createGain();
+        delay.delayTime.value = secs;
+        dull.type = 'lowpass';
+        dull.frequency.value = 1500;
+        g.gain.value = gain;
+        mix.connect(delay).connect(dull).connect(g).connect(to);
+      }
+      return round;
+    },
   });
-  const blast = (v) => {
-    v.hiss(0, 0.4, 0.8, 4200, 500);
-    v.tone(640, 150, 0, 0.3, 'sawtooth', 0.26);
-    v.tone(170, 46, 0, 0.4, 'triangle', 0.4);
-  };
+  // An explosion, `size` times the usual: a crack, a flash that darkens as it
+  // fades, the long body of it (and the part of that a small speaker keeps), a
+  // boom falling under it with a punch on top, and bits coming down.
+  function blast(v, into, at = 0, size = 1) {
+    v.hiss(at, 0.08, 0.8 * size, 3000, 2200, { type: 'bandpass', q: 0.4, into });
+    v.hiss(at, 0.9 * size, size, 6500, 800, { into });
+    v.hiss(at, 3.6 * size, 0.9 * size, 1900, 200, { attack: 0.01, into });
+    v.hiss(at, 3.2 * size, 0.6 * size, 1300, 520, { type: 'bandpass', attack: 0.02, into });
+    v.tone(150, 36, at, 1.6 * size, { gain: 0.45 * size, attack: 0.004, into });
+    v.tone(430, 70, at, 0.7 * size, { type: 'triangle', gain: 0.4 * size, attack: 0.004, into });
+    for (let i = 0; i < 6; i++) {
+      v.hiss(at + (0.15 + Math.random() * 0.8) * size, 0.04, 0.22 * (1 - i / 8), 3000, 2200, { type: 'bandpass', q: 0.5 });
+    }
+  }
+  // Water coming back down: a scatter of drips, each a blip that rises, thinning out as they go.
+  function drips(v, from, until, count) {
+    for (let i = 0; i < count; i++) {
+      const at = from + (until - from) * ((i + Math.random()) / count) ** 1.4;
+      const hz = 700 + Math.random() * 1500;
+      v.tone(hz, hz * (1.5 + Math.random() * 0.6), at, 0.05 + Math.random() * 0.04, { gain: 0.03 + 0.1 * (1 - i / count), attack: 0.004 });
+    }
+  }
   const SOUNDS = {
-    tick: (v) => v.tone(1500, 1100, 0, 0.06, 'triangle', 0.3, 0.004),
-    // A plop and its splash.
-    miss: (v) => { v.hiss(0, 0.5, 0.9, 3200, 900, 'bandpass'); v.tone(900, 380, 0, 0.16, 'sine', 0.3); },
-    hit: blast,
-    // The blast, then the ship going down.
-    sunk: (v) => { blast(v); v.tone(700, 180, 0.2, 0.9, 'sawtooth', 0.2); v.hiss(0.2, 0.9, 0.4, 2400, 400); },
+    tick: (v) => v.tone(1500, 1100, 0, 0.06, { type: 'triangle', gain: 0.3, attack: 0.004 }),
+    // A big splash: the slap, the plunge and the weight of water behind it,
+    // the hollow it leaves, a column of water going up and coming down again,
+    // spray, and the drips after.
+    miss: (v) => {
+      v.hiss(0, 0.12, 0.6, 3000, 2200, { type: 'bandpass', q: 0.5 });
+      v.tone(520, 130, 0, 0.22, { gain: 0.3, attack: 0.004 });
+      v.tone(170, 55, 0, 0.5, { gain: 0.3, attack: 0.006 });
+      v.hiss(0, 1.2, 1.1, 1500, 380, { type: 'bandpass', attack: 0.015, q: 2.5 });
+      v.hiss(0.03, 2.2, 0.7, 2600, 900, { type: 'bandpass', attack: 0.07 });
+      v.hiss(0.3, 2.4, 0.45, 1800, 700, { type: 'bandpass', attack: 0.2 });
+      v.hiss(0.05, 2.6, 0.4, 5200, 3800, { type: 'bandpass', attack: 0.1, q: 1 });
+      drips(v, 0.3, 1.5, 10);
+    },
+    // A big explosion.
+    hit: (v) => blast(v, v.blasts(0.42)),
+    // And a bigger one for a ship: it's hit, the magazine goes up and
+    // something else after it, and the rumble rolls on. Then, quieter, it goes
+    // under: steam, the hull's groan and the last of its air.
+    sunk: (v) => {
+      const into = v.blasts(0.85);
+      blast(v, into);
+      blast(v, into, 0.3, 1.3);
+      blast(v, into, 0.75, 0.9);
+      v.hiss(0.2, 4.5, 0.6, 1400, 110, { attack: 0.3, into });
+      v.hiss(1.2, 3.2, 0.14, 4000, 5200, { type: 'bandpass', attack: 0.5, q: 0.8 });
+      v.tone(240, 70, 1.1, 2.4, { type: 'sawtooth', gain: 0.05, attack: 0.3 });
+      drips(v, 1.6, 2.8, 8);
+    },
     // A ship's horn, two notes: the battle's on. Each is a pair a shade apart, with the octave above to carry it.
     horn: (v) => {
       for (const [hz, at, len] of [[294, 0, 0.6], [233, 0.55, 0.95]]) {
-        v.tone(hz, hz * 0.99, at, len, 'sawtooth', 0.14, 0.06);
-        v.tone(hz * 1.007, hz, at, len, 'sawtooth', 0.14, 0.06);
-        v.tone(hz * 2, hz * 1.98, at, len, 'sawtooth', 0.09, 0.06);
+        v.tone(hz, hz * 0.99, at, len, { type: 'sawtooth', gain: 0.18, attack: 0.06 });
+        v.tone(hz * 1.007, hz, at, len, { type: 'sawtooth', gain: 0.18, attack: 0.06 });
+        v.tone(hz * 2, hz * 1.98, at, len, { type: 'sawtooth', gain: 0.12, attack: 0.06 });
       }
     },
-    win: (v) => [523, 659, 784, 1047].forEach((hz, i) => v.tone(hz, hz, i * 0.12, i === 3 ? 0.6 : 0.28, 'triangle', 0.3)),
-    lose: (v) => [659, 523, 440].forEach((hz, i) => v.tone(hz, hz * 0.97, i * 0.22, 0.45, 'triangle', 0.28)),
+    win: (v) => [523, 659, 784, 1047].forEach((hz, i) => v.tone(hz, hz, i * 0.12, i === 3 ? 0.6 : 0.28, { type: 'triangle', gain: 0.4 })),
+    lose: (v) => [659, 523, 440].forEach((hz, i) => v.tone(hz, hz * 0.97, i * 0.22, 0.45, { type: 'triangle', gain: 0.36 })),
   };
   // Called from taps and key presses only, so audio starts with the player's
   // first. Anything but running means stopped: suspended, or Safari's
@@ -677,26 +751,28 @@ const Sound = (() => {
     }
     if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   }
-  // Nothing sounds with sound off, or in a tab nobody's looking at. A sound
-  // asked for as the audio wakes, like the first tap's, plays once it's going,
-  // unless that takes so long it would be about nothing.
-  const play = (name) => () => {
+  // Each sound plays now, or `after` seconds from now. Nothing sounds with
+  // sound off, or in a tab nobody's looking at. A sound asked for as the audio
+  // wakes, like the first tap's, plays once it's going, unless that takes so
+  // long it would be about nothing.
+  const play = (name) => (after = 0) => {
     if (!prefs.sound || !ctx || document.hidden) return;
-    if (ctx.state === 'running') { SOUNDS[name](voices(ctx, out)); return; }
+    if (ctx.state === 'running') { SOUNDS[name](voices(ctx, out, after)); return; }
     if (ctx.state === 'closed') return;
     const c = ctx, asked = performance.now();
     c.resume().then(() => {
-      if (prefs.sound && c === ctx && c.state === 'running' && performance.now() - asked < 400) SOUNDS[name](voices(c, out));
+      if (prefs.sound && c === ctx && c.state === 'running' && performance.now() - asked < 400) SOUNDS[name](voices(c, out, after));
     }).catch(() => {});
   };
   // For tests: how loud each sound is as it leaves the page, and through a
-  // small speaker (nothing much under 500 Hz). Loudness is over its loudest
-  // 150 ms, so a short sound isn't averaged away, and each starts half a second
-  // in, once the limiter has settled as it has in a game.
+  // small speaker (nothing much under 500 Hz), and how many seconds it lasts
+  // (till it's last within a tenth of its loudest). Loudness is over its
+  // loudest 150 ms, so a short sound isn't averaged away, and each starts half
+  // a second in, once the limiter has settled as it has in a game.
   async function levels() {
-    const rate = 44100, got = {};
+    const rate = 44100, lead = 0.5, got = {};
     const measure = async (name, small) => {
-      const c = new OfflineAudioContext(1, rate * 2.5, rate);
+      const c = new OfflineAudioContext(1, rate * 5, rate);
       let to = c.destination;
       if (small) {
         for (let i = 0; i < 2; i++) {
@@ -707,19 +783,22 @@ const Sound = (() => {
           to = cut;
         }
       }
-      SOUNDS[name](voices(c, output(c, to), 0.5));
+      SOUNDS[name](voices(c, output(c, to), lead));
       const audio = (await c.startRendering()).getChannelData(0), span = Math.round(rate * 0.15);
-      let peak = 0, sum = 0, most = 0;
+      const power = new Float32Array(audio.length);   // over the 150 ms up to each moment
+      let peak = 0, sum = 0, most = 0, last = 0;
       for (let i = 0; i < audio.length; i++) {
         peak = Math.max(peak, Math.abs(audio[i]));
         sum += audio[i] * audio[i] - (i >= span ? audio[i - span] * audio[i - span] : 0);
+        power[i] = sum;
         most = Math.max(most, sum);
       }
-      return { peak, loud: Math.sqrt(most / span) };
+      for (let i = 0; i < audio.length; i++) if (power[i] >= most / 100) last = i;
+      return { peak, loud: Math.sqrt(most / span), secs: last / rate - lead };
     };
     for (const name of Object.keys(SOUNDS)) {
       const full = await measure(name, false), small = await measure(name, true);
-      got[name] = { peak: full.peak, loud: full.loud, small: small.loud };
+      got[name] = { peak: full.peak, loud: full.loud, small: small.loud, secs: full.secs };
     }
     return got;
   }
@@ -1252,7 +1331,7 @@ function onShot(m) {
     // the fleet still hidden, follows this message.
     S.winner = m.winner;
     S.phase = 'over';
-    gameEnded();
+    gameEnded(1.8);   // the last ship's going down: the fanfare waits for it
     if (Screen.is('battle')) {
       Screen.go('ending');
       const at = Screen.seq;
@@ -1268,8 +1347,9 @@ function shipNameAt(cell) {
   return index < 0 ? 'ship' : FOG.FLEET[index].name;
 }
 
-// A game this page was in has just ended: count it, once.
-function gameEnded() {
+// A game this page was in has just ended: count it, once. Its fanfare comes
+// `after` seconds from now.
+function gameEnded(after = 0) {
   const won = S.winner === S.you;
   const shots = shotsFired();
   const record = stats[solo() ? S.level : 'friend'];
@@ -1278,7 +1358,7 @@ function gameEnded() {
   if (best) record.best = shots;
   store.set(STATS_KEY, stats);
   S.result = { won, shots, hits: hitsMade(), best };
-  if (won) Sound.win(); else Sound.lose();
+  if (won) Sound.win(after); else Sound.lose(after);
 }
 
 /* ---------- What you do ---------- */
