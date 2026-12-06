@@ -589,65 +589,141 @@ function aiDensest(grid, afloat, hits, open, random) {
 }
 
 /* ---------- Sound: a few noises made here, no files ---------- */
+// Voiced for a phone's speaker, which plays next to nothing under 400 Hz: every
+// sound keeps most of itself above that, and the hits add a low thump for
+// anything bigger. #debug's sounds() measures each one both ways.
 const Sound = (() => {
-  let ctx = null, out = null, hissBuffer = null;
-  // Called from taps and key presses only, so audio starts with the player's first.
+  let ctx = null, out = null;
+  const noise = new WeakMap();   // a second of hiss, made once for each audio context
+  // Everything leaves through a limiter, so a hit under a fanfare never clips.
+  function output(c, to = c.destination) {
+    const gain = c.createGain(), limit = c.createDynamicsCompressor();
+    gain.gain.value = 0.8;
+    limit.threshold.value = -10; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.2;
+    gain.connect(limit).connect(to);
+    return gain;
+  }
+  // What every sound is made of: a note that slides, and hiss through a filter that closes.
+  const voices = (c, to, lead = 0) => ({
+    tone(from, toHz, at, len, type = 'sine', gain = 0.2, attack = 0.012) {
+      const t = c.currentTime + lead + at;
+      const osc = c.createOscillator(), g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, toHz), t + len);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      osc.connect(g).connect(to);
+      osc.start(t);
+      osc.stop(t + len + 0.05);
+    },
+    hiss(at, len, gain, from, toHz, type = 'lowpass') {
+      if (!noise.has(c)) {
+        const buffer = c.createBuffer(1, c.sampleRate, c.sampleRate), data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        noise.set(c, buffer);
+      }
+      const t = c.currentTime + lead + at;
+      const src = c.createBufferSource(), filter = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = noise.get(c);
+      filter.type = type;
+      filter.Q.value = 0.7;
+      filter.frequency.setValueAtTime(from, t);
+      filter.frequency.exponentialRampToValueAtTime(toHz, t + len);
+      g.gain.setValueAtTime(gain, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      src.connect(filter).connect(g).connect(to);
+      src.start(t);
+      src.stop(t + len + 0.05);
+    },
+  });
+  const blast = (v) => {
+    v.hiss(0, 0.4, 0.8, 4200, 500);
+    v.tone(640, 150, 0, 0.3, 'sawtooth', 0.26);
+    v.tone(170, 46, 0, 0.4, 'triangle', 0.4);
+  };
+  const SOUNDS = {
+    tick: (v) => v.tone(1500, 1100, 0, 0.06, 'triangle', 0.3, 0.004),
+    // A plop and its splash.
+    miss: (v) => { v.hiss(0, 0.5, 0.9, 3200, 900, 'bandpass'); v.tone(900, 380, 0, 0.16, 'sine', 0.3); },
+    hit: blast,
+    // The blast, then the ship going down.
+    sunk: (v) => { blast(v); v.tone(700, 180, 0.2, 0.9, 'sawtooth', 0.2); v.hiss(0.2, 0.9, 0.4, 2400, 400); },
+    // A ship's horn, two notes: the battle's on. Each is a pair a shade apart, with the octave above to carry it.
+    horn: (v) => {
+      for (const [hz, at, len] of [[294, 0, 0.6], [233, 0.55, 0.95]]) {
+        v.tone(hz, hz * 0.99, at, len, 'sawtooth', 0.14, 0.06);
+        v.tone(hz * 1.007, hz, at, len, 'sawtooth', 0.14, 0.06);
+        v.tone(hz * 2, hz * 1.98, at, len, 'sawtooth', 0.09, 0.06);
+      }
+    },
+    win: (v) => [523, 659, 784, 1047].forEach((hz, i) => v.tone(hz, hz, i * 0.12, i === 3 ? 0.6 : 0.28, 'triangle', 0.3)),
+    lose: (v) => [659, 523, 440].forEach((hz, i) => v.tone(hz, hz * 0.97, i * 0.22, 0.45, 'triangle', 0.28)),
+  };
+  // Called from taps and key presses only, so audio starts with the player's
+  // first. Anything but running means stopped: suspended, or Safari's
+  // 'interrupted' once another app has had the audio, and a browser may only
+  // start it again from a tap or key, so each one tries.
   function wake() {
     if (!prefs.sound) return;
+    if (ctx && ctx.state === 'closed') ctx = null;   // the browser gave it up: start again on a new one
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!ctx && AC) {
       try {
         ctx = new AC();
-        out = ctx.createGain();
-        out.gain.value = 0.6;
-        out.connect(ctx.destination);
+        out = output(ctx);
       } catch (e) { ctx = null; }
     }
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   }
-  const ready = () => Boolean(ctx) && prefs.sound && ctx.state === 'running';
-  function tone(from, to, at, len, type = 'sine', gain = 0.2) {
-    const t = ctx.currentTime + at;
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(from, t);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + len);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    osc.connect(g).connect(out);
-    osc.start(t);
-    osc.stop(t + len + 0.05);
-  }
-  function hiss(at, len, gain, from, to) {
-    if (!hissBuffer) {
-      hissBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-      const data = hissBuffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    }
-    const t = ctx.currentTime + at;
-    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
-    src.buffer = hissBuffer;
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(from, t);
-    filter.frequency.exponentialRampToValueAtTime(to, t + len);
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    src.connect(filter).connect(g).connect(out);
-    src.start(t);
-    src.stop(t + len + 0.05);
-  }
-  const play = (fn) => () => { if (ready()) fn(); };
-  return {
-    wake,
-    tick: play(() => tone(620, 520, 0, 0.05, 'triangle', 0.08)),
-    miss: play(() => { hiss(0, 0.4, 0.16, 2200, 260); tone(320, 110, 0.02, 0.18, 'sine', 0.12); }),
-    hit: play(() => { tone(170, 46, 0, 0.4, 'triangle', 0.5); hiss(0, 0.3, 0.3, 1100, 160); }),
-    sunk: play(() => { tone(170, 46, 0, 0.4, 'triangle', 0.5); hiss(0, 0.5, 0.3, 1100, 120); tone(230, 55, 0.18, 0.9, 'sawtooth', 0.1); }),
-    horn: play(() => { tone(110, 108, 0, 0.7, 'sawtooth', 0.09); tone(87, 85, 0.6, 0.9, 'sawtooth', 0.1); }),
-    win: play(() => [392, 523, 659, 784].forEach((f, i) => tone(f, f, i * 0.13, 0.3, 'triangle', 0.2))),
-    lose: play(() => [330, 262, 196].forEach((f, i) => tone(f, f * 0.97, i * 0.2, 0.4, 'triangle', 0.18))),
+  // Nothing sounds with sound off, or in a tab nobody's looking at. A sound
+  // asked for as the audio wakes, like the first tap's, plays once it's going,
+  // unless that takes so long it would be about nothing.
+  const play = (name) => () => {
+    if (!prefs.sound || !ctx || document.hidden) return;
+    if (ctx.state === 'running') { SOUNDS[name](voices(ctx, out)); return; }
+    if (ctx.state === 'closed') return;
+    const c = ctx, asked = performance.now();
+    c.resume().then(() => {
+      if (prefs.sound && c === ctx && c.state === 'running' && performance.now() - asked < 400) SOUNDS[name](voices(c, out));
+    }).catch(() => {});
   };
+  // For tests: how loud each sound is as it leaves the page, and through a
+  // small speaker (nothing much under 500 Hz). Loudness is over its loudest
+  // 150 ms, so a short sound isn't averaged away, and each starts half a second
+  // in, once the limiter has settled as it has in a game.
+  async function levels() {
+    const rate = 44100, got = {};
+    const measure = async (name, small) => {
+      const c = new OfflineAudioContext(1, rate * 2.5, rate);
+      let to = c.destination;
+      if (small) {
+        for (let i = 0; i < 2; i++) {
+          const cut = c.createBiquadFilter();
+          cut.type = 'highpass';
+          cut.frequency.value = 500;
+          cut.connect(to);
+          to = cut;
+        }
+      }
+      SOUNDS[name](voices(c, output(c, to), 0.5));
+      const audio = (await c.startRendering()).getChannelData(0), span = Math.round(rate * 0.15);
+      let peak = 0, sum = 0, most = 0;
+      for (let i = 0; i < audio.length; i++) {
+        peak = Math.max(peak, Math.abs(audio[i]));
+        sum += audio[i] * audio[i] - (i >= span ? audio[i - span] * audio[i - span] : 0);
+        most = Math.max(most, sum);
+      }
+      return { peak, loud: Math.sqrt(most / span) };
+    };
+    for (const name of Object.keys(SOUNDS)) {
+      const full = await measure(name, false), small = await measure(name, true);
+      got[name] = { peak: full.peak, loud: full.loud, small: small.loud };
+    }
+    return got;
+  }
+  return { wake, levels, ...Object.fromEntries(Object.keys(SOUNDS).map((name) => [name, play(name)])) };
 })();
 
 /* ---------- The game, as the page knows it ---------- */
@@ -1683,7 +1759,11 @@ document.addEventListener('keydown', (event) => {
     }
   }
 });
-document.addEventListener('pointerdown', () => Sound.wake(), { passive: true });
+// Any tap or key wakes the sound. A touch's start isn't enough for every
+// browser to let audio begin (iOS waits for the finger to lift), so its end counts too.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
+  document.addEventListener(type, () => Sound.wake(), { capture: true, passive: true });
+}
 // A game against the computer waits while nobody's looking.
 document.addEventListener('visibilitychange', layout);
 
@@ -1701,7 +1781,8 @@ renderAll();
 
 // #debug: hooks for tests. state() is the game as the page knows it; enemy()
 // the computer's ships' squares, in a game against it; think(ms) how long the
-// computer takes; script(cells) its next shots; pick() a shot it would fire.
+// computer takes; script(cells) its next shots; pick() a shot it would fire;
+// sounds() how loud each sound is, rendered offline.
 if (debug) {
   window.__fog = {
     state: () => ({
@@ -1714,6 +1795,7 @@ if (debug) {
     enemy: () => (S.conn instanceof SoloRoom && S.conn.boards ? fogFleetCells(S.conn.boards[1].ships) : null),
     think: (ms) => { debug.think = ms; },
     script: (cells) => { if (S.conn instanceof SoloRoom) S.conn.script.push(...cells); },
+    sounds: () => Sound.levels(),
     place: (ships) => { if (arranging() && fogFleetCells(ships)) { S.fleet = ships.map((ship) => ship.slice()); renderAll(); } },
     pick: (level, seen, seed) => {
       let s = seed >>> 0;

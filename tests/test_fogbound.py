@@ -2,7 +2,8 @@
 
 #debug gives window.__fog: state() is the game as the page knows it, enemy()
 the computer's ships, think(ms) how long it takes over a shot, script(cells)
-its next shots, place(ships) your fleet and pick() a shot it would fire.
+its next shots, place(ships) your fleet, pick() a shot it would fire and
+sounds() how loud each sound is.
 Games with a friend are in tests/test_fogbound_rooms.py.
 """
 
@@ -245,6 +246,66 @@ def test_one_tap_fires_and_sound_are_remembered(page: Page, site_url, errors):
     page.click("#fireBtn")
     page.wait_for_function(f"{STATE}.outgoing[3] !== 0")
     assert state(page)["level"] == "admiral"
+    assert errors == []
+
+
+# Counts the audio contexts the page makes and the notes it starts on them (not on the
+# offline ones sounds() renders into). Each context starts out suspended and runs a
+# moment after it's asked to, as Safari's do; Chromium's own run from the start.
+COUNT_AUDIO = """
+(() => {
+  const heard = window.__heard = { contexts: 0, notes: 0 };
+  window.AudioContext = class extends window.AudioContext {
+    #awake = false;
+    constructor(...args) { super(...args); heard.contexts += 1; }
+    get state() { return this.#awake ? super.state : 'suspended'; }
+    resume() { return super.resume().then(() => { this.#awake = true; }); }
+  };
+  const make = BaseAudioContext.prototype.createOscillator;
+  BaseAudioContext.prototype.createOscillator = function () {
+    if (!(this instanceof OfflineAudioContext)) heard.notes += 1;
+    return make.call(this);
+  };
+})();
+"""
+
+
+def test_sound_starts_with_the_first_tap_and_that_taps_sound_plays(page: Page, site_url, errors):
+    page.add_init_script(COUNT_AUDIO)
+    page.add_init_script("localStorage.setItem('fogbound.prefs', JSON.stringify({ sound: false }))")
+    page.goto(f"{site_url}/fogbound#debug")
+    expect(page.locator("#soundSwitch")).to_have_attribute("aria-pressed", "false")
+    page.click("#levels button[data-level=cadet]")
+    assert page.evaluate("window.__heard") == {"contexts": 0, "notes": 0}  # sound off: no audio at all
+
+    # Turning sound on makes the audio and asks for a tick at once, before the
+    # audio is running: the tick plays once it is, rather than being dropped.
+    page.click("#soundSwitch")
+    page.wait_for_function("window.__heard.notes === 1")
+    assert page.evaluate("window.__heard.contexts") == 1
+
+    # A tab nobody's looking at stays quiet, and sounds again when it's back.
+    page.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })")
+    page.click("#soundSwitch")
+    page.click("#soundSwitch")
+    assert page.evaluate("window.__heard.notes") == 1
+    page.evaluate("delete document.hidden")
+    page.click("#soundSwitch")
+    page.click("#soundSwitch")
+    assert page.evaluate("window.__heard") == {"contexts": 1, "notes": 2}
+    assert errors == []
+
+
+def test_every_sound_carries_on_a_phone_speaker(page: Page, site_url, errors):
+    """A phone's speaker plays next to nothing under about 400 Hz, so a sound that's all bass is silence there."""
+    page.goto(f"{site_url}/fogbound#debug")
+    levels = page.evaluate("window.__fog.sounds()")
+    assert set(levels) == {"tick", "miss", "hit", "sunk", "horn", "win", "lose"}
+    for name, level in levels.items():
+        assert level["peak"] < 1, f"{name} clips: {level}"
+        # Loudness over the loudest 150 ms; a tick is a few hundredths of a second, so its bar is lower.
+        assert level["small"] > (0.02 if name == "tick" else 0.05), f"{name} is too quiet on a small speaker: {level}"
+        assert level["small"] > level["loud"] / 2, f"{name} loses most of itself on a small speaker: {level}"
     assert errors == []
 
 
