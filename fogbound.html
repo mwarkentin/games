@@ -1739,7 +1739,10 @@ function gun(cell) {
   const down = mySunk();
   const afloat = myFleetCells().filter((_, index) => !down[index]);
   const cells = afloat.length ? afloat[cell % afloat.length] : null;
-  return spot(cells ? fleet.cells[cells[cells.length >> 1]] : fleet.grid);
+  const from = spot(cells ? fleet.cells[cells[cells.length >> 1]] : fleet.grid);
+  // Waters that aren't on the screen have no place on it to fire from: the
+  // shot comes up from below it instead, not from its corner.
+  return from.size ? from : { x: window.innerWidth / 2, y: window.innerHeight, size: 0 };
 }
 function outOfTheFog(cell) {
   const r = target.grid.getBoundingClientRect();

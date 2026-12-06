@@ -392,6 +392,37 @@ def test_a_shot_is_in_the_air_before_anyone_sees_what_it_found(page: Page, site_
     assert errors == []
 
 
+def test_a_shot_comes_up_from_below_when_your_waters_arent_on_screen(page: Page, site_url, errors):
+    # Where the newest shell starts, from its first frame: "translate(Xpx, Ypx) ...". (One that has landed
+    # can still be about: its piece goes when its animation ends, which the page's stopped clock doesn't hurry.)
+    start = """() => {
+      const move = [...document.querySelectorAll('#fx .shell')].pop().getAnimations()[0].effect.getKeyframes()[0].transform;
+      return move.match(/translate\\((-?[\\d.]+)px, (-?[\\d.]+)px\\)/).slice(1).map(Number);
+    }"""
+    new_game(page, site_url)
+    set_sail(page)
+    page.evaluate("window.__fog.flight(400)")
+    pause_clock(page)
+    size = page.viewport_size
+
+    # From one of your ships, while they're there to fire from.
+    theirs(page, 0).click()
+    expect(html(page)).to_have_attribute("data-flight", "out")
+    waters = page.locator("#fleetBoard").bounding_box()
+    x, y = page.evaluate(start)
+    assert waters["x"] <= x <= waters["x"] + waters["width"] and waters["y"] <= y <= waters["y"] + waters["height"]
+    page.clock.run_for(800)  # it lands, and so does the answer to it
+    expect(html(page)).to_have_attribute("data-flight", "none")
+    expect(html(page)).to_have_attribute("data-turn", "mine")
+
+    # With your waters off the screen, it has nowhere on it to start: not from the corner, then, but from below.
+    page.evaluate("document.getElementById('fleetBoard').parentElement.hidden = true")
+    theirs(page, 1).click()
+    expect(html(page)).to_have_attribute("data-flight", "out")
+    assert page.evaluate(start) == [size["width"] / 2, size["height"]]
+    assert errors == []
+
+
 def test_a_shot_in_the_air_never_lands_on_another_game(page: Page, site_url, errors):
     new_game(page, site_url)
     set_sail(page)
