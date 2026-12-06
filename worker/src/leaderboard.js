@@ -26,7 +26,7 @@ const HOUR = 60 * 60 * 1000;
 const LIMITS = {
   score: { max: 10, windowMs: 10 * 60 * 1000 },  // saves per IP address
   group: { max: 5, windowMs: HOUR },             // new groups per IP address
-  room: { max: 20, windowMs: HOUR },             // new War rooms per IP address (see war.js)
+  room: { max: 20, windowMs: HOUR },             // new War and Fogbound rooms per IP address (see war.js, fogbound.js)
   guild: { max: 5, windowMs: HOUR },             // new Letterfield guilds per IP address (see survey-guild.js)
   guildJoin: { max: 20, windowMs: HOUR },        // guilds joined per IP address
   link: { max: 10, windowMs: HOUR },             // codes made to link another device (see players.js)

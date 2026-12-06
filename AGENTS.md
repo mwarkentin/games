@@ -28,8 +28,9 @@ utilities; games live here so they get their own origin and their own rules.
   map, `js/letterfield/world.js` (its themes and the code that lays out every
   letter), and its achievements' rules and badges,
   `js/letterfield/achievements.js`; War's rules, `js/war/core.js`, and its
-  check on players' names, `js/war/names.js`. The Workers import them too, so
-  each is written once.
+  check on players' names, `js/war/names.js`; Fogbound's rules,
+  `js/fogbound/core.js`. The Workers import them too, so each is written
+  once.
 - `README.md`: the game list. The build turns it into `index.html`.
 - `changelog/`: each game's changelog for players, `<game>.md`, which the
   build turns into `/changelog/<game>` (see Changelogs).
@@ -66,9 +67,9 @@ utilities; games live here so they get their own origin and their own rules.
   music (see The soundtrack album).
 - `tests/`: pytest with Playwright.
 - `worker/`: the leaderboard API, a Cloudflare Worker with a D1 database,
-  which also runs War's multiplayer rooms and Letterfield's shared survey as
-  Durable Objects (see `worker/SURVEY.md`, and `worker/TURNSTILE.md` for its
-  optional bot check). It deploys through its own
+  which also runs War's and Fogbound's multiplayer rooms and Letterfield's
+  shared survey as Durable Objects (see `worker/SURVEY.md`, and
+  `worker/TURNSTILE.md` for its optional bot check). It deploys through its own
   workflow and is never part of the site. Every pull request gets a Worker
   Preview of it, built from its branch (see Previews below, and in
   `worker/README.md`).
@@ -231,6 +232,11 @@ The machines each page keeps:
 | `letterfield-timelapse.html` | `tl` (the replay) | loading, empty, failed, paused, playing, waiting |
 | | `rec` (saving a video) | off, preparing, recording, done, failed |
 | `letterfield-soundtrack.html` | `player` (the album's tracks) | off, idle, playing, paused, failed |
+| `fogbound.html` | `screen` | menu, placing, battle, ending, over |
+| | `overlay` (the sheet over the game) | none, pause, help, invite |
+| | `turn` (whose shot it is; sent is yours, on its way) | none, mine, sent, theirs |
+| | `session` (what the page plays through) | none, joining, solo, room |
+| | `conn` (a room's WebSocket) | off, connecting, open, retrying |
 | `war.html` | `screen` | menu, lobby, table, ending, over |
 | | `overlay` (what covers the screen) | none, pause, invite, styles, history |
 | | `session` (what the page plays through) | none, joining, solo, room |
@@ -245,6 +251,9 @@ War rooms keep theirs in `worker/src/war.js`: `ROOM_MOVES` (absent, lobby,
 playing, paused, over) and `ROOM_MESSAGES` (which messages each state
 takes), with `roomState()`, `go()` and `deadline()`, outside the War core.
 A refused move logs an error, and `worker/test/war.test.js` fails on it.
+Fogbound rooms keep theirs the same way in `worker/src/fogbound.js`
+(absent, placing, playing, over), and `worker/test/fogbound.test.js` fails on
+a refused move.
 Anything a woken object must still know lives in storage or a socket's
 attachment, never only in a field. Something an object only knows once
 another has told it, like a sector's list of addresses past the daily cap,
@@ -259,7 +268,8 @@ out is dropped.
 A game's page holds its markup, its style and its code, with one exception:
 code that a Worker runs too, like Letterfield's map (the Worker checks a
 claimed word is really there) and its achievements' rules (the Worker signs
-badges by them), or War's rules (rooms play by them) and its name check.
+badges by them), or War's rules (rooms play by them) and its name check,
+or Fogbound's rules (rooms answer every shot by them).
 That lives once, as a module in `js/<game>/`, imported by
 the page and the Workers alike. Before, each was copied word for word into
 the Worker and kept in step by tests that read the page as text; a module
@@ -739,6 +749,7 @@ Controller take part like this:
 
 War plays live with friends through the same Worker: each room is a Durable
 Object that holds the game and every player's WebSocket (`worker/src/war.js`).
+Fogbound's rooms follow, below.
 
 - A `ROOMS_URL` constant holds the Worker's URL. While it's empty, playing
   with friends stays hidden and the game is solo only. `?rooms=<url>`
@@ -765,6 +776,26 @@ Object that holds the game and every player's WebSocket (`worker/src/war.js`).
   token kept in `localStorage` (`war:token`).
 - Game tests fake a room with Playwright's `page.route_web_socket` and
   `tests/fake_war_room.py`; see `tests/test_war_rooms.py`.
+
+Fogbound plays a friend the same way, two to a room (`worker/src/fogbound.js`,
+"Fogbound rooms" in `worker/README.md`), with a `ROOMS_URL` and `?rooms=`
+of its own, the same codes and `?room=<code>` invite links, and a token in
+`localStorage` (`fogbound.token`) for taking a seat back.
+
+- The room keeps both fleets and answers every shot. A page is told its own
+  fleet, what its shots found and the ships it has sunk, and the other fleet
+  only once the game is over, so nobody reads it out of their browser.
+- Games against the computer speak the same messages: `SoloRoom` in the page
+  stands in for the room, with the rules both import from
+  `js/fogbound/core.js`, so the page plays the two the same way.
+- There's no clock. A room waits for whoever's turn it is, a player who
+  drops off takes their seat back, and leaving mid-battle gives the game to
+  the other player.
+- A shot on its way (`turn` is `sent`) is given up on only when the socket
+  that carried it has gone: the room sends its state for other reasons too,
+  and one arriving first mustn't hand the turn back for a second shot.
+- Game tests fake a room with `tests/fake_fogbound_room.py`, which plays the
+  friend from the test (`friend()`); see `tests/test_fogbound_rooms.py`.
 
 ## Letterfield's shared survey
 

@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Hide five ships in the fog, then trade shots square by square to find and sink the other fleet first, against the computer or a friend.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#dfe7ea">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d171c">
+<title>Fogbound</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;display=swap">
+<style>
+:root {
+  /* Two charts in the fog. Unknown squares are fog; a shot clears one to open water or a flare on a hull. One accent, the amber of a lamp, for whatever is yours to press. */
+  color-scheme: light;
+  --bg: #dfe7ea;
+  --ink: #15303c;
+  --ink-soft: #526c78;
+  --panel: #f4f8f9;
+  --panel-edge: #b7c8cf;
+  --fog: #c6d3d9;
+  --fog-2: #bccad1;
+  --fog-3: #cfdadf;
+  --line: #dfe7ea;
+  --water: #86bbd0;
+  --ring: rgba(255, 255, 255, 0.85);
+  --sea: #a9cfdd;
+  --hull: #2f4b58;
+  --hull-sunk: #6d7f87;
+  --struck: #2f4b58;
+  --flare: #e2512a;
+  --flare-glow: #ffc15e;
+  --lamp: #f2b233;
+  --lamp-edge: #c58a0c;
+  --lamp-ink: #33260a;
+  --good: #1b7d4f;
+  --bad: #c13d27;
+  --focus: #1c7ed6;
+  --scrim: rgba(223, 231, 234, 0.82);
+  --shadow: 0 22px 50px -24px rgba(21, 48, 60, 0.5);
+  --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --vh: 100vh;
+}
+/* The height that's really showing, where a phone's toolbars come and go. */
+@supports (height: 100dvh) {
+  :root { --vh: 100dvh; }
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0d171c;
+    --ink: #dbe8ec;
+    --ink-soft: #8ea6af;
+    --panel: #16272e;
+    --panel-edge: #2c444d;
+    --fog: #25363e;
+    --fog-2: #2a3d46;
+    --fog-3: #213138;
+    --line: #0d171c;
+    --water: #1d6682;
+    --ring: rgba(219, 232, 236, 0.75);
+    --sea: #163d4d;
+    --hull: #a8bfc7;
+    --hull-sunk: #4d6069;
+    --struck: #47302a;
+    --flare: #ff6a3c;
+    --flare-glow: #ffd27a;
+    --lamp: #f2b233;
+    --lamp-edge: #a87608;
+    --lamp-ink: #2b2008;
+    --good: #45c68b;
+    --bad: #ff7a63;
+    --focus: #6cc3ff;
+    --scrim: rgba(13, 23, 28, 0.84);
+    --shadow: 0 22px 50px -20px rgba(0, 0, 0, 0.75);
+  }
+}
+
+html { box-sizing: border-box; height: 100%; }
+*, *::before, *::after { box-sizing: inherit; }
+[hidden] { display: none !important; }
+body {
+  height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none;
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.4 var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+h1, h2, p { margin: 0; }
+
+/* ---------- the table: both charts ---------- */
+.app {
+  --label: 18px;
+  --cell: clamp(20px, min((100vw - 32px - var(--label)) / 10, (var(--vh) - 336px) / 10), 46px);
+  height: 100%; overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.hud { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.icon-btn {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
+  border-radius: 12px; border: 1.5px solid var(--panel-edge); background: var(--panel); color: var(--ink);
+}
+.icon-btn svg { width: 22px; height: 22px; display: block; }
+.turn-tag {
+  flex: 1; min-width: 0; font: 700 26px/1 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-turn="mine"] .turn-tag { color: var(--good); }
+.room-btn {
+  flex: none; height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px dashed var(--panel-edge);
+  background: transparent; font: 700 18px/1 var(--font-display); letter-spacing: 0.12em;
+}
+.says { flex: none; min-height: 2.8em; display: flex; align-items: center; color: var(--ink-soft); font-size: 15px; line-height: 1.35; }
+.says b { color: var(--ink); font-weight: 600; }
+.conn-note {
+  flex: none; padding: 6px 12px; border-radius: 10px; background: var(--lamp); color: var(--lamp-ink);
+  font-size: 14px; font-weight: 600; text-align: center;
+}
+
+.sea { flex: none; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.waters { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.waters h2 {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: var(--label);
+  font: 600 15px/1.2 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft);
+}
+.tally { display: inline-flex; align-items: center; gap: 4px; }
+.tally i { display: block; height: 7px; border-radius: 4px 2px 2px 4px; background: var(--hull); }
+.tally i.down { background: var(--flare); opacity: 0.45; }
+
+.board { display: grid; grid-template-columns: var(--label) auto; grid-template-rows: var(--label) auto; }
+.board .cols { grid-column: 2; display: grid; grid-template-columns: repeat(10, var(--cell)); }
+.board .rows { grid-row: 2; display: grid; grid-template-rows: repeat(10, var(--cell)); }
+.board .cols span, .board .rows span {
+  display: grid; place-items: center; font: 600 13px/1 var(--font-display); color: var(--ink-soft);
+}
+.grid {
+  grid-row: 2; grid-column: 2; display: grid;
+  grid-template-columns: repeat(10, var(--cell)); grid-auto-rows: var(--cell);
+  border-radius: 10px; overflow: hidden; background: var(--line); box-shadow: 0 0 0 1.5px var(--panel-edge);
+}
+.cell {
+  position: relative; display: block; appearance: none; -webkit-appearance: none; min-width: 0;
+  border: 0; margin: 0; padding: 0; border-radius: 0; background: var(--sea); box-shadow: inset 0 0 0 0.5px var(--line);
+}
+/* Their waters: fog until fired at, a little uneven so it reads as weather, not a spreadsheet. */
+.target .cell { background: var(--fog); cursor: pointer; }
+.target .cell:nth-child(7n + 3), .target .cell:nth-child(11n + 6) { background: var(--fog-2); }
+.target .cell:nth-child(5n + 1) { background: var(--fog-3); }
+.target .cell:focus-visible { outline-offset: -3px; z-index: 2; }
+@media (hover: hover) {
+  html[data-screen="battle"][data-turn="mine"] .target .cell:not(.miss):not(.hit):hover { box-shadow: inset 0 0 0 3px var(--lamp); }
+}
+.target .cell.miss, .target .cell.hit, .target .cell.ship { cursor: default; }
+.target .cell.miss, .target .cell.ship { background: var(--water); }
+.target .cell.hit { background: var(--struck); }
+.target .cell.ship.sunk { background: var(--water); }
+.cell.aim { box-shadow: inset 0 0 0 3px var(--lamp), inset 0 0 0 5px var(--lamp-ink); z-index: 1; }
+
+/* A miss: a ring on open water. A hit: a flare. */
+.cell.miss::after {
+  content: ""; position: absolute; inset: 31%; border-radius: 50%; border: 2px solid var(--ring);
+}
+.cell.hit::after {
+  content: ""; position: absolute; inset: 24%; border-radius: 50%;
+  background: radial-gradient(circle, var(--flare-glow) 0 28%, var(--flare) 62%);
+}
+/* A ship: a hull running through its squares, rounded at the bow. */
+.cell.ship::before { content: ""; position: absolute; background: var(--hull); }
+.cell.ship[data-dir="h"]::before { inset: 17% 0; }
+.cell.ship[data-dir="v"]::before { inset: 0 17%; }
+.cell.ship[data-dir="h"][data-part="head"]::before { left: 8%; border-radius: 999px 0 0 999px; }
+.cell.ship[data-dir="h"][data-part="tail"]::before { right: 10%; border-radius: 0 22% 22% 0; }
+.cell.ship[data-dir="v"][data-part="head"]::before { top: 8%; border-radius: 999px 999px 0 0; }
+.cell.ship[data-dir="v"][data-part="tail"]::before { bottom: 10%; border-radius: 0 0 22% 22%; }
+.cell.ship.sunk::before { background: var(--hull-sunk); }
+.cell.ship.sunk.hit::after { inset: 33%; background: var(--flare); }
+.cell.ship.ghost::before { opacity: 0.5; }
+.cell.ship.sel::before { background: var(--lamp); box-shadow: inset 0 0 0 2px var(--lamp-edge); }
+html[data-screen="placing"] .fleet .grid { touch-action: none; }
+html[data-screen="placing"] .fleet .cell.ship { cursor: grab; }
+
+@keyframes clear-fog { from { background-color: var(--fog); } }
+@keyframes ripple { 0% { transform: scale(0.2); opacity: 0; } 50% { opacity: 1; } 100% { transform: scale(1); } }
+@keyframes flare { 0% { transform: scale(2.6); opacity: 0; } 35% { opacity: 1; } 100% { transform: scale(1); } }
+@keyframes go-down { 0%, 100% { filter: none; } 40% { filter: brightness(1.7); } }
+.target .cell.fresh { animation: clear-fog 0.5s ease-out; }
+.cell.fresh.miss::after { animation: ripple 0.55s ease-out; }
+.cell.fresh.hit::after { animation: flare 0.45s ease-out; }
+.cell.sinking::before { animation: go-down 0.9s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .cell.fresh, .cell.fresh::after, .cell.sinking::before { animation: none; }
+}
+
+.lower { display: flex; gap: 14px; align-items: stretch; width: 100%; max-width: calc(var(--cell) * 10 + var(--label)); }
+.actions { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.btn {
+  min-height: 48px; padding: 8px 16px; border-radius: 12px;
+  border: 1.5px solid var(--panel-edge); border-bottom-width: 4px; background: var(--panel); color: var(--ink);
+  font: 700 19px/1.1 var(--font-display); letter-spacing: 0.05em; text-transform: uppercase;
+}
+.btn.primary { background: var(--lamp); border-color: var(--lamp-edge); color: var(--lamp-ink); }
+.btn:disabled { opacity: 0.5; }
+.btn:not(:disabled):active { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
+.over-note { font-size: 14px; color: var(--ink-soft); }
+
+/* A phone, upright. While you fire, their waters fill the screen and yours sit small beside the Fire button. */
+html:not([data-screen="placing"]) .mine { flex: none; }
+html:not([data-screen="placing"]) .mine .board { --cell: 11px; --label: 0px; }
+html:not([data-screen="placing"]) .mine .cols, html:not([data-screen="placing"]) .mine .rows { display: none; }
+html:not([data-screen="placing"]) .mine .cell.miss::after { inset: 27%; border-width: 1px; }
+html:not([data-screen="placing"]) .mine h2 { font-size: 13px; }
+html:not([data-screen="placing"]) .mine .tally { display: none; }
+/* Arranging the fleet: only your waters, with the buttons under them. */
+html[data-screen="placing"] .theirs { display: none; }
+html[data-screen="placing"] .lower { flex-direction: column; }
+html[data-screen="placing"] .actions { flex-direction: row; }
+html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
+
+/* Room for both charts side by side: a computer, a tablet, or a phone on its side. */
+@media (min-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  .app {
+    --cell: clamp(18px, min((100vw - 120px) / 21, (var(--vh) - 250px) / 10), 46px);
+    align-items: center;
+  }
+  .hud, .says, .conn-note { width: 100%; max-width: calc(var(--cell) * 20 + var(--label) * 2 + 40px); }
+  .sea { display: grid; grid-template-areas: "mine theirs" "actions actions"; gap: 14px 40px; justify-content: center; }
+  .lower { display: contents; }
+  .theirs { grid-area: theirs; }
+  .mine { grid-area: mine; }
+  .actions { grid-area: actions; flex-direction: row; justify-content: center; align-items: center; }
+  .actions .btn { min-width: 180px; }
+  html:not([data-screen="placing"]) .mine .board { --cell: inherit; --label: 18px; }
+  html:not([data-screen="placing"]) .mine .cols { display: grid; }
+  html:not([data-screen="placing"]) .mine .rows { display: grid; }
+  html:not([data-screen="placing"]) .mine .cell.miss::after { inset: 31%; border-width: 2px; }
+  html:not([data-screen="placing"]) .mine h2 { font-size: 15px; }
+  html:not([data-screen="placing"]) .mine .tally { display: inline-flex; }
+  html[data-screen="placing"] .sea { grid-template-areas: "mine" "actions"; }
+  html[data-screen="placing"] .actions .btn { flex: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .app { --cell: clamp(14px, min((100vw - 120px) / 21, (var(--vh) - 170px) / 10), 46px); gap: 4px; }
+  .says { min-height: 1.4em; }
+}
+
+/* ---------- layers over the table: the menu, and the sheets ---------- */
+.layer {
+  position: fixed; inset: 0; z-index: 10; overflow-y: auto; display: flex;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--bg);
+}
+.layer.sheet { z-index: 20; background: var(--scrim); }
+.card { margin: auto; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+.sheet .card {
+  padding: 20px; border-radius: 18px; background: var(--panel); border: 1.5px solid var(--panel-edge); box-shadow: var(--shadow);
+}
+.title { font: 700 50px/0.95 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; }
+.title span { color: var(--ink-soft); }
+.tagline { color: var(--ink-soft); }
+.card h2 { font: 700 22px/1.1 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; }
+.group {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px;
+  background: var(--panel); border: 1.5px solid var(--panel-edge);
+}
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.seg button {
+  min-height: 44px; border-radius: 10px; border: 1.5px solid var(--panel-edge); background: transparent;
+  font: 700 18px/1 var(--font-display); letter-spacing: 0.05em; text-transform: uppercase;
+}
+.seg button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.fine { font-size: 14px; color: var(--ink-soft); min-height: 1.4em; }
+.fine.bad { color: var(--bad); }
+.fine a { color: inherit; }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; min-width: 0; }
+.code-input {
+  min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--panel-edge); background: var(--bg);
+  font: 700 22px/1 var(--font-display); letter-spacing: 0.3em; text-transform: uppercase; text-align: center;
+}
+.code-input::placeholder { letter-spacing: 0.08em; color: var(--ink-soft); opacity: 0.8; }
+.switches { display: flex; flex-wrap: wrap; gap: 8px; }
+.switch {
+  flex: 1 1 auto; min-height: 44px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--panel-edge);
+  background: transparent; font-size: 14px; white-space: nowrap;
+}
+.switch[aria-pressed="true"] { background: var(--panel); border-color: var(--ink-soft); }
+.switch::before { content: "○ "; }
+.switch[aria-pressed="true"]::before { content: "● "; color: var(--good); }
+.switch.plain { flex-grow: 0; text-decoration: underline; }
+.switch.plain::before { content: none; }
+.link-btn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font-size: 14px; }
+.big-code { font: 700 64px/1 var(--font-display); letter-spacing: 0.18em; text-align: center; padding-left: 0.18em; }
+.rules { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+.fleet-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; font-size: 15px; }
+.fleet-list i { display: block; height: 10px; border-radius: 6px 3px 3px 6px; background: var(--hull); }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="hud">
+    <button class="icon-btn" id="menuBtn" type="button" aria-label="Game menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <h1 class="turn-tag" id="turnTag">Fogbound</h1>
+    <button class="room-btn" id="roomBtn" type="button" hidden></button>
+    <button class="icon-btn" id="soundBtn" type="button" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a7.8 7.8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5" hidden/></svg>
+    </button>
+  </header>
+  <p class="says" id="says" role="status" aria-live="polite"></p>
+  <div class="conn-note" id="connNote" hidden></div>
+  <main class="sea">
+    <section class="waters theirs" aria-labelledby="theirTitle">
+      <h2><span id="theirTitle">Their waters</span><span class="tally" id="theirTally" role="img"></span></h2>
+      <div class="board target" id="targetBoard"></div>
+    </section>
+    <div class="lower">
+      <section class="waters mine" aria-labelledby="myTitle">
+        <h2><span id="myTitle">Your waters</span><span class="tally" id="myTally" role="img"></span></h2>
+        <div class="board fleet" id="fleetBoard"></div>
+      </section>
+      <div class="actions" id="actions">
+        <button class="btn" id="shuffleBtn" type="button">Shuffle</button>
+        <button class="btn" id="turnBtn" type="button">Turn</button>
+        <button class="btn primary" id="readyBtn" type="button">Ready</button>
+        <button class="btn" id="liftBtn" type="button" hidden>Change fleet</button>
+        <button class="btn primary" id="fireBtn" type="button" hidden>Fire</button>
+        <p class="over-note" id="overNote" hidden></p>
+        <button class="btn primary" id="againBtn" type="button" hidden>Play again</button>
+        <button class="btn" id="quitBtn" type="button" hidden>Menu</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="layer" id="menu">
+  <div class="card">
+    <div>
+      <div class="title">Fog<span>bound</span></div>
+      <p class="tagline">Two fleets, lost in the fog. Call a square and see what's out there.</p>
+    </div>
+    <button class="btn primary" id="continueBtn" type="button" hidden>Continue</button>
+    <div class="group">
+      <h2>Play the computer</h2>
+      <div class="seg" id="levels" role="group" aria-label="How good the computer is"></div>
+      <p class="fine" id="levelNote"></p>
+      <button class="btn primary" id="newBtn" type="button">New game</button>
+    </div>
+    <div class="group" id="friends" hidden>
+      <h2>Play a friend</h2>
+      <p class="fine" id="inviteNote" hidden></p>
+      <button class="btn" id="newRoomBtn" type="button">Start a room</button>
+      <div class="row">
+        <input class="code-input" id="codeInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="Code" aria-label="Room code">
+        <button class="btn" id="joinBtn" type="button">Join</button>
+      </div>
+      <p class="fine" id="friendsNote" role="status"></p>
+    </div>
+    <div class="switches">
+      <button class="switch" id="soundSwitch" type="button" aria-pressed="true">Sound</button>
+      <button class="switch" id="quickSwitch" type="button" aria-pressed="false">One tap fires</button>
+      <button class="switch plain" id="helpBtn" type="button">How to play</button>
+    </div>
+    <p class="fine">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
+  </div>
+</div>
+
+<div class="layer sheet" id="pause" hidden role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+  <div class="card">
+    <h2 id="pauseTitle">Paused</h2>
+    <button class="btn primary" id="resumeBtn" type="button">Back to the game</button>
+    <div class="switches">
+      <button class="switch" id="soundSwitch2" type="button" aria-pressed="true">Sound</button>
+      <button class="switch" id="quickSwitch2" type="button" aria-pressed="false">One tap fires</button>
+    </div>
+    <button class="btn" id="helpBtn2" type="button">How to play</button>
+    <button class="btn" id="inviteBtn" type="button" hidden>Invite a friend</button>
+    <button class="btn" id="leaveBtn" type="button">Leave game</button>
+    <p class="fine" id="leaveNote"></p>
+  </div>
+</div>
+
+<div class="layer sheet" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="card">
+    <h2 id="helpTitle">How to play</h2>
+    <ol class="rules">
+      <li>Arrange your five ships. Drag one to move it and tap it to turn it. Ships can sit side by side, but not across each other.</li>
+      <li>Take turns calling one square of the other side's waters. The fog clears to open water, or to a hit.</li>
+      <li>Hit every square of a ship and it goes down. Sink all five before yours are sunk.</li>
+    </ol>
+    <ul class="fleet-list" id="fleetList"></ul>
+    <p class="fine">With a keyboard: arrows aim and Enter fires. While arranging, 1 to 5 pick a ship, arrows move it, R turns it and S shuffles.</p>
+    <button class="btn primary" id="helpDone" type="button">Got it</button>
+  </div>
+</div>
+
+<div class="layer sheet" id="invite" hidden role="dialog" aria-modal="true" aria-labelledby="inviteTitle">
+  <div class="card">
+    <h2 id="inviteTitle">Invite a friend</h2>
+    <p>Send a friend this code, or the link. The game begins once you've both arranged your fleets.</p>
+    <div class="big-code" id="inviteCode"></div>
+    <button class="btn primary" id="shareBtn" type="button">Share the link</button>
+    <p class="fine" id="shareNote" role="status"></p>
+    <button class="btn" id="inviteDone" type="button">Done</button>
+  </div>
+</div>
+
+<script type="module">
+import { FOG, fogBoard, fogCellName, fogFire, fogFleetCells, fogRandomFleet, fogSeen, fogShipCells } from './js/fogbound/core.js';
+
+// The leaderboard Worker, which runs the rooms friends play in (worker/src/fogbound.js).
+// While this is empty, playing a friend stays hidden. ?rooms=<url> overrides it, for tests.
+const ROOMS_URL = 'https://api.games.michaelwarkentin.com';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const SIZE = FOG.SIZE;
+const CODE = /^[A-HJKMNP-Z2-9]{4}$/;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* storage unavailable */ } },
+};
+const PREFS_KEY = 'fogbound.prefs', STATS_KEY = 'fogbound.stats', SAVE_KEY = 'fogbound.save', TOKEN_KEY = 'fogbound.token';
+const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+const finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)').matches : false;
+// #debug gives tests their hooks (window.__fog, at the end).
+const debug = location.hash === '#debug' ? { think: null } : null;
+
+// Only write what changed (see tests/page_changes.py).
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+const setHidden = (el, hidden) => { if (el.hidden !== hidden) el.hidden = hidden; };
+const setAttr = (el, name, value) => { if (el.getAttribute(name) !== value) el.setAttribute(name, value); };
+const setDisabled = (el, disabled) => { if (el.disabled !== disabled) el.disabled = disabled; };
+
+function roomsUrl() {
+  const override = params.get('rooms') || '';
+  return (/^https?:\/\//.test(override) ? override : ROOMS_URL).replace(/\/+$/, '');
+}
+
+function randomToken() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ---- BEGIN STATE MACHINE ----
+// The same in every page that has one (tests/test_state_machines.py checks).
+// An explicit state machine, as "State machines" in AGENTS.md describes: the
+// states something can be in, and the moves it may make from each. go(to)
+// makes a listed move and nothing else. It shows the new state as el's
+// data-<name> attribute (on <html> unless el says otherwise), for CSS, tests
+// and anyone reading the page, then calls onMove(to, from, ...args). Any
+// other move, like a state the table doesn't name, is a bug: it's refused
+// with a console error, which fails the tests, and the player carries on as
+// if it had never been tried. seq counts the moves made, so a timer or a
+// reply that waited can tell whether anything moved in the meantime.
+function machine(name, moves, state, { el = document.documentElement, onMove } = {}) {
+  const known = (s) => s in moves || (console.error(`${name}: no state called ${s}`), false);
+  Object.values(moves).flat().forEach(known);
+  known(state);
+  let seq = 0;
+  if (el) el.dataset[name] = state;
+  return {
+    get state() { return state; },
+    get seq() { return seq; },
+    is: (...states) => states.filter(known).includes(state),
+    can: (to) => known(to) && moves[state].includes(to),
+    go(to, ...args) {
+      if (!moves[state].includes(to)) {
+        console.error(`${name}: no move from ${state} to ${to}`);
+        return false;
+      }
+      const from = state;
+      state = to;
+      seq += 1;
+      if (el) el.dataset[name] = to;
+      if (onMove) onMove(to, from, ...args);
+      return true;
+    },
+  };
+}
+// ---- END STATE MACHINE ----
+
+/* ---------- Who you play ---------- */
+const LEVELS = [
+  { id: 'cadet', name: 'Cadet', the: 'the Cadet', blurb: 'Fires mostly at random.' },
+  { id: 'captain', name: 'Captain', the: 'the Captain', blurb: 'Sweeps the grid and follows up every hit.' },
+  { id: 'admiral', name: 'Admiral', the: 'the Admiral', blurb: 'Works out where your ships can still be.' },
+];
+const levelOf = (id) => LEVELS.find((l) => l.id === id) || LEVELS[1];
+
+const prefs = Object.assign({ level: 'captain', sound: true, quick: null }, store.get(PREFS_KEY, {}));
+if (!LEVELS.some((l) => l.id === prefs.level)) prefs.level = 'captain';
+// One tap fires with a mouse, where a click lands where it's meant to. On a
+// touch screen a tap aims, and a second tap or the Fire button fires.
+const quickFire = () => (prefs.quick === null ? finePointer : Boolean(prefs.quick));
+const savePrefs = () => store.set(PREFS_KEY, prefs);
+
+function loadStats() {
+  const stats = store.get(STATS_KEY, {}) || {};
+  const tidy = (s) => ({
+    won: Number.isInteger(s?.won) && s.won > 0 ? s.won : 0, lost: Number.isInteger(s?.lost) && s.lost > 0 ? s.lost : 0,
+    best: Number.isInteger(s?.best) && s.best >= 17 ? s.best : null,
+  });
+  return Object.fromEntries([...LEVELS.map((l) => l.id), 'friend'].map((id) => [id, tidy(stats[id])]));
+}
+
+/* ---------- The computer ---------- */
+// What the computer knows of your waters, from the shots it has fired
+// (fogSeen): for each square, 0 not fired at, 1 a miss, 2 a hit on a ship
+// still afloat, 3 part of a ship it has sunk; and the sizes still afloat.
+function aiKnows(seen) {
+  const grid = new Array(FOG.CELLS).fill(0);
+  for (const [cell, hit] of seen.shots) grid[cell] = hit ? 2 : 1;
+  const afloat = FOG.FLEET.map((ship) => ship.size);
+  for (const [index, ...ship] of seen.sunk) {
+    for (const cell of fogShipCells(ship, FOG.FLEET[index].size)) grid[cell] = 3;
+    afloat[index] = 0;
+  }
+  return { grid, afloat: afloat.filter(Boolean) };
+}
+// The square a step away, or -1 off the grid.
+const stepFrom = (cell, dr, dc) => {
+  const r = Math.floor(cell / SIZE) + dr, c = (cell % SIZE) + dc;
+  return r < 0 || c < 0 || r >= SIZE || c >= SIZE ? -1 : r * SIZE + c;
+};
+const STEPS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+const pickOne = (list, random) => list[Math.floor(random() * list.length)];
+
+// The computer's next shot. The Cadet fires at random, and more often than
+// not beside a hit. The Captain sweeps every other square, tries around a
+// hit, and once two hits line up, follows the line. The Admiral counts, for
+// every square, the ways the ships still afloat could lie across it.
+function aiPick(level, seen, random = Math.random) {
+  const { grid, afloat } = aiKnows(seen);
+  const open = grid.flatMap((v, cell) => (v === 0 ? [cell] : []));
+  if (!open.length) return null;
+  const hits = grid.flatMap((v, cell) => (v === 2 ? [cell] : []));
+  if (level === 'admiral') return aiDensest(grid, afloat, hits, open, random);
+  const beside = [...new Set(hits.flatMap((cell) => STEPS.map(([dr, dc]) => stepFrom(cell, dr, dc))))].filter((cell) => grid[cell] === 0);
+  if (level === 'cadet') return beside.length && random() < 0.6 ? pickOne(beside, random) : pickOne(open, random);
+  const ends = new Set();
+  for (const cell of hits) {
+    for (const [dr, dc] of [[0, 1], [1, 0]]) {
+      if (grid[stepFrom(cell, dr, dc)] !== 2) continue;
+      let after = cell, before = cell;
+      while (grid[after] === 2) after = stepFrom(after, dr, dc);
+      while (grid[before] === 2) before = stepFrom(before, -dr, -dc);
+      for (const end of [after, before]) if (grid[end] === 0) ends.add(end);
+    }
+  }
+  if (ends.size) return pickOne([...ends], random);
+  if (beside.length) return pickOne(beside, random);
+  const sweep = open.filter((cell) => (Math.floor(cell / SIZE) + cell % SIZE) % 2 === 0);
+  return pickOne(sweep.length ? sweep : open, random);
+}
+
+function aiDensest(grid, afloat, hits, open, random) {
+  const weigh = (finishing) => {
+    const weight = new Array(FOG.CELLS).fill(0);
+    for (const size of afloat) {
+      for (let cell = 0; cell < FOG.CELLS; cell++) {
+        for (const across of [0, 1]) {
+          const cells = fogShipCells([Math.floor(cell / SIZE), cell % SIZE, across], size);
+          if (!cells || cells.some((c) => grid[c] === 1 || grid[c] === 3)) continue;
+          const on = cells.filter((c) => grid[c] === 2).length;
+          // With a ship wounded, only the ways to lie across its hits count, and more for each hit covered.
+          if (finishing && !on) continue;
+          for (const c of cells) if (grid[c] === 0) weight[c] += finishing ? on * on : 1;
+        }
+      }
+    }
+    return weight;
+  };
+  let weight = weigh(hits.length > 0);
+  if (!open.some((cell) => weight[cell] > 0)) weight = weigh(false);
+  const best = Math.max(...open.map((cell) => weight[cell]));
+  // While hunting, any square close to the best will do, so no two games open the same way.
+  const near = hits.length ? best : best * 0.9;
+  return pickOne(open.filter((cell) => weight[cell] >= near), random);
+}
+
+/* ---------- Sound: a few noises made here, no files ---------- */
+const Sound = (() => {
+  let ctx = null, out = null, hissBuffer = null;
+  // Called from taps and key presses only, so audio starts with the player's first.
+  function wake() {
+    if (!prefs.sound) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!ctx && AC) {
+      try {
+        ctx = new AC();
+        out = ctx.createGain();
+        out.gain.value = 0.6;
+        out.connect(ctx.destination);
+      } catch (e) { ctx = null; }
+    }
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+  const ready = () => Boolean(ctx) && prefs.sound && ctx.state === 'running';
+  function tone(from, to, at, len, type = 'sine', gain = 0.2) {
+    const t = ctx.currentTime + at;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + len + 0.05);
+  }
+  function hiss(at, len, gain, from, to) {
+    if (!hissBuffer) {
+      hissBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = hissBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const t = ctx.currentTime + at;
+    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = hissBuffer;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(from, t);
+    filter.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(filter).connect(g).connect(out);
+    src.start(t);
+    src.stop(t + len + 0.05);
+  }
+  const play = (fn) => () => { if (ready()) fn(); };
+  return {
+    wake,
+    tick: play(() => tone(620, 520, 0, 0.05, 'triangle', 0.08)),
+    miss: play(() => { hiss(0, 0.4, 0.16, 2200, 260); tone(320, 110, 0.02, 0.18, 'sine', 0.12); }),
+    hit: play(() => { tone(170, 46, 0, 0.4, 'triangle', 0.5); hiss(0, 0.3, 0.3, 1100, 160); }),
+    sunk: play(() => { tone(170, 46, 0, 0.4, 'triangle', 0.5); hiss(0, 0.5, 0.3, 1100, 120); tone(230, 55, 0.18, 0.9, 'sawtooth', 0.1); }),
+    horn: play(() => { tone(110, 108, 0, 0.7, 'sawtooth', 0.09); tone(87, 85, 0.6, 0.9, 'sawtooth', 0.1); }),
+    win: play(() => [392, 523, 659, 784].forEach((f, i) => tone(f, f, i * 0.13, 0.3, 'triangle', 0.2))),
+    lose: play(() => [330, 262, 196].forEach((f, i) => tone(f, f * 0.97, i * 0.2, 0.4, 'triangle', 0.18))),
+  };
+})();
+
+/* ---------- The game, as the page knows it ---------- */
+// Everything here comes from the room's messages (see receive), a game
+// against the computer included: the page shows what it's told.
+const S = {
+  conn: null,        // what the session plays through: a SoloRoom or a NetRoom
+  code: null,        // the room's code, with a friend
+  you: 0,            // your seat
+  phase: null,       // the room's: placing, playing or over
+  seats: [],         // [{ taken, online, ready }] for both seats
+  turnSeat: null,    // whose turn the room says it is
+  winner: null, left: null,
+  fleet: fogRandomFleet(),               // your ships, [row, column, across] each
+  ready: false,      // your fleet is set in the room
+  incoming: [],      // squares of yours fired at, in order
+  outgoing: new Array(FOG.CELLS).fill(0), // their squares: 0 fog, 1 a miss, 2 a hit
+  sunk: [],          // their ships you've sunk, [place in the fleet, row, column, across]
+  reveal: null,      // their whole fleet, once the game is over
+  aim: null,         // the square you're aiming at
+  sel: 0,            // the ship you're arranging
+  last: { out: null, in: null, outSunk: null, inSunk: null },  // the latest shots, for their moment on screen
+  event: '',         // what just happened, in words
+  result: null,      // how the game you just finished went
+  waiting: false,    // your fleet is on its way to the room
+  again: false,      // you asked for another game
+  invite: false,     // show the invite once the room opens
+  refusal: '',       // why a room turned us away
+  sentVia: 0,        // which connection carried your shot (see followTurn)
+  level: prefs.level,
+};
+const stats = loadStats();
+
+const solo = () => Session.is('solo');
+const them = () => 1 - S.you;
+// Whether what you do reaches the game: against the computer always, in a room while its socket is open.
+const live = () => (solo() ? Boolean(S.conn) : Session.is('room') && Conn.is('open'));
+const myFleetCells = () => fogFleetCells(S.fleet) || [];
+const mySunk = () => { const shot = new Set(S.incoming); return myFleetCells().map((cells) => cells.every((c) => shot.has(c))); };
+const shotsFired = () => S.outgoing.filter(Boolean).length;
+const hitsMade = () => S.outgoing.filter((v) => v === 2).length;
+const foe = () => (solo() ? 'The computer' : 'Your friend');
+
+/* ---------- Screens, and what's open over them ---------- */
+// menu, then placing (arranging your fleet), battle, ending (the last shot
+// has landed, and has its moment) and over, where both fleets show. A room
+// can also bring you straight into any of them, when you rejoin it.
+const Screen = machine('screen', {
+  menu: ['placing', 'battle', 'over'],
+  placing: ['battle', 'over', 'menu'],
+  battle: ['ending', 'over', 'placing', 'menu'],
+  ending: ['over', 'menu'],
+  over: ['placing', 'menu'],
+}, 'menu', { onMove: showScreen });
+
+// One sheet at a time over the game: the in-game menu, the rules, or a room's invite.
+const Overlay = machine('overlay', {
+  none: ['pause', 'help', 'invite'],
+  pause: ['none', 'help', 'invite'],
+  help: ['none'],
+  invite: ['none'],
+}, 'none', { onMove: showOverlay });
+
+// Whose move it is in a battle. sent: your shot is on its way, and nothing
+// more can be fired until the room answers.
+const Turn = machine('turn', {
+  none: ['mine', 'theirs'],
+  mine: ['sent', 'theirs', 'none'],
+  sent: ['theirs', 'mine', 'none'],
+  theirs: ['mine', 'none'],
+}, 'none', { onMove: () => { renderStatus(); renderActions(); } });
+// Sets the turn from the room's word, by way of none when the table has no
+// such move (a page catching up with a room can find the turn anywhere).
+function setTurn(want) {
+  if (Turn.is(want)) return;
+  if (want === 'none' || !Turn.can(want)) Turn.go('none');
+  if (want !== 'none') Turn.go(want);
+}
+
+// One session at a time: none on the menu, joining while a room is being
+// started or looked up, then a game against the computer right here (solo)
+// or a room over a WebSocket (room). A new session closes the old one's
+// connection, and a connection only ever speaks for the session it was made
+// for, so a room still connecting when you went solo can't steer the page.
+const Session = machine('session', {
+  none: ['joining', 'solo'],
+  joining: ['none', 'room'],
+  room: ['none'],
+  solo: ['none'],
+}, 'none', { onMove: showSession });
+function showSession(to, from) {
+  if (from === 'room' || from === 'solo') {
+    const old = S.conn;
+    S.conn = null;
+    if (old) old.close();
+  }
+  if (!Conn.is('off') && to !== 'room') Conn.go('off');
+  renderMenu();
+}
+
+// A room's WebSocket: connecting at first, open, and retrying after it drops
+// until it's open again, off outside a room. The room hears nothing while it
+// isn't open, so Ready and Fire wait for it.
+const Conn = machine('conn', {
+  off: ['connecting'],
+  connecting: ['open', 'retrying', 'off'],
+  open: ['retrying', 'off'],
+  retrying: ['open', 'off'],
+}, 'off', { onMove: () => { renderStatus(); renderActions(); } });
+
+function showScreen(to, from) {
+  if (from === 'over') S.again = false;
+  if (from === 'menu') S.last = { out: null, in: null, outSunk: null, inSunk: null };
+  if (to === 'placing') {
+    // Clear waters and a fresh arrangement to start from, unless the room already holds your fleet.
+    clearWaters();
+    if (!S.ready) S.fleet = fogRandomFleet();
+    S.sel = 0;
+    S.waiting = false;
+    drag = null;
+  }
+  if (to === 'battle' || to === 'placing' || to === 'menu') { S.aim = null; S.event = ''; S.result = null; }
+  if (to === 'battle' && from === 'placing') Sound.horn();
+  layout();
+  renderAll();
+}
+function showOverlay(to, from) {
+  layout();
+  if (to === 'none') {
+    const back = Screen.is('menu') ? $('helpBtn') : $('menuBtn');
+    if (from !== 'invite' || !Screen.is('menu')) back.focus({ preventScroll: true });
+    return;
+  }
+  if (to === 'pause') { $('leaveBtn').dataset.sure = ''; renderPause(); }
+  if (to === 'invite') renderInvite();
+  $(to).querySelector('.btn.primary').focus({ preventScroll: true });
+}
+
+// Both sides' waters as a game begins: nothing fired, nothing found.
+function clearWaters() {
+  S.incoming = [];
+  S.outgoing = new Array(FOG.CELLS).fill(0);
+  S.sunk = [];
+  S.reveal = null;
+  S.last = { out: null, in: null, outSunk: null, inSunk: null };
+}
+
+// Which layers show, which take taps and focus, and whether a game against
+// the computer waits: all from the machines, here and nowhere else.
+function layout() {
+  const over = !Overlay.is('none');
+  setHidden($('menu'), !Screen.is('menu'));
+  for (const id of ['pause', 'help', 'invite']) setHidden($(id), !Overlay.is(id));
+  $('app').inert = Screen.is('menu') || over;
+  $('menu').inert = over;
+  if (S.conn && S.conn.hold) S.conn.hold(over || document.hidden || Screen.is('menu'));
+}
+
+/* ---------- A game against the computer: the rules, run right here ---------- */
+// It speaks the same messages as a room (worker/src/fogbound.js), so the
+// page plays both the same way. You're seat 0 and fire first.
+class SoloRoom {
+  constructor(level, saved = null, random = Math.random) {
+    this.level = level;
+    this.random = random;
+    this.phase = saved ? 'playing' : 'placing';
+    this.boards = saved ? saved.boards : null;
+    this.turn = saved ? saved.turn : null;
+    this.winner = null;
+    this.timer = 0;
+    this.held = false;
+    this.script = [];   // squares for the computer's next shots, from a test
+    this.epoch = 1;
+  }
+  // Passes a message to the page, while this is still the session's game.
+  emit(message) {
+    if (S.conn === this) receive(message);
+  }
+  start() {
+    this.emit(this.snapshot());
+    this.schedule();
+  }
+  snapshot() {
+    const b = this.boards;
+    return {
+      t: 'state', code: null, phase: this.phase, you: 0,
+      seats: [{ taken: true, online: true, ready: Boolean(b) }, { taken: true, online: true, ready: true }],
+      turn: this.turn, first: 0, winner: this.winner, left: null,
+      fleet: b ? b[0].ships : null,
+      incoming: b ? b[0].shots.slice() : [],
+      outgoing: b ? fogSeen(b[1]) : { shots: [], sunk: [] },
+      reveal: b && this.phase === 'over' ? b[1].ships : null,
+    };
+  }
+  send(message) {
+    if (message.t === 'place' && this.phase === 'placing') {
+      if (!fogFleetCells(message.ships)) return;
+      this.boards = [fogBoard(message.ships), fogBoard(fogRandomFleet(this.random))];
+      this.phase = 'playing';
+      this.turn = 0;
+      this.keep();
+      this.emit(this.snapshot());
+    } else if (message.t === 'fire' && this.phase === 'playing' && this.turn === 0) {
+      this.shoot(0, message.cell);
+    } else if (message.t === 'again' && this.phase === 'over') {
+      Object.assign(this, { phase: 'placing', boards: null, turn: null, winner: null });
+      this.emit(this.snapshot());
+    }
+  }
+  shoot(by, cell) {
+    const board = this.boards[1 - by];
+    const shot = fogFire(board, cell);
+    if (!shot) return false;
+    if (shot.lost) Object.assign(this, { phase: 'over', winner: by, turn: null });
+    else this.turn = 1 - by;
+    this.keep();
+    this.emit({
+      t: 'shot', by, cell, hit: shot.hit, sunk: shot.sunk === null ? null : [shot.sunk, ...board.ships[shot.sunk]],
+      turn: this.turn, winner: this.winner,
+    });
+    if (shot.lost) this.emit(this.snapshot());
+    this.schedule();
+    return true;
+  }
+  // The computer fires after a moment's thought, and never while the game is
+  // held: a sheet is open over it, or the tab is hidden.
+  schedule() {
+    clearTimeout(this.timer);
+    if (this.phase !== 'playing' || this.turn !== 1 || this.held) return;
+    const ms = debug && debug.think !== null ? debug.think : reduceMotion.matches ? 600 : 800 + Math.random() * 500;
+    this.timer = setTimeout(() => this.think(), ms);
+  }
+  think() {
+    if (S.conn !== this || this.phase !== 'playing' || this.turn !== 1 || this.held) return;
+    const pick = () => aiPick(this.level, fogSeen(this.boards[0]), this.random);
+    if (!this.shoot(1, this.script.length ? this.script.shift() : pick())) this.shoot(1, pick());
+  }
+  hold(held) {
+    if (this.held === held) return;
+    this.held = held;
+    this.schedule();
+  }
+  // Keeps the battle, so it can be picked up after the page is closed.
+  keep() {
+    if (this.phase === 'playing') store.set(SAVE_KEY, { v: 1, level: this.level, boards: this.boards, turn: this.turn });
+    else store.del(SAVE_KEY);
+  }
+  close() { clearTimeout(this.timer); }
+}
+
+// A battle kept by SoloRoom.keep, if it's still one that could be played on.
+function savedGame() {
+  const s = store.get(SAVE_KEY, null);
+  const board = (b) => b && fogFleetCells(b.ships) && Array.isArray(b.shots) && new Set(b.shots).size === b.shots.length
+    && b.shots.every((c) => Number.isInteger(c) && c >= 0 && c < FOG.CELLS);
+  if (!s || s.v !== 1 || !LEVELS.some((l) => l.id === s.level) || !Array.isArray(s.boards) || s.boards.length !== 2) return null;
+  if (!board(s.boards[0]) || !board(s.boards[1]) || (s.turn !== 0 && s.turn !== 1)) return null;
+  return s;
+}
+
+/* ---------- A room: the same messages, from the Worker over a WebSocket ---------- */
+class NetRoom {
+  constructor(code) {
+    this.code = code;
+    this.ws = null;
+    this.tries = 0;
+    this.closed = false;
+    this.epoch = 0;    // counts its sockets, so a shot knows which one carried it
+    Conn.go('connecting');
+    this.open();
+  }
+  open() {
+    const ws = new WebSocket(`${roomsUrl().replace(/^http/, 'ws')}/v1/fogbound/rooms/${this.code}`);
+    this.ws = ws;
+    // Only the session's room, on its latest socket, speaks for it.
+    const current = () => !this.closed && S.conn === this && this.ws === ws;
+    ws.onopen = () => {
+      if (!current()) return;
+      this.epoch += 1;
+      Conn.go('open');
+      let token = store.get(TOKEN_KEY, '');
+      if (typeof token !== 'string' || token.length < 16) { token = randomToken(); store.set(TOKEN_KEY, token); }
+      ws.send(JSON.stringify({ t: 'hello', token }));
+    };
+    ws.onmessage = (event) => {
+      if (!current()) return;
+      let message;
+      try { message = JSON.parse(event.data); } catch (e) { return; }
+      if (!message || typeof message.t !== 'string') return;
+      if (message.t === 'state') this.tries = 0;
+      receive(message);
+    };
+    ws.onclose = (event) => {
+      if (!current()) return;
+      // The room turned us away (it's full, or gone): trying again won't help.
+      if (event.code === 4003 || event.code === 4004) {
+        this.closed = true;
+        if (Session.is('room')) backToMenu(event.code === 4004 ? "That room has closed. Start a new one?" : S.refusal || 'This room already has two players.');
+        return;
+      }
+      // A room never reached gets a couple of tries; one that drops mid-game, a good few more.
+      this.tries++;
+      if (this.tries > (this.epoch ? 6 : 2)) {
+        this.closed = true;
+        backToMenu(this.epoch ? 'Lost touch with the room. Check your connection and join again.' : OFFLINE);
+        $('codeInput').value = this.code;   // the seat is kept, so joining again is one tap
+        return;
+      }
+      if (!Conn.is('retrying')) Conn.go('retrying');
+      this.timer = setTimeout(() => this.open(), Math.min(8000, 500 * 2 ** this.tries));
+    };
+  }
+  send(message) {
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(message));
+  }
+  // Leaves the room for good: the seat is free again, and a game in progress is given up.
+  close() {
+    this.closed = true;
+    clearTimeout(this.timer);
+    this.send({ t: 'leave' });
+    try { this.ws.close(1000, 'bye'); } catch (e) { /* closed */ }
+  }
+}
+
+async function roomRequest(method, path) {
+  const response = await fetch(roomsUrl() + path, {
+    method, headers: method === 'POST' ? { 'Content-Type': 'text/plain' } : {}, body: method === 'POST' ? '{}' : undefined,
+  });
+  let body = {};
+  try { body = await response.json(); } catch (e) { /* not JSON */ }
+  return { status: response.status, body };
+}
+
+/* ---------- Starting, joining and leaving ---------- */
+const OFFLINE = "Can't reach the rooms right now. You can still play the computer.";
+function friendsNote(text, bad = false) {
+  setText($('friendsNote'), text);
+  $('friendsNote').classList.toggle('bad', bad);
+}
+
+function startSolo(saved = null) {
+  if (!Screen.is('menu')) return;
+  Sound.wake();
+  // A room still being joined is dropped for this.
+  if (!Session.is('none')) Session.go('none');
+  friendsNote('');
+  Session.go('solo');
+  S.level = saved ? saved.level : prefs.level;
+  S.conn = new SoloRoom(S.level, saved);
+  S.conn.start();
+}
+
+async function newRoom() {
+  if (!Screen.is('menu') || !Session.is('none')) return;
+  Sound.wake();
+  Session.go('joining');
+  friendsNote('Starting a room…');
+  const at = Session.seq;
+  let reply = null;
+  try { reply = await roomRequest('POST', '/v1/fogbound/rooms'); } catch (e) { /* offline */ }
+  if (Session.seq !== at) return;   // you moved on while it was out
+  if (!reply || reply.status !== 201 || !CODE.test(reply.body.code)) {
+    Session.go('none');
+    friendsNote(reply && reply.status === 429 ? "That's a lot of rooms. Try again in a few minutes." : OFFLINE, true);
+    return;
+  }
+  enterRoom(reply.body.code, true);
+}
+
+async function joinRoom() {
+  if (!Screen.is('menu') || !Session.is('none')) return;
+  Sound.wake();
+  const code = $('codeInput').value.trim().toUpperCase();
+  if (!CODE.test(code)) { friendsNote('Room codes are four letters and numbers.', true); return; }
+  Session.go('joining');
+  friendsNote(`Looking for room ${code}…`);
+  const at = Session.seq;
+  let reply = null;
+  try { reply = await roomRequest('GET', `/v1/fogbound/rooms/${code}`); } catch (e) { /* offline */ }
+  if (Session.seq !== at) return;
+  if (!reply || (reply.status !== 200 && reply.status !== 404)) { Session.go('none'); friendsNote(OFFLINE, true); return; }
+  if (reply.status === 404) { Session.go('none'); friendsNote(`No room has the code ${code}. Check it with your friend.`, true); return; }
+  enterRoom(code, false);
+}
+
+function enterRoom(code, mine) {
+  S.code = code;
+  S.invite = mine;
+  S.refusal = '';
+  S.ready = false;
+  Session.go('room');
+  friendsNote(`Joining room ${code}…`);
+  S.conn = new NetRoom(code);
+  roomInAddress(code);
+}
+
+// The room an invite link names (?room=CODE), if the address still has one.
+function invitedTo() {
+  const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  return CODE.test(code) ? code : '';
+}
+
+// The address carries the room, so a reload comes back to its invite, and loses it on leaving.
+function roomInAddress(code) {
+  const url = new URL(location.href);
+  if (code) url.searchParams.set('room', code);
+  else url.searchParams.delete('room');
+  try { history.replaceState(null, '', url); } catch (e) { /* not allowed here */ }
+}
+
+function backToMenu(note = '') {
+  const wasRoom = Session.is('room', 'joining');
+  if (!Overlay.is('none')) Overlay.go('none');
+  if (!Session.is('none')) Session.go('none');
+  setTurn('none');
+  S.phase = null;
+  S.ready = false;
+  if (wasRoom) { S.code = null; roomInAddress(null); }
+  if (!Screen.is('menu')) Screen.go('menu');
+  friendsNote(note, Boolean(note));
+  renderMenu();
+}
+
+/* ---------- Messages from the room ---------- */
+function receive(m) {
+  switch (m.t) {
+    case 'state': return onState(m);
+    case 'shot': return onShot(m);
+    case 'error':
+      // No seat for us: back to the menu, which says why.
+      if (m.full) { S.refusal = String(m.error || ''); backToMenu(S.refusal); return; }
+      S.event = String(m.error || '');
+      S.waiting = false;
+      renderStatus();
+      renderActions();
+      return;
+    default:
+  }
+}
+
+// The room as it stands: everything the page knows is set from it, so a page
+// that reconnects, or comes back to a room after a reload, is put right.
+function onState(m) {
+  if (m.you !== 0 && m.you !== 1) return;   // no seat (yet)
+  const wasPlaying = S.phase === 'playing';
+  S.code = m.code;
+  S.you = m.you;
+  S.phase = m.phase;
+  S.seats = m.seats;
+  // The other side has set up the next game while you're still looking at
+  // this one's result: the charts stay as they ended until you ask for it too.
+  if (m.phase === 'placing' && Screen.is('ending', 'over') && !S.again) {
+    S.ready = false;
+    renderStatus();
+    renderActions();
+    return;
+  }
+  S.turnSeat = m.turn;
+  S.winner = m.winner;
+  S.left = m.left;
+  S.incoming = m.incoming.slice();
+  S.outgoing = new Array(FOG.CELLS).fill(0);
+  for (const [cell, hit] of m.outgoing.shots) S.outgoing[cell] = hit ? 2 : 1;
+  S.sunk = m.outgoing.sunk.map((ship) => ship.slice());
+  S.reveal = m.reveal;
+  S.waiting = false;
+  // While arranging, your ships are yours to move until the room holds them.
+  S.ready = m.phase !== 'placing' || Boolean(m.fleet);
+  if (m.fleet && fogFleetCells(m.fleet)) S.fleet = m.fleet.map((ship) => ship.slice());
+  if (m.phase !== 'playing') S.aim = null;
+  // A game that ended while this page watched it, with no last shot: the other side left.
+  if (wasPlaying && m.phase === 'over' && Screen.is('battle')) gameEnded();
+  followRoom();
+  followTurn();
+  renderAll();
+  if (S.invite && Screen.is('placing')) { S.invite = false; if (Overlay.is('none')) Overlay.go('invite'); }
+}
+
+// Moves the screen to where the room is. The last shot of a game gets its
+// moment first (ending, from onShot), and the result stays up until you ask
+// for another game, even once the other side has set one up.
+function followRoom() {
+  if (S.phase === 'placing') {
+    if (Screen.is('menu', 'battle') || (Screen.is('over') && S.again)) Screen.go('placing');
+  } else if (S.phase === 'playing') {
+    if (Screen.is('menu', 'placing')) Screen.go('battle');
+  } else if (S.phase === 'over') {
+    if (Screen.is('menu', 'placing', 'battle')) Screen.go('over');
+  }
+}
+
+// Sets whose turn it is from the room's word. A shot of yours still on its
+// way (sent) is only given up on when the socket that carried it is gone:
+// the room sends its state for other reasons too, and one of those arriving
+// first mustn't hand the turn back for a second shot.
+function followTurn() {
+  const want = S.phase !== 'playing' || Screen.is('ending', 'over') ? 'none' : S.turnSeat === S.you ? 'mine' : 'theirs';
+  if (Turn.is('sent') && want === 'mine' && S.conn && S.conn.epoch === S.sentVia) return;
+  setTurn(want);
+}
+
+function onShot(m) {
+  if (S.phase !== 'playing' || !Number.isInteger(m.cell) || m.cell < 0 || m.cell >= FOG.CELLS) return;
+  const mine = m.by === S.you;
+  const name = fogCellName(m.cell);
+  if (mine) {
+    if (S.outgoing[m.cell]) return;   // the room's state told us already
+    S.outgoing[m.cell] = m.hit ? 2 : 1;
+    if (m.sunk) S.sunk.push(m.sunk.slice());
+    S.last.out = m.cell;
+    S.last.outSunk = m.sunk ? m.sunk[0] : null;
+    if (S.aim === m.cell) S.aim = null;
+    S.event = m.sunk ? `${name}: you sank their ${FOG.FLEET[m.sunk[0]].name}!` : m.hit ? `${name}: a hit!` : `${name}: nothing but fog.`;
+  } else {
+    if (S.incoming.includes(m.cell)) return;
+    S.incoming.push(m.cell);
+    S.last.in = m.cell;
+    S.last.inSunk = m.sunk ? m.sunk[0] : null;
+    S.event = m.sunk ? `${foe()} fired at ${name} and sank your ${FOG.FLEET[m.sunk[0]].name}.`
+      : m.hit ? `${foe()} fired at ${name} and hit your ${shipNameAt(m.cell)}.` : `${foe()} fired at ${name} and missed.`;
+  }
+  if (m.sunk) Sound.sunk(); else if (m.hit) Sound.hit(); else Sound.miss();
+  S.turnSeat = m.turn;
+  if (m.winner === 0 || m.winner === 1) {
+    // The last shot has its moment, then the result. The room's state, with
+    // the fleet still hidden, follows this message.
+    S.winner = m.winner;
+    S.phase = 'over';
+    gameEnded();
+    if (Screen.is('battle')) {
+      Screen.go('ending');
+      const at = Screen.seq;
+      setTimeout(() => { if (Screen.seq === at && Screen.is('ending')) Screen.go('over'); }, reduceMotion.matches ? 500 : 1500);
+    }
+  }
+  followTurn();
+  renderAll();
+}
+
+function shipNameAt(cell) {
+  const index = myFleetCells().findIndex((cells) => cells.includes(cell));
+  return index < 0 ? 'ship' : FOG.FLEET[index].name;
+}
+
+// A game this page was in has just ended: count it, once.
+function gameEnded() {
+  const won = S.winner === S.you;
+  const shots = shotsFired();
+  const record = stats[solo() ? S.level : 'friend'];
+  const best = solo() && won && S.left === null && (record.best === null || shots < record.best);
+  if (won) record.won += 1; else record.lost += 1;
+  if (best) record.best = shots;
+  store.set(STATS_KEY, stats);
+  S.result = { won, shots, hits: hitsMade(), best };
+  if (won) Sound.win(); else Sound.lose();
+}
+
+/* ---------- What you do ---------- */
+const arranging = () => Screen.is('placing') && !S.ready && !S.waiting && Overlay.is('none');
+
+// Whether a ship could lie there: on the grid, and across none of the others.
+function fits(index, ship) {
+  const cells = fogShipCells(ship, FOG.FLEET[index].size);
+  if (!cells) return false;
+  const others = new Set(S.fleet.flatMap((s, i) => (i === index ? [] : fogShipCells(s, FOG.FLEET[i].size))));
+  return !cells.some((cell) => others.has(cell));
+}
+
+function moveShip(index, row, col) {
+  const ship = [row, col, S.fleet[index][2]];
+  if ((row === S.fleet[index][0] && col === S.fleet[index][1]) || !fits(index, ship)) return false;
+  S.fleet[index] = ship;
+  Sound.tick();
+  renderFleet();
+  renderStatus();
+  return true;
+}
+
+// Turns a ship about its first square, or the nearest place it fits turned.
+function turnShip(index) {
+  if (!arranging()) return;
+  const [row, col, across] = S.fleet[index];
+  let best = null;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const far = Math.abs(r - row) + Math.abs(c - col);
+      if ((!best || far < best.far) && fits(index, [r, c, 1 - across])) best = { far, ship: [r, c, 1 - across] };
+    }
+  }
+  S.sel = index;
+  if (best) { S.fleet[index] = best.ship; Sound.tick(); }
+  renderFleet();
+  renderStatus();
+}
+
+function shuffleFleet() {
+  if (!arranging()) return;
+  S.fleet = fogRandomFleet();
+  Sound.tick();
+  renderFleet();
+  renderStatus();
+}
+
+function setFleet() {
+  if (!arranging() || !live() || !fogFleetCells(S.fleet)) return;
+  S.waiting = true;
+  renderActions();
+  S.conn.send({ t: 'place', ships: S.fleet });
+}
+
+function liftFleet() {
+  if (!Screen.is('placing') || !S.ready || !live()) return;
+  S.conn.send({ t: 'lift' });
+}
+
+function aimAt(cell) {
+  if (!Screen.is('battle') || S.aim === cell) return;
+  S.aim = cell;
+  renderTarget();
+  renderActions();
+}
+
+// A tap on one of their squares: it fires when one tap fires, or when the
+// square was already aimed at; otherwise it aims.
+function tapCell(cell) {
+  if (!Screen.is('battle') || S.outgoing[cell]) return;
+  Sound.wake();
+  if (Turn.is('mine') && (quickFire() || S.aim === cell)) fireAt(cell);
+  else aimAt(cell);
+}
+
+function fireAt(cell) {
+  if (!Screen.is('battle') || !Turn.is('mine') || !live() || cell === null || S.outgoing[cell]) return;
+  S.sentVia = S.conn.epoch;
+  Turn.go('sent');
+  S.conn.send({ t: 'fire', cell });
+}
+
+function playAgain() {
+  if (!Screen.is('over')) return;
+  if (S.phase === 'placing') { S.ready = false; Screen.go('placing'); return; }   // the other side set it up already
+  if (!live() || S.again) return;
+  S.again = true;
+  renderActions();
+  S.conn.send({ t: 'again' });
+}
+
+function leaveGame() {
+  // In a room mid-battle, leaving gives the game up, so it asks twice.
+  const btn = $('leaveBtn');
+  const givingUp = Session.is('room') && S.phase === 'playing';
+  if (givingUp && !btn.dataset.sure) {
+    btn.dataset.sure = '1';
+    renderPause();
+    return;
+  }
+  // A game given up counts as lost, as it counts as won for the friend left with it.
+  if (givingUp) { stats.friend.lost += 1; store.set(STATS_KEY, stats); }
+  backToMenu();
+}
+
+/* ---------- Drawing ---------- */
+const COLS = 'ABCDEFGHIJ';
+function buildBoard(board, tag) {
+  const cols = document.createElement('div'), rows = document.createElement('div'), grid = document.createElement('div');
+  cols.className = 'cols';
+  rows.className = 'rows';
+  grid.className = 'grid';
+  cols.setAttribute('aria-hidden', 'true');
+  rows.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < SIZE; i++) {
+    cols.appendChild(document.createElement('span')).textContent = COLS[i];
+    rows.appendChild(document.createElement('span')).textContent = String(i + 1);
+  }
+  const cells = [];
+  for (let cell = 0; cell < FOG.CELLS; cell++) {
+    const el = document.createElement(tag);
+    el.className = 'cell';
+    el.dataset.cell = String(cell);
+    if (tag === 'button') { el.type = 'button'; el.tabIndex = -1; }
+    cells.push(grid.appendChild(el));
+  }
+  board.append(cols, rows, grid);
+  return { grid, cells };
+}
+const target = buildBoard($('targetBoard'), 'button');
+const fleet = buildBoard($('fleetBoard'), 'div');
+fleet.grid.setAttribute('role', 'img');
+
+// What each square shows: its classes, and for a ship's hull which part and which way it runs.
+const blankLook = () => Array.from({ length: FOG.CELLS }, () => ({ cls: 'cell', part: '', dir: '' }));
+function drawShip(look, ship, index, cls) {
+  const cells = fogShipCells(ship, FOG.FLEET[index].size);
+  if (!cells) return;
+  cells.forEach((cell, i) => {
+    look[cell].cls += cls;
+    look[cell].part = i === 0 ? 'head' : i === cells.length - 1 ? 'tail' : 'mid';
+    look[cell].dir = ship[2] ? 'h' : 'v';
+  });
+}
+function paint(cells, look) {
+  cells.forEach((el, cell) => {
+    const { cls, part, dir } = look[cell];
+    if (el.className !== cls) el.className = cls;
+    if ((el.dataset.part || '') !== part) el.dataset.part = part;
+    if ((el.dataset.dir || '') !== dir) el.dataset.dir = dir;
+  });
+}
+
+function renderTarget() {
+  const look = blankLook();
+  const sunkAt = new Map();
+  for (const [index, ...ship] of S.sunk) {
+    drawShip(look, ship, index, ` ship sunk${S.last.outSunk === index ? ' sinking' : ''}`);
+    for (const cell of fogShipCells(ship, FOG.FLEET[index].size) || []) sunkAt.set(cell, index);
+  }
+  // Once it's over, the ships you never found show through.
+  if (S.reveal && Screen.is('over')) {
+    S.reveal.forEach((ship, index) => { if (!S.sunk.some(([i]) => i === index)) drawShip(look, ship, index, ' ship ghost'); });
+  }
+  S.outgoing.forEach((v, cell) => { if (v) look[cell].cls += v === 2 ? ' hit' : ' miss'; });
+  if (S.last.out !== null && S.outgoing[S.last.out]) look[S.last.out].cls += ' fresh';
+  if (S.aim !== null && Screen.is('battle')) look[S.aim].cls += ' aim';
+  paint(target.cells, look);
+  const focusAt = S.aim !== null ? S.aim : 44;
+  target.cells.forEach((el, cell) => {
+    const v = S.outgoing[cell];
+    const what = sunkAt.has(cell) ? `hit, ${FOG.FLEET[sunkAt.get(cell)].name} sunk` : v === 2 ? 'hit' : v === 1 ? 'miss' : 'fog';
+    setAttr(el, 'aria-label', `${fogCellName(cell)}, ${what}`);
+    const tab = cell === focusAt ? 0 : -1;
+    if (el.tabIndex !== tab) el.tabIndex = tab;
+  });
+  renderTally($('theirTally'), FOG.FLEET.map((_, index) => S.sunk.some(([i]) => i === index)), 'their');
+}
+
+function renderFleet() {
+  const look = blankLook();
+  const placing = Screen.is('placing');
+  const down = placing ? [] : mySunk();
+  S.fleet.forEach((ship, index) => {
+    drawShip(look, ship, index, ` ship${down[index] ? ' sunk' : ''}${placing && !S.ready && S.sel === index ? ' sel' : ''}${!placing && S.last.inSunk === index ? ' sinking' : ''}`);
+  });
+  if (!placing) {
+    const hull = new Set(myFleetCells().flat());
+    for (const cell of S.incoming) look[cell].cls += hull.has(cell) ? ' hit' : ' miss';
+    if (S.last.in !== null && S.incoming.includes(S.last.in)) look[S.last.in].cls += ' fresh';
+  }
+  paint(fleet.cells, look);
+  const afloat = down.filter((d) => !d).length;
+  setAttr(fleet.grid, 'aria-label', placing ? 'Your fleet, as arranged' : `Your waters: ${afloat} of ${FOG.FLEET.length} ships afloat, ${S.incoming.length} shots taken`);
+  renderTally($('myTally'), FOG.FLEET.map((_, index) => Boolean(down[index])), 'your');
+}
+
+// A row of little hulls, one a ship, struck through once it's down.
+function renderTally(el, down, whose) {
+  if (!el.children.length) {
+    for (const ship of FOG.FLEET) el.appendChild(document.createElement('i')).style.width = `${ship.size * 6}px`;
+  }
+  down.forEach((d, i) => { if (el.children[i].classList.contains('down') !== d) el.children[i].classList.toggle('down', d); });
+  setAttr(el, 'aria-label', `${down.filter((d) => !d).length} of ${whose} ${FOG.FLEET.length} ships afloat`);
+}
+
+function describeShip(index) {
+  const [row, col, across] = S.fleet[index];
+  const { name, size } = FOG.FLEET[index];
+  const last = fogShipCells([row, col, across], size).at(-1);
+  return `${name}, ${size} squares, ${fogCellName(row * SIZE + col)} to ${fogCellName(last)}.`;
+}
+
+function renderStatus() {
+  const room = Session.is('room');
+  const other = S.seats[them()] || { taken: true, online: true, ready: true };
+  let tag = 'Fogbound', says = '';
+  if (Screen.is('placing')) {
+    tag = 'Arrange your fleet';
+    if (S.ready) says = other.ready ? 'Fleet set. Starting…' : other.taken ? 'Fleet set. Waiting for your friend to finish theirs.' : 'Fleet set. Waiting for a friend to join.';
+    else {
+      says = `${describeShip(S.sel)} Drag it to move it, tap it to turn it.`;
+      if (room && !other.taken) says = `Waiting for a friend to join room ${S.code}. ${says}`;
+      else if (room && other.ready) says = `Your friend is ready. ${says}`;
+    }
+  } else if (Screen.is('battle', 'ending')) {
+    tag = Turn.is('mine') ? 'Your turn' : Turn.is('sent') ? 'Firing…' : Turn.is('theirs') ? (solo() ? "Computer's turn" : "Friend's turn") : 'Fogbound';
+    if (Screen.is('ending')) tag = S.winner === S.you ? 'Fleet sunk!' : 'Your fleet is sunk';
+    says = S.event || (Turn.is('mine') ? 'Call a square in their waters.' : solo() ? 'The computer is choosing…' : "Waiting for your friend's shot.");
+  } else if (Screen.is('over')) {
+    const won = S.winner === S.you;
+    tag = won ? 'You won!' : 'You lost';
+    const r = S.result;
+    if (S.left !== null && S.left !== S.you) says = 'Your friend left the game, so it goes to you.';
+    else if (won) says = r ? `You sank the whole fleet in ${r.shots} shots.${r.best ? ` Your best yet against ${levelOf(S.level).the}!` : ''}` : 'You sank the whole fleet.';
+    else says = `${foe()} sank your fleet. The ships you missed are showing now.`;
+  }
+  setText($('turnTag'), tag);
+  setText($('says'), says);
+  // A room's troubles: our own connection first, then the other side's.
+  let trouble = '';
+  if (room && !Screen.is('menu')) {
+    if (Conn.is('retrying', 'connecting')) trouble = 'Reconnecting…';
+    else if (other.taken && !other.online && S.phase !== 'over') trouble = 'Your friend is offline. The game will wait for them.';
+  }
+  setText($('connNote'), trouble);
+  setHidden($('connNote'), !trouble);
+  setHidden($('roomBtn'), !room);
+  if (room) { setText($('roomBtn'), S.code || ''); setAttr($('roomBtn'), 'aria-label', `Room ${S.code}: invite a friend`); }
+  setText($('theirTitle'), solo() ? "The computer's waters" : room ? "Your friend's waters" : 'Their waters');
+}
+
+function renderActions() {
+  const placing = Screen.is('placing'), battle = Screen.is('battle', 'ending'), over = Screen.is('over');
+  const room = Session.is('room');
+  setHidden($('shuffleBtn'), !placing || S.ready);
+  setHidden($('turnBtn'), !placing || S.ready);
+  setHidden($('readyBtn'), !placing || S.ready);
+  setHidden($('liftBtn'), !placing || !S.ready);
+  setDisabled($('readyBtn'), S.waiting || !live());
+  setDisabled($('shuffleBtn'), S.waiting);
+  setDisabled($('turnBtn'), S.waiting);
+  setDisabled($('liftBtn'), !live());
+  setText($('readyBtn'), room ? 'Ready' : 'Set sail');
+  setHidden($('fireBtn'), !battle);
+  const canFire = Screen.is('battle') && Turn.is('mine') && live() && S.aim !== null && !S.outgoing[S.aim];
+  setDisabled($('fireBtn'), !canFire);
+  setText($('fireBtn'), canFire ? `Fire at ${fogCellName(S.aim)}` : Turn.is('mine') ? 'Pick a square' : Turn.is('sent') ? 'Firing…' : 'Hold fire');
+  setHidden($('againBtn'), !over);
+  setHidden($('quitBtn'), !over);
+  setDisabled($('againBtn'), S.again || (S.phase !== 'placing' && !live()));
+  setText($('quitBtn'), room ? 'Leave room' : 'Menu');
+  let note = '';
+  if (over && room) {
+    const other = S.seats[them()];
+    if (other && !other.taken) note = 'Your friend has left the room. Play again to wait for someone new.';
+    else if (S.phase === 'placing') note = 'Your friend is setting up the next game.';
+  }
+  setText($('overNote'), note);
+  setHidden($('overNote'), !note);
+}
+
+function renderMenu() {
+  if (!$('levels').children.length) {
+    for (const level of LEVELS) {
+      const b = $('levels').appendChild(document.createElement('button'));
+      b.type = 'button';
+      b.dataset.level = level.id;
+      b.textContent = level.name;
+    }
+  }
+  for (const b of $('levels').children) setAttr(b, 'aria-pressed', String(b.dataset.level === prefs.level));
+  const level = levelOf(prefs.level), record = stats[level.id];
+  const played = record.won + record.lost;
+  setText($('levelNote'), `${level.blurb} ${played ? `Won ${record.won}, lost ${record.lost}${record.best ? `, best win ${record.best} shots` : ''}.` : ''}`.trim());
+  const saved = savedGame();
+  setHidden($('continueBtn'), !saved);
+  if (saved) setText($('continueBtn'), `Continue against ${levelOf(saved.level).the}`);
+  const busy = Session.is('joining', 'room');
+  setHidden($('friends'), !roomsUrl());
+  setDisabled($('newRoomBtn'), busy);
+  setDisabled($('joinBtn'), busy);
+  const friend = stats.friend;
+  const invited = invitedTo();
+  setText($('inviteNote'), invited ? `You've been invited to room ${invited}. Tap Join to play.`
+    : friend.won + friend.lost ? `Against friends: won ${friend.won}, lost ${friend.lost}.` : '');
+  setHidden($('inviteNote'), !$('inviteNote').textContent);
+  renderSwitches();
+}
+
+function renderSwitches() {
+  for (const id of ['soundSwitch', 'soundSwitch2', 'soundBtn']) setAttr($(id), 'aria-pressed', String(prefs.sound));
+  for (const id of ['quickSwitch', 'quickSwitch2']) setAttr($(id), 'aria-pressed', String(quickFire()));
+  setAttr($('soundBtn'), 'aria-label', prefs.sound ? 'Sound on' : 'Sound off');
+  $('soundBtn').querySelector('.waves').toggleAttribute('hidden', !prefs.sound);
+  $('soundBtn').querySelector('.mute').toggleAttribute('hidden', prefs.sound);
+}
+
+function renderPause() {
+  const room = Session.is('room');
+  const sure = Boolean($('leaveBtn').dataset.sure);
+  setHidden($('inviteBtn'), !room);
+  setText($('leaveBtn'), sure ? 'Yes, give up and leave' : room ? 'Leave room' : 'Leave game');
+  setText($('leaveNote'), sure ? 'Leaving now gives this game to your friend.'
+    : room ? '' : S.phase === 'playing' ? 'This game is kept: Continue picks it up from the menu.' : '');
+}
+
+function renderInvite() {
+  setText($('inviteCode'), S.code || '');
+  setText($('shareNote'), '');
+  setText($('shareBtn'), finePointer || !navigator.share ? 'Copy the link' : 'Share the link');
+}
+
+function renderAll() {
+  renderTarget();
+  renderFleet();
+  renderStatus();
+  renderActions();
+}
+
+/* ---------- Taps, drags and keys ---------- */
+// Arranging: drag a ship to move it, tap it to turn it. A drag moves the
+// ship only to places it fits, so it's never left lying across another.
+let drag = null;
+function cellUnder(event) {
+  const box = fleet.grid.getBoundingClientRect();
+  const col = Math.max(0, Math.min(SIZE - 1, Math.floor(((event.clientX - box.left) / box.width) * SIZE)));
+  const row = Math.max(0, Math.min(SIZE - 1, Math.floor(((event.clientY - box.top) / box.height) * SIZE)));
+  return row * SIZE + col;
+}
+fleet.grid.addEventListener('pointerdown', (event) => {
+  if (!arranging() || drag || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  const cell = cellUnder(event);
+  const index = S.fleet.findIndex((ship, i) => fogShipCells(ship, FOG.FLEET[i].size).includes(cell));
+  if (index < 0) return;
+  event.preventDefault();
+  Sound.wake();
+  try { fleet.grid.setPointerCapture(event.pointerId); } catch (e) { /* no capture, no matter */ }
+  drag = { id: event.pointerId, index, from: cell, grab: fogShipCells(S.fleet[index], FOG.FLEET[index].size).indexOf(cell), moved: false };
+  if (S.sel !== index) { S.sel = index; renderFleet(); renderStatus(); }
+});
+fleet.grid.addEventListener('pointermove', (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  if (!arranging()) { drag = null; return; }
+  const cell = cellUnder(event);
+  if (cell === drag.from && !drag.moved) return;
+  drag.moved = true;
+  const { size } = FOG.FLEET[drag.index];
+  const across = S.fleet[drag.index][2];
+  // The square under the finger stays the part of the ship that was picked up, as far as the grid allows.
+  let row = Math.floor(cell / SIZE) - (across ? 0 : drag.grab), col = (cell % SIZE) - (across ? drag.grab : 0);
+  row = Math.max(0, Math.min(across ? SIZE - 1 : SIZE - size, row));
+  col = Math.max(0, Math.min(across ? SIZE - size : SIZE - 1, col));
+  moveShip(drag.index, row, col);
+});
+function endDrag(event) {
+  if (!drag || event.pointerId !== drag.id) return;
+  const { index, moved } = drag;
+  drag = null;
+  if (event.type === 'pointerup' && !moved) turnShip(index);
+}
+fleet.grid.addEventListener('pointerup', endDrag);
+fleet.grid.addEventListener('pointercancel', endDrag);
+
+target.grid.addEventListener('click', (event) => {
+  const el = event.target instanceof Element && event.target.closest('.cell');
+  if (el) tapCell(Number(el.dataset.cell));
+});
+
+$('shuffleBtn').addEventListener('click', shuffleFleet);
+$('turnBtn').addEventListener('click', () => turnShip(S.sel));
+$('readyBtn').addEventListener('click', setFleet);
+$('liftBtn').addEventListener('click', liftFleet);
+$('fireBtn').addEventListener('click', () => fireAt(S.aim));
+$('againBtn').addEventListener('click', playAgain);
+$('quitBtn').addEventListener('click', () => backToMenu());
+$('menuBtn').addEventListener('click', () => { if (Overlay.is('none') && !Screen.is('menu')) Overlay.go('pause'); });
+$('roomBtn').addEventListener('click', () => { if (Overlay.is('none') && Session.is('room')) Overlay.go('invite'); });
+$('resumeBtn').addEventListener('click', () => { if (Overlay.is('pause')) Overlay.go('none'); });
+$('leaveBtn').addEventListener('click', leaveGame);
+$('inviteBtn').addEventListener('click', () => { if (Overlay.is('pause') && Session.is('room')) Overlay.go('invite'); });
+$('inviteDone').addEventListener('click', () => { if (Overlay.is('invite')) Overlay.go('none'); });
+$('helpDone').addEventListener('click', () => { if (Overlay.is('help')) Overlay.go('none'); });
+for (const id of ['helpBtn', 'helpBtn2']) $(id).addEventListener('click', () => { if (Overlay.can('help')) Overlay.go('help'); });
+for (const id of ['soundSwitch', 'soundSwitch2', 'soundBtn']) {
+  $(id).addEventListener('click', () => {
+    prefs.sound = !prefs.sound;
+    savePrefs();
+    renderSwitches();
+    Sound.wake();
+    Sound.tick();
+  });
+}
+for (const id of ['quickSwitch', 'quickSwitch2']) {
+  $(id).addEventListener('click', () => { prefs.quick = !quickFire(); savePrefs(); renderSwitches(); });
+}
+$('levels').addEventListener('click', (event) => {
+  const b = event.target instanceof Element && event.target.closest('button[data-level]');
+  if (!b) return;
+  prefs.level = b.dataset.level;
+  savePrefs();
+  renderMenu();
+});
+$('newBtn').addEventListener('click', () => startSolo());
+$('continueBtn').addEventListener('click', () => { const saved = savedGame(); if (saved) startSolo(saved); else renderMenu(); });
+$('newRoomBtn').addEventListener('click', newRoom);
+$('joinBtn').addEventListener('click', joinRoom);
+$('codeInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') joinRoom(); });
+
+// Sends the invite link: the share sheet on a phone, the clipboard elsewhere.
+$('shareBtn').addEventListener('click', async () => {
+  const url = new URL(location.href);
+  url.hash = '';
+  url.searchParams.set('room', S.code || '');
+  const text = `Play Fogbound with me: room ${S.code}`;
+  try {
+    if (navigator.share && !finePointer) { await navigator.share({ title: 'Fogbound', text, url: url.href }); return; }
+    await navigator.clipboard.writeText(url.href);
+    setText($('shareNote'), 'Link copied.');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    setText($('shareNote'), `Couldn't copy it. The link is ${url.href}`);
+  }
+});
+
+const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+document.addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const typing = event.target instanceof HTMLInputElement;
+  if (event.key === 'Escape') {
+    if (!Overlay.is('none')) Overlay.go('none');
+    else if (!Screen.is('menu')) Overlay.go('pause');
+    return;
+  }
+  if (typing || !Overlay.is('none')) return;
+  Sound.wake();
+  const step = ARROWS[event.key];
+  if (Screen.is('placing') && arranging()) {
+    const key = event.key.toLowerCase();
+    if (step) {
+      event.preventDefault();
+      moveShip(S.sel, S.fleet[S.sel][0] + step[0], S.fleet[S.sel][1] + step[1]);
+    } else if (key === 'r') turnShip(S.sel);
+    else if (key === 's') shuffleFleet();
+    else if (key >= '1' && key <= String(FOG.FLEET.length)) { S.sel = Number(key) - 1; renderFleet(); renderStatus(); }
+  } else if (Screen.is('battle')) {
+    if (step) {
+      event.preventDefault();
+      const from = S.aim !== null ? S.aim : S.last.out !== null ? S.last.out : 44;
+      const to = S.aim === null && S.last.out === null ? from : stepFrom(from, step[0], step[1]);
+      if (to < 0) return;
+      aimAt(to);
+      target.cells[to].focus({ preventScroll: true });
+    } else if ((event.key === 'Enter' || event.key === ' ') && !(event.target instanceof HTMLButtonElement) && !(event.target instanceof HTMLAnchorElement)) {
+      event.preventDefault();
+      fireAt(S.aim);
+    }
+  }
+});
+document.addEventListener('pointerdown', () => Sound.wake(), { passive: true });
+// A game against the computer waits while nobody's looking.
+document.addEventListener('visibilitychange', layout);
+
+/* ---------- Start ---------- */
+for (const ship of FOG.FLEET) {
+  const bar = $('fleetList').appendChild(document.createElement('li')).appendChild(document.createElement('i'));
+  bar.style.width = `${ship.size * 22}px`;
+  $('fleetList').appendChild(document.createElement('li')).textContent = `${ship.name}, ${ship.size} squares`;
+}
+// An invite link opens with its code filled in, ready to join.
+if (invitedTo()) $('codeInput').value = invitedTo();
+layout();
+renderMenu();
+renderAll();
+
+// #debug: hooks for tests. state() is the game as the page knows it; enemy()
+// the computer's ships' squares, in a game against it; think(ms) how long the
+// computer takes; script(cells) its next shots; pick() a shot it would fire.
+if (debug) {
+  window.__fog = {
+    state: () => ({
+      screen: Screen.state, turn: Turn.state, session: Session.state, conn: Conn.state, overlay: Overlay.state,
+      phase: S.phase, you: S.you, code: S.code, fleet: S.fleet.map((ship) => ship.slice()), ready: S.ready, sel: S.sel,
+      incoming: S.incoming.slice(), outgoing: S.outgoing.slice(), sunk: S.sunk.map((ship) => ship.slice()),
+      aim: S.aim, winner: S.winner, shots: shotsFired(), level: S.level, quick: quickFire(), stats,
+    }),
+    cells: (ships) => fogFleetCells(ships),
+    enemy: () => (S.conn instanceof SoloRoom && S.conn.boards ? fogFleetCells(S.conn.boards[1].ships) : null),
+    think: (ms) => { debug.think = ms; },
+    script: (cells) => { if (S.conn instanceof SoloRoom) S.conn.script.push(...cells); },
+    place: (ships) => { if (arranging() && fogFleetCells(ships)) { S.fleet = ships.map((ship) => ship.slice()); renderAll(); } },
+    pick: (level, seen, seed) => {
+      let s = seed >>> 0;
+      const random = seed === undefined ? Math.random : () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      return aiPick(level, seen, random);
+    },
+  };
+}
+</script>
+</body>
+</html>
