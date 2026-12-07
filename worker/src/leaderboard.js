@@ -14,6 +14,7 @@
 // origins in ALLOWED_ORIGINS get a response the browser will read, and only
 // they may write.
 
+import { FOG, fogBoard, fogDailyFleet, fogFire } from '../../js/fogbound/core.js';
 import { nameIsKind } from '../../js/war/names.js';
 
 const TOP = 10;            // scores returned per view
@@ -59,11 +60,14 @@ export const initialsOrNone = (v) => v === '' || (typeof v === 'string' && INITI
 export const allowedInitials = (v) => typeof v === 'string' && INITIALS.test(v) && !BLOCKED_INITIALS.has(v);
 
 export const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+// The UTC date of a time, as YYYY-MM-DD.
+const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // Each game lists the values of its two filters, difficulty and mode, and a
-// plausibility check for a finished game. A determined cheater can still fake
-// consistent numbers; the checks stop casual tampering such as editing only
-// the score.
+// plausibility check for a finished game, which is also given the time. A
+// determined cheater can still fake consistent numbers; the checks stop
+// casual tampering such as editing only the score. A game whose scores
+// belong to a time other than the moment they arrive says so with filedAt().
 export const GAMES = {
   'funnels-and-buckets': {
     difficulties: ['starter', 'classic', 'challenge'],
@@ -123,6 +127,36 @@ export const GAMES = {
       }
       return null;
     },
+  },
+  // Fogbound's daily fleet: everyone hunts the same fleet on one UTC day
+  // (fogDailyFleet), nobody fires back, and the fewest shots wins. So
+  // score = 101 - shots, from 84 for a hunt that never missed (17 shots) down
+  // to 1 for one that fired at every square, and level carries the shots,
+  // which is what the page shows. The page sends the day and its shots in
+  // order, and the hunt is played again here.
+  fogbound: {
+    difficulties: ['daily'],
+    modes: ['hunt'],
+    check({ score, level: count, day, shots }, now) {
+      // Today's fleet, or yesterday's for a hunt that finished just after midnight.
+      if (day !== utcDay(now) && day !== utcDay(now - DAY_MS)) return 'day must be today or yesterday (UTC), as YYYY-MM-DD';
+      if (!Array.isArray(shots) || shots.length > FOG.CELLS) return 'shots must be the squares fired at, in order';
+      const board = fogBoard(fogDailyFleet(day));
+      let sunk = false;
+      for (const cell of shots) {
+        if (sunk) return 'shots fired after the fleet was sunk';
+        const shot = fogFire(board, cell);
+        if (!shot) return 'each shot must be a square of the grid, fired at once';
+        sunk = shot.lost;
+      }
+      if (!sunk) return 'the fleet is still afloat';
+      if (count !== shots.length) return 'level must be the number of shots';
+      if (score !== 101 - count) return 'score does not match the shots';
+      return null;
+    },
+    // A hunt is filed on its fleet's own day, so one that finished just
+    // after midnight stays off the next day's board.
+    filedAt: ({ day }, now) => Math.min(now, Date.parse(day) + DAY_MS - 1),
   },
 };
 
@@ -229,7 +263,7 @@ export async function underLimit(limiter, key) {
 }
 
 // Returns an error message for a bad score, or null when it's valid.
-export function validate(entry) {
+export function validate(entry, now = Date.now()) {
   if (!entry || typeof entry !== 'object') return 'body must be a JSON object';
   const game = GAMES[entry.game];
   if (!game) return 'unknown game';
@@ -244,7 +278,7 @@ export function validate(entry) {
     return `groups must be up to ${MAX_GROUPS} group codes`;
   }
   if (entry.public === false && !groups.length) return 'save to the public board or at least one group';
-  return game.check(entry);
+  return game.check(entry, now);
 }
 
 // Reads the optional since parameter: null for all time. A day ahead is
@@ -312,10 +346,11 @@ async function readView(db, url, now) {
 
 // A new score's place on its own board (difficulty and mode), all time or
 // since a given time. Ties go to whoever got there first, so it ranks below
-// equal scores. score >= ? lets the index start at this score rather than
-// scan the board, and counting stops at RANK_LIMIT, so a low score on a big
-// board doesn't read every row above it.
-async function rankOf(db, { game, scope, difficulty, mode, score }, now, since) {
+// equal scores filed before it (`at` is when it's filed). score >= ? lets
+// the index start at this score rather than scan the board, and counting
+// stops at RANK_LIMIT, so a low score on a big board doesn't read every row
+// above it.
+async function rankOf(db, { game, scope, difficulty, mode, score }, at, since) {
   const recent = since === null ? '' : 'AND created_at >= ?';
   const above = await db
     .prepare(
@@ -324,14 +359,14 @@ async function rankOf(db, { game, scope, difficulty, mode, score }, now, since) 
          WHERE game = ? AND scope = ? AND difficulty = ? AND mode = ? ${recent}
          AND score >= ? AND NOT (score = ? AND created_at >= ?) LIMIT ${RANK_LIMIT})`,
     )
-    .bind(game, scope, difficulty, mode, ...(since === null ? [] : [since]), score, score, now)
+    .bind(game, scope, difficulty, mode, ...(since === null ? [] : [since]), score, score, at)
     .first('n');
   return above >= RANK_LIMIT ? null : above + 1;
 }
 
 async function saveScore(request, env, now) {
   const entry = await readBody(request);
-  const problem = validate(entry);
+  const problem = validate(entry, now);
   if (problem) throw new HttpError(400, problem);
   const since = readSince(entry.since, now);
   const db = env.DB;
@@ -343,6 +378,8 @@ async function saveScore(request, env, now) {
 
   const { game, difficulty, mode, initials, score, level } = entry;
   const id = crypto.randomUUID();
+  // When the score counts from: now, unless the game files it elsewhere.
+  const at = GAMES[game].filedAt?.(entry, now) ?? now;
   const scopes = [...(entry.public === false ? [] : [PUBLIC]), ...groups];
   const ranks = {}, periodRanks = {};
   for (const scope of scopes) {
@@ -351,11 +388,11 @@ async function saveScore(request, env, now) {
         `INSERT INTO scores (entry, game, scope, difficulty, mode, initials, score, level, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(id, game, scope, difficulty, mode, initials, score, level, now)
+      .bind(id, game, scope, difficulty, mode, initials, score, level, at)
       .run();
     const row = { game, scope, difficulty, mode, score };
-    ranks[scope] = await rankOf(db, row, now, null);
-    if (since !== null) periodRanks[scope] = await rankOf(db, row, now, since);
+    ranks[scope] = await rankOf(db, row, at, null);
+    if (since !== null) periodRanks[scope] = await rankOf(db, row, at, since);
   }
   return since === null ? { entry: id, ranks } : { entry: id, ranks, periodRanks };
 }

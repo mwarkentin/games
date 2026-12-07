@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, test } from 'node:test';
 
+import { fogDailyFleet, fogFleetCells } from '../../js/fogbound/core.js';
 import { handle, rateLimit, validate } from '../src/leaderboard.js';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
@@ -399,6 +400,118 @@ describe('groups', () => {
     assert.equal((await createGroup('Nope', { origin: 'https://example.com' })).status, 403);
     for (let i = 0; i < 5; i++) assert.equal((await createGroup(`Group ${i}`)).status, 201);
     assert.equal((await createGroup('One more')).status, 429);
+  });
+});
+
+// Fogbound's daily fleet: the page sends the day and its shots in order, and
+// the hunt is played again here. NOW is noon on 29 October 2026 (UTC).
+describe('Fogbound’s daily hunt', () => {
+  const TODAY = '2026-10-29', YESTERDAY = '2026-10-28', TOMORROW = '2026-10-30';
+  const hull = (day) => fogFleetCells(fogDailyFleet(day)).flat();
+  const water = (day) => Array.from({ length: 100 }, (_, cell) => cell).filter((cell) => !hull(day).includes(cell));
+  // A hunt that sinks a day's fleet after missing a few times, as the page sends it.
+  function hunt(overrides = {}, { day = TODAY, misses = 3 } = {}) {
+    const shots = [...water(day).slice(0, misses), ...hull(day)];
+    return {
+      game: 'fogbound', difficulty: 'daily', mode: 'hunt', initials: 'ABC',
+      day, shots, level: shots.length, score: 101 - shots.length, ...overrides,
+    };
+  }
+  const counted = (shots) => ({ shots, level: shots.length, score: 101 - shots.length });
+  const DAY_RULE = 'day must be today or yesterday (UTC), as YYYY-MM-DD';
+
+  test('a day’s fleet is the same wherever it’s worked out, and each day has its own', () => {
+    // The page and the Worker must agree on this one, so it's kept here: a
+    // change to how fleets are made shows up as a change to it.
+    assert.deepEqual(fogDailyFleet('2026-12-06'), [[2, 0, 1], [5, 1, 0], [4, 6, 1], [7, 6, 1], [8, 3, 0]]);
+    assert.deepEqual(fogDailyFleet(TODAY), fogDailyFleet(TODAY));
+    assert.notDeepEqual(fogDailyFleet(TODAY), fogDailyFleet(YESTERDAY));
+    const year = new Set(Array.from({ length: 365 }, (_, i) => JSON.stringify(fogDailyFleet(new Date(NOW + i * DAY).toISOString().slice(0, 10)))));
+    assert.equal(year.size, 365);
+    for (const fleet of year) assert.ok(fogFleetCells(JSON.parse(fleet)));
+  });
+
+  test('accepts a hunt whose last shot sinks the last ship of the day’s fleet', () => {
+    assert.equal(validate(hunt(), NOW), null);
+    assert.equal(validate(hunt({}, { misses: 0 }), NOW), null);    // 17 shots, never a miss
+    assert.equal(validate(hunt({}, { misses: 83 }), NOW), null);   // every square of the grid
+    assert.equal(hunt({}, { misses: 83 }).score, 1);
+    assert.equal(validate(hunt({}, { day: YESTERDAY }), NOW), null);   // finished just after midnight
+    assert.equal(validate(hunt({ groups: ['AB2C'], public: false }), NOW), null);
+  });
+
+  test('rejects a hunt of some other fleet', () => {
+    // Yesterday's fleet, hunted well, isn't today's.
+    assert.equal(validate(hunt({ day: TODAY }, { day: YESTERDAY, misses: 0 }), NOW), 'the fleet is still afloat');
+    assert.equal(validate(hunt(counted(hunt().shots.slice(0, -1))), NOW), 'the fleet is still afloat');
+    assert.equal(validate(hunt({ shots: [] }), NOW), 'the fleet is still afloat');
+  });
+
+  test('rejects a square fired at twice, or one off the grid', () => {
+    const twice = 'each shot must be a square of the grid, fired at once';
+    const [first, ...rest] = hunt().shots;
+    assert.equal(validate(hunt(counted([first, first, ...rest])), NOW), twice);
+    for (const bad of [100, -1, 4.5, '7', null]) assert.equal(validate(hunt(counted([bad, first, ...rest])), NOW), twice, String(bad));
+  });
+
+  test('rejects shots fired after the fleet was sunk', () => {
+    const late = [...hunt().shots, water(TODAY).at(-1)];
+    assert.equal(validate(hunt(counted(late)), NOW), 'shots fired after the fleet was sunk');
+  });
+
+  test('rejects a count or a score that doesn’t match the shots', () => {
+    const { shots } = hunt();
+    assert.equal(validate(hunt({ level: shots.length - 1 }), NOW), 'level must be the number of shots');
+    assert.equal(validate(hunt({ level: 17, score: 84 }), NOW), 'level must be the number of shots');
+    assert.equal(validate(hunt({ score: 84 }), NOW), 'score does not match the shots');
+    assert.equal(validate(hunt({ shots: 'all of them' }), NOW), 'shots must be the squares fired at, in order');
+    assert.equal(validate(hunt({ shots: undefined }), NOW), 'shots must be the squares fired at, in order');
+    assert.equal(validate(hunt({ shots: Array.from({ length: 101 }, (_, cell) => cell) }), NOW), 'shots must be the squares fired at, in order');
+  });
+
+  test('rejects a day that isn’t today or yesterday, by the Worker’s clock in UTC', () => {
+    assert.equal(validate(hunt({}, { day: '2026-10-27' }), NOW), DAY_RULE);   // stale: its own fleet, hunted fairly
+    assert.equal(validate(hunt({}, { day: TOMORROW }), NOW), DAY_RULE);
+    for (const day of [undefined, 20261029, 'today', '2026-10-29T12:00:00Z', '29/10/2026']) {
+      assert.equal(validate(hunt({ day }), NOW), DAY_RULE, String(day));
+    }
+    // The day turns at midnight UTC, wherever the player is.
+    const justBefore = Date.UTC(2026, 9, 29, 23, 59, 59), justAfter = Date.UTC(2026, 9, 30, 0, 0, 1);
+    assert.equal(validate(hunt({}, { day: TOMORROW }), justBefore), DAY_RULE);
+    assert.equal(validate(hunt({}, { day: TOMORROW }), justAfter), null);
+    assert.equal(validate(hunt(), justAfter), null);
+    assert.equal(validate(hunt({}, { day: YESTERDAY }), justAfter), DAY_RULE);
+    assert.equal(validate(hunt({ difficulty: 'captain' }), NOW), 'unknown difficulty');
+    assert.equal(validate(hunt({ mode: 'battle' }), NOW), 'unknown mode');
+  });
+
+  test('ranks the fewest shots first, ties to whoever sank it first, and shows the shots', async () => {
+    assert.deepEqual((await (await save(hunt({ initials: 'SLO' }, { misses: 30 }), { ip: '1' })).json()).ranks, { '*': 1 });
+    assert.deepEqual((await (await save(hunt({ initials: 'ACE' }, { misses: 1 }), { ip: '2' })).json()).ranks, { '*': 1 });
+    assert.deepEqual((await (await save(hunt({ initials: 'TIE' }, { misses: 1 }), { ip: '3' })).json()).ranks, { '*': 2 });
+    const { scores } = await (await view(`game=fogbound&since=${Date.UTC(2026, 9, 29)}`)).json();
+    assert.deepEqual(scores.map((s) => [s.rank, s.initials, s.level]), [[1, 'ACE', 18], [2, 'TIE', 18], [3, 'SLO', 47]]);
+    const refused = await save(hunt({ level: 17, score: 84 }), { ip: '4' });
+    assert.equal(refused.status, 400);
+    assert.equal((await refused.json()).error, 'level must be the number of shots');
+  });
+
+  test('files a hunt on its fleet’s own day, even one that finishes just after midnight', async () => {
+    const today = Date.UTC(2026, 9, 29), tomorrow = Date.UTC(2026, 9, 30);
+    await save(hunt({ initials: 'ERL' }, { misses: 2 }), { ip: '1' });   // at noon, 19 shots
+    clock = tomorrow + 5 * 60 * 1000;                                    // five past midnight
+    const late = await (await save(hunt({ initials: 'LAT', since: today }, { misses: 2 }), { ip: '2' })).json();
+    const next = await (await save(hunt({ initials: 'NEW', since: tomorrow }, { day: TOMORROW, misses: 9 }), { ip: '3' })).json();
+    // The late hunt ties with the early one, behind it, on the day it belongs to.
+    assert.deepEqual([late.ranks, late.periodRanks], [{ '*': 2 }, { '*': 2 }]);
+    assert.deepEqual(next.periodRanks, { '*': 1 });
+    assert.deepEqual(await initials(`game=fogbound&since=${tomorrow}`), ['NEW']);
+    assert.deepEqual(await initials(`game=fogbound&since=${today}`), ['ERL', 'LAT', 'NEW']);
+    const at = env.DB.raw.prepare("SELECT created_at FROM scores WHERE initials = 'LAT'").get().created_at;
+    assert.equal(at, tomorrow - 1);
+    // Other games' scores are filed when they arrive, as ever.
+    await save(entry({ initials: 'FNB' }), { ip: '4' });
+    assert.ok(env.DB.raw.prepare("SELECT created_at FROM scores WHERE initials = 'FNB'").get().created_at > tomorrow);
   });
 });
 

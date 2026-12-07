@@ -233,6 +233,8 @@ The machines each page keeps:
 | | `rec` (saving a video) | off, preparing, recording, done, failed |
 | `letterfield-soundtrack.html` | `player` (the album's tracks) | off, idle, playing, paused, failed |
 | `fogbound.html` | `screen` | menu, placing, battle, ending, over |
+| | `save` (a sunk daily fleet's offer) | none, checking, ineligible, offered, saving, saved |
+| | `board` (the leaderboard's sheet) | closed, open |
 | | `overlay` (the sheet over the game) | none, pause, help, invite |
 | | `turn` (whose shot it is; sent is yours, on its way) | none, mine, sent, theirs |
 | | `session` (what the page plays through) | none, joining, solo, room |
@@ -697,8 +699,8 @@ never between, and the files people have linked to keep their names.
 ## Leaderboards
 
 Global high scores live in the Worker under `worker/`, which checks every
-score before saving it. Funnels & Buckets, Doodle Chomp and Air Traffic
-Controller take part like this:
+score before saving it. Funnels & Buckets, Doodle Chomp, Air Traffic
+Controller and Fogbound's daily fleet (below) take part like this:
 
 - A `LEADERBOARD_URL` constant holds the Worker's URL. While it's empty the
   leaderboard stays hidden, so a game works the same without it.
@@ -745,6 +747,38 @@ Controller take part like this:
   `CLOUDFLARE_ACCOUNT_ID` variable) are made and set by OpenTofu in
   mwarkentin/infra, live only there, in GitHub and in Cloudflare, and never
   in this repo.
+
+Fogbound's daily fleet ("Today's fleet" on its menu) is one fleet a day, the
+same for everyone, hunted with nobody firing back: the fewest shots wins.
+
+- The day is the UTC date, `YYYY-MM-DD`, and its fleet is
+  `fogDailyFleet(day)` in `js/fogbound/core.js`, worked out from the date
+  alone, so the page and the Worker agree without telling each other. A
+  change to it, or to how `fogRandomFleet` lays a fleet out, changes every
+  day's fleet, today's included; `worker/test/leaderboard.test.js` keeps one.
+- It's hunted once a day. The page keeps the hunt in `localStorage`
+  (`fogbound.daily`: the day and the shots so far, finished or not), carries
+  it on after a reload, shows a finished one on the menu in place of a way
+  to play, and drops one from an earlier day. `SoloRoom` runs it, told to
+  `hunt`, so the page plays it by the same messages as any other game, and
+  it leaves a battle kept against the computer, and the wins and losses,
+  alone. It works the same with no leaderboard.
+- The page sends the day and its shots in order, and the Worker lays out
+  the fleet itself and plays them over (`GAMES.fogbound`): squares of the
+  grid, none twice, the last one sinking the last ship and none before it,
+  for today or yesterday (UTC). `score` is 101 less the shots, so fewer
+  ranks higher, and `level` is the shots, which is what players are shown,
+  never the score.
+- Its periods are UTC's, not the player's own time zone's, because the fleet
+  changes for everyone at once: Today, which its leaderboard opens on,
+  starts at midnight UTC, and weeks on Monday. The Worker files a hunt under
+  its fleet's day (`filedAt`), so one that finished just after midnight
+  stays off the next day's board.
+- Its two machines are `save` and `board`. The leaderboard asks the Worker
+  nothing until it's opened or a fleet is sunk, so the menu loads nothing.
+- `#debug` honours `?day=<YYYY-MM-DD>`, and `__fog.day(d)` changes the day
+  as a test goes; `tests/test_fogbound_daily.py` uses both, with
+  `__fog.dailyFleet(d)` for where a day's ships are.
 
 ## Multiplayer rooms
 
