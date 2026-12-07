@@ -12,16 +12,62 @@
 // Messages, saved games and players' choices name an admiral by `id`, so an
 // id never changes, and new admirals go at the end.
 //
+// During a battle the portraits move and the admirals talk, each in a way of
+// their own, and all of that is here too:
+//
+// - A patch is a few pixels to lay over the portrait: [x, y, ...rows], where
+//   x and y are its top left corner and each row is letters as in the art. A
+//   dot clears a pixel, and a space leaves it as it is.
+// - `stand` is what moves while they stand there: a blink, a flame, the steam
+//   off a cup of tea. Each move shows its patches (`at`) for `on`
+//   milliseconds, then is away for `off`: a number, or [least, most] to be
+//   away a different while each time.
+// - `talk` is the mouth's other shapes, each a list of patches, which play in
+//   turn with the one in the art while the admiral is talking.
+// - `voice` is how their talk sounds, as old games did it, a blip for each
+//   letter: [the pitch in hertz, the wave ('square', 'sawtooth', 'triangle'
+//   or 'sine'), milliseconds a letter].
+// - `says` is what they say when something big happens (FOG_MOMENTS, below),
+//   a few lines for each, so a battle doesn't repeat itself. They're fixed
+//   and the page picks one: nothing anybody typed is ever said, and none of
+//   it crosses the wire.
+//
 // No DOM: node:test imports it as it is (worker/test/fogbound.test.js).
 
 // A portrait is this many pixels square, and a flag this wide and tall.
 export const FOG_PORTRAIT = 48;
 export const FOG_FLAG = [22, 15];
 
+// What an admiral has something to say about, as `says` names them: their
+// shot hit a ship (hit), a ship of theirs was hit (struck), they sank one
+// (sink), one of theirs went down (lost), they sank the whole of the other
+// fleet (win), and the whole of theirs is sunk (lose).
+export const FOG_MOMENTS = ['hit', 'struck', 'sink', 'lost', 'win', 'lose'];
+
 export const FOG_ADMIRALS = [
   {
     id: 'vane', name: 'Brisa Vane', title: 'The Stormcrow', nation: 'Galehaven', tint: '#0f5560',
     line: "The wind's mine. You can borrow the fog.",
+    voice: [620, 'square', 60],
+    stand: [
+      // a blink
+      { on: 130, off: [2400, 5600], at: [
+        [15, 23, 'mmmmmm', 'mmmmmm', 'mmmmmm', 'mmmmmm', 'aaaaaa', 'mmmmmm', 'mmmmmm'],
+        [26, 23, 'mmmmmml', 'mmmmmml', 'mmmmmml', 'mmmmmml', 'aaaaaaa', 'mmmmmml', 'mmmmmml'],
+      ] },
+    ],
+    talk: [
+      [[25, 31, 'mmmmmm', 'mmmmmr', 'mmmmrl']],
+      [[21, 32, 'mrrrrrrrcr', 'rcccccccr'], [22, 35, 'rrrrrr']],
+    ],
+    says: {
+      hit: ['Felt that gust, did you?', 'The wind carried that one home.', 'Straight down the weather vane.'],
+      struck: ["A lucky breeze. It'll turn.", 'Mind my rigging!', 'Hm. The wind told you that.'],
+      sink: ['Gone, like a hat in a gale.', 'One for the storm.', 'Down she goes. Fair winds to her.'],
+      lost: ['A fine ship. The gale will remember.', "You'll owe me for that one.", 'So the fog has teeth today.'],
+      win: ["Storm's over. You're welcome.", 'Clear skies, empty sea. Lovely.', "That's the weather for you."],
+      lose: ['Becalmed at last. Well sailed.', 'The wind changed sides. Rude.', "I'll be back with the next front."],
+    },
     inks: { a: '#1a1626', b: '#c5d6ee', c: '#ffffff', d: '#2a3558', e: '#42527f', f: '#f6c944', g: '#1b2342', h: '#0d4a55', i: '#167f80', j: '#27b9a8', k: '#7ff0d6', l: '#e0a17c', m: '#f8cfa6', n: '#9a5140', o: '#9b4dff', p: '#2a0f52', q: '#d9b3ff', r: '#7a2230', s: '#2d4380', t: '#bd8a2a', u: '#1e2c58', v: '#161a24' },
     art: [
       '..................................aaabcccbaaa...',
@@ -94,6 +140,23 @@ export const FOG_ADMIRALS = [
   {
     id: 'pomfret', name: 'Osric Pomfret', title: 'The Grand Old Gun', nation: 'Aurelmark', tint: '#7a1626',
     line: 'Sunk before supper, as is tradition.',
+    voice: [300, 'sawtooth', 72],
+    stand: [
+      // a blink behind the monocle
+      { on: 150, off: [2600, 6000], at: [[29, 23, 'mmmm', 'mmmm', 'aaaa']] },
+    ],
+    talk: [
+      [[22, 35, 'ppppp', ' ppp']],
+      [[21, 35, 'ppppppp', 'ppnnnpp']],
+    ],
+    says: {
+      hit: ['Capital shot, if I say so myself.', 'By the book! Page one.', 'Still got it. Never lost it.'],
+      struck: ['Harrumph! Mind the brasswork!', 'That was the good paint!', 'In my day, one knocked first.'],
+      sink: ['Down in good order. Splendid.', "That's how it's done, cadets.", 'One for the trophy cabinet.'],
+      lost: ['She went down saluting. Proud of her.', 'Most irregular. Most!', 'I shall write a stern letter.'],
+      win: ['Sunk before supper, as promised.', 'Victory! Somebody ring for tea.', 'Tradition wins again.'],
+      lose: ['Well. Supper will be late.', 'Outgunned? Me? Preposterous. True.', "Good show. Now where's my boat?"],
+    },
     inks: { a: '#22141a', b: '#f6c944', c: '#c8303a', d: '#e8525a', e: '#bd8a2a', f: '#8e1c2c', g: '#7f88a3', h: '#8a4638', i: '#ffffff', j: '#d99076', k: '#cdd5e6', l: '#f4bd9a', m: '#bfe9ff', n: '#e8705c', o: '#ec8f7c', p: '#7a2230', q: '#161a24' },
     art: [
       '......................aaaaa.....................',
@@ -166,6 +229,25 @@ export const FOG_ADMIRALS = [
   {
     id: 'ironjaw', name: 'Mako Ironjaw', title: 'The Reef Breaker', nation: 'Ironreef', tint: '#b8480c',
     line: 'I chew hulls.',
+    voice: [280, 'sawtooth', 78],
+    stand: [
+      // a blink, down to a squint
+      { on: 140, off: [2200, 5200], at: [
+        [13, 15, ' a', ' aaaa', 'aaaaaaaa', 'aaaaaaaa'],
+        [28, 15, '      a', '   aaaa', 'aaaaaaaa', 'aaaaaaaa'],
+      ] },
+    ],
+    talk: [
+      [[10, 29, 'eeeepeeepeeepeeepeeepeeepeeee', 'peepppepppepppepppepppepppeep', 'ppepppepppepppepppepppepppepp', 'peeepeeepeeepeeepeeepeeepeeep']],
+    ],
+    says: {
+      hit: ['Crunch.', 'Got a bite.', 'Mmm. Tastes like hull.'],
+      struck: ['Ow. My teeth felt that.', 'You nibble. I chew.', 'Scratch my hull again. Go on.'],
+      sink: ['Swallowed whole.', 'One down. Still hungry.', 'That one was crunchy.'],
+      lost: ['You broke a tooth of mine.', 'Grr. I liked that boat.', "Fine. I'll chew slower."],
+      win: ['All gone. Any seconds?', 'Fleet for lunch. Delicious.', 'Burp. Good battle.'],
+      lose: ['Too big a bite. Even for me.', 'No more teeth. You win.', 'Next time I bring a bigger jaw.'],
+    },
     inks: { a: '#161a24', b: '#ff7a1a', c: '#ffb05a', d: '#c9500e', e: '#ffffff', f: '#cf9163', g: '#8a3a2a', h: '#e6b083', i: '#5a3020', j: '#a26a47', k: '#f6c944', l: '#39445a', m: '#aab6c8', n: '#e4ebf4', o: '#6f7d95', p: '#4a0f1c', q: '#262f44', r: '#3a4660' },
     art: [
       '.....................aaaaaa.....................',
@@ -238,6 +320,25 @@ export const FOG_ADMIRALS = [
   {
     id: 'pearl', name: 'Nerissa Pearl', title: 'The Smiling Tide', nation: 'the Pearl Atolls', tint: '#c2407f',
     line: "Sink nicely and I'll wave!",
+    voice: [900, 'square', 54],
+    stand: [
+      // a blink: both eyes smile shut
+      { on: 140, off: [2000, 4800], at: [[14, 22, ' kkkkkk', ' kkkkkkk', 'okkkkkkk', 'okaaaakk', 'oakkkkak', 'okkkkkka', 'okkkkkkk', 'okkkkkkk', ' ppkkk']] },
+      // her star twinkles
+      { on: 300, off: [900, 2400], at: [[41, 22, ' c', 'ccc', ' c']] },
+    ],
+    talk: [
+      [[21, 34, 'kqqqqqk', ' kkkkk', '  kkk']],
+      [[20, 33, 'kqqqqqqqk', ' kkkkkkk', '  kkkkk', '   kkk']],
+    ],
+    says: {
+      hit: ['Tee hee! Found you!', 'Ooh, that sparkled!', 'Peekaboo, little boat!'],
+      struck: ['Eep! That tickled!', 'Hey! I just polished that!', "Ooh, you're good at this!"],
+      sink: ["Bye-bye, boat! I'm waving!", 'Splash! So pretty!', 'Down you go! Mind the coral!'],
+      lost: ['Aw. She was my shiniest one.', 'Oh no! Swim, everybody, swim!', "That's okay! I have more! ...Some."],
+      win: ['Yay! Everyone sank so nicely!', 'We did it! Group wave!', 'What a lovely, lovely tide!'],
+      lose: ['Aw, bubbles. You were lovely!', "I'm still smiling! Mostly!", 'Good game! Come visit the atolls!'],
+    },
     inks: { a: '#2a1530', b: '#cfe6f2', c: '#ffffff', d: '#0b6a8a', e: '#22c7d6', f: '#a6f4f2', g: '#de5c9d', h: '#8a2f66', i: '#ff8fc0', j: '#ffb02e', k: '#ffe3cf', l: '#ffd0e4', m: '#ffe45c', n: '#f4b9a2', o: '#b06a5a', p: '#ff9db0', q: '#8a2238', r: '#b83350', s: '#ff7a95', t: '#161a24' },
     art: [
       '....................aaaa........................',
@@ -310,6 +411,31 @@ export const FOG_ADMIRALS = [
   {
     id: 'emberhand', name: 'Kojo Emberhand', title: 'The Long Fuse', nation: 'the Cinder Isles', tint: '#4a1a12',
     line: 'Light it! Light all of it!',
+    voice: [520, 'sawtooth', 50],
+    stand: [
+      // a blink
+      { on: 130, off: [2200, 5000], at: [
+        [15, 24, 'jjjjjj', 'jjjjjj', 'jjjjjj', 'aaaaaa', 'jjjjjj'],
+        [27, 24, 'jjjjjl', 'jjjjjl', 'jjjjjl', 'aaaaaa', 'jjjjjl'],
+      ] },
+      // his flames flicker
+      { on: 260, off: [260, 700], at: [
+        [15, 0, '.....', 'aaa..', 'aaaa.', 'aaaa.', 'aabaa', 'aabba'],
+        [30, 0, '......', '....a.', '...aaa', '..aaaa', '.aabaa'],
+        [24, 11, 'ded', 'eee', 'eee'],
+      ] },
+    ],
+    talk: [
+      [[16, 33, 'jaaaaaaaaaaaaaaa', ' jjjjjjjjjjjjjjj', ' jjjjjjjjjjjjjj']],
+    ],
+    says: {
+      hit: ['BOOM! Ha! Do it again!', 'Did you see the sparks?!', 'That one had a short fuse!'],
+      struck: ["Ooh, that's MY kind of bang.", "Hey, fire's my job!", 'Nice spark. Mine are bigger.'],
+      sink: ['KA-BOOM! Beautiful!', 'Up in smoke! Down in water!', 'Fireworks for everybody!'],
+      lost: ['Whoa. Good bang. Too good.', 'That fuse was meant to be LONG.', 'My poor powder kegs!'],
+      win: ['Grand finale! Thank you, thank you!', 'Nothing left to light. Aww.', 'Now THAT was a show!'],
+      lose: ['Fizzled. Ugh. Fizzled!', 'Who put water on my fire?!', 'Out of sparks. Great show, though.'],
+    },
     inks: { a: '#1c1210', b: '#e83a1c', c: '#ff8a1f', d: '#ffd84a', e: '#fff6c2', f: '#e0aa3e', g: '#3b1e14', h: '#ffffff', i: '#8fe3ff', j: '#96603d', k: '#4a2c1c', l: '#70432b', m: '#b57c52', n: '#f6c944', o: '#6a1220', p: '#f0607a', q: '#ff7a1a', r: '#1c1922', s: '#2c2832', t: '#161a24' },
     art: [
       '...............aaa......aaa.......a.............',
@@ -382,6 +508,23 @@ export const FOG_ADMIRALS = [
   {
     id: 'frostlantern', name: 'Yuki Frostlantern', title: 'The Still Water', nation: 'the Floe League', tint: '#1d3f7a',
     line: "You've already lost. Do keep up.",
+    voice: [740, 'triangle', 84],
+    stand: [
+      // a slow blink
+      { on: 220, off: [3400, 7000], at: [[27, 24, 'mmmmmn', 'mmmmmn', 'mmmmmn', 'mmmmmn', 'aaaaaa', 'mmmmmn']] },
+    ],
+    talk: [
+      [[21, 35, 'mlllm', ' lrl']],
+      [[21, 35, 'lllll', 'lrrrl', ' lll']],
+    ],
+    says: {
+      hit: ['As expected.', 'Predictable. Like ice in winter.', 'You were exactly where I thought.'],
+      struck: ['Noted.', 'A crack in the ice. Nothing more.', 'How bold. How brief.'],
+      sink: ['Frozen out.', 'One less. Do keep up.', "Still water. Deep, isn't it?"],
+      lost: ['...That was not in my forecast.', 'Hm. A thaw.', 'I shall allow you that one.'],
+      win: ['It ended as I said it would.', 'The sea is still again. Good.', 'You did keep up. A little.'],
+      lose: ['So. The ice breaks.', 'I was wrong. How refreshing.', 'Well played. I mean it. Coldly.'],
+    },
     inks: { a: '#161c30', b: '#3f6fc0', c: '#274a8c', d: '#f6c944', e: '#ffffff', f: '#7d92b8', g: '#c6d6ee', h: '#35588c', i: '#a9dcf7', j: '#f2fbff', k: '#6fa7d6', l: '#7e6a8a', m: '#fdeee8', n: '#dcc6d6', o: '#57c8f2', p: '#1f6fb0', q: '#d8344a', r: '#9c1f38', s: '#182342', t: '#27365e', u: '#161a24' },
     art: [
       '................................................',
@@ -454,6 +597,22 @@ export const FOG_ADMIRALS = [
   {
     id: 'barnacle', name: 'Pip Barnacle', title: 'The Littlest Admiral', nation: 'Tidewick', tint: '#a86c06',
     line: "It's my boat. I found the hat.",
+    voice: [1050, 'square', 48],
+    stand: [
+      // a blink
+      { on: 130, off: [1800, 4200], at: [[26, 26, 'mmmmmmm', 'mmmmmmm', 'aaaaaaa', ' mmmmm']] },
+    ],
+    talk: [
+      [[19, 36, 'aaaaaaaaaaa', ' mmmmmmmmm']],
+    ],
+    says: {
+      hit: ['I got one! I GOT one!', 'Bullseye! Is that the word?', 'Ha! Did you see that?!'],
+      struck: ["Hey! No fair! I wasn't ready!", "Ow! That's my boat!", "You're not meant to hit back!"],
+      sink: ['It sank! It really sank!', "That's one! I can count to five!", 'Whoa. I did that?'],
+      lost: ['My boat! I only just named it!', 'Aw, that one had my snacks.', "I'm telling the harbour master!"],
+      win: ['I WON! Can I keep the hat now?', "Best admiral ever! It's me!", 'Wait till I tell everyone!'],
+      lose: ['No boats left. Still got the hat!', 'Good game. Rematch after nap.', 'I let you win. Probably.'],
+    },
     inks: { a: '#1c1a2e', b: '#f6f8fc', c: '#c7d2e4', d: '#f6c944', e: '#27355e', f: '#141a30', g: '#3a4a7a', h: '#bd8a2a', i: '#5a3616', j: '#93602c', k: '#9a5140', l: '#6a3a1a', m: '#ffd4b0', n: '#eca581', o: '#ffffff', p: '#fff8ea', q: '#ff9a8a', r: '#7a1c2c', s: '#f0607a', t: '#8a5a0c', u: '#e0a41c', v: '#ffd23e', w: '#161a24' },
     art: [
       '......................a.........................',
@@ -526,6 +685,26 @@ export const FOG_ADMIRALS = [
   {
     id: 'hollow', name: 'Morwen Hollow', title: 'The Drowned Lamp', nation: 'the Hollow Deep', tint: '#3d1f7a',
     line: "Come down. The water's lovely.",
+    voice: [440, 'triangle', 80],
+    stand: [
+      // her eye dims as her lamp glows
+      { on: 500, off: [700, 1500], at: [
+        [27, 24, ' ee', 'jelj', ' j'],
+        [20, 24, 'g'],
+        [41, 25, 'oo', 'ooo', 'ooo'],
+      ] },
+    ],
+    talk: [
+      [[21, 35, 'aiiaiia']],
+    ],
+    says: {
+      hit: ['The deep says hello.', 'I heard that one in the dark.', 'My lamp found you.'],
+      struck: ["Oh, I've been sunk before.", "Careful. You'll wake the tide.", 'That rattled my bones. Hee.'],
+      sink: ["Come down. It's lovely here.", 'One more for the deep.', "Rest now. I'll leave the lamp on."],
+      lost: ["She's home now. Below.", "I'll see that one again. Soon.", "The deep keeps what it's given."],
+      win: ['All of you, down here with me.', 'The lamp goes out. Sweet dreams.', 'So quiet now. So lovely.'],
+      lose: ['Back to the deep. I like it there.', "You can't drown a drowned lamp.", 'Until the next high tide...'],
+    },
     inks: { a: '#100c1a', b: '#241c36', c: '#3d3158', d: '#cfd6e6', e: '#8a4dff', f: '#2b2340', g: '#33504e', h: '#9fbfb2', i: '#d5e8da', j: '#4a1fa8', k: '#4c3f6e', l: '#d9bfff', m: '#7dffc8', n: '#6d8f8a', o: '#ffffff', p: '#2fbf98', q: '#1c1630', r: '#161a24' },
     art: [
       '........................aaaaaabbbbaaa...........',
@@ -598,6 +777,25 @@ export const FOG_ADMIRALS = [
   {
     id: 'gullwright', name: 'Hester Gullwright', title: 'The Lookout', nation: 'Skerrymoor', tint: '#2a70a3',
     line: 'Spotted you an hour ago. So did the gull.',
+    voice: [700, 'square', 56],
+    stand: [
+      // a blink
+      { on: 130, off: [2000, 4600], at: [[14, 18, '  mmmm', ' mmmmmm', 'mmmmmmmm', 'mmmmmmmm', 'ammmmmma', 'maaaaaam', 'mmmmmmmm', ' mmmmmm', '  mmmm']] },
+      // the gull blinks too
+      { on: 160, off: [1500, 4000], at: [[28, 3, 'c']] },
+    ],
+    talk: [
+      [[17, 35, 'mAAAAAAAm', ' mmmmmmm']],
+      [[16, 33, 'mAAAAAAAAAm', 'mmmmmmmmmmm', ' mmmmmmmmm', '  mmmmmmm']],
+    ],
+    says: {
+      hit: ['Spotted! Told you I would.', 'The gull pointed. I fired.', 'Saw that coming a mile off.'],
+      struck: ['Oi! Who was on watch? Oh. Me.', 'The gull did NOT see that.', 'Sharp eyes yourself, then.'],
+      sink: ['Ship down! Mark it, gull!', 'I watched it all the way under.', 'One less speck on the horizon.'],
+      lost: ["I saw it coming. Didn't help.", 'Gull! You were on watch!', 'Lost sight of that one. For good.'],
+      win: ['Nothing left to spot. Lovely view.', "All clear from the crow's nest!", 'The gull gets extra chips tonight.'],
+      lose: ["Didn't see that coming. Honest.", 'Must have blinked.', "Good eye. Better than the gull's."],
+    },
     inks: { a: '#1a1830', b: '#5c6a88', c: '#cfd8e8', d: '#93a3bd', e: '#ffffff', f: '#d8860e', g: '#ffc22e', h: '#8c6424', i: '#f6e07c', j: '#d8b04c', k: '#fff8c4', l: '#f0ac8c', m: '#ffdcc0', n: '#5e3010', o: '#a01c2c', p: '#f09a28', q: '#a85c48', r: '#ffdc6a', s: '#7fd4f6', t: '#35d07a', u: '#b8641a', v: '#0b5236', w: '#b0ffc8', x: '#ff8f78', y: '#f6f8fc', z: '#cf7a58', A: '#7a1c2c', B: '#27355e', C: '#b83350', D: '#f0607a', E: '#e23a3a', F: '#ff7a6a', G: '#161a24', H: '#5bb0e6', I: '#4a5568' },
     art: [
       '........aa................aaaa..................',
@@ -670,6 +868,26 @@ export const FOG_ADMIRALS = [
   {
     id: 'plumduff', name: 'Barnaby Plumduff', title: 'The Broadside Baron', nation: 'the Sugar Banks', tint: '#6b2150',
     line: "One doesn't aim. One has people for that.",
+    voice: [360, 'triangle', 76],
+    stand: [
+      // his eyebrows go up
+      { on: 500, off: [2600, 5200], at: [
+        [15, 21, 'jjjjj', 'iiiii'],
+        [30, 21, 'jjjjj', 'iiiii'],
+      ] },
+    ],
+    talk: [
+      [[23, 36, 'ooo']],
+      [[22, 34, 'ooooo', 'opppo', 'ooooo']],
+    ],
+    says: {
+      hit: ['Oh, well aimed, somebody.', "One's people are splendid today.", 'A hit! Do pass the jam.'],
+      struck: ['I say! That was the pantry!', 'Someone do something about that.', 'How frightfully forward of you.'],
+      sink: ['Sunk. One hardly lifted a finger.', 'Marvellous. Cake all round.', 'Do send them a nice card.'],
+      lost: ['Oh dear. That one had the puddings.', 'Somebody fetch another ship.', 'One is not pleased. One is damp.'],
+      win: ['Victory! One barely got up.', 'Well done, everyone. Mostly me.', 'Now, where were we? Ah. Dessert.'],
+      lose: ["One's people shall hear of this.", 'Sunk? How dreadfully inconvenient.', 'Good show. Is there any cake left?'],
+    },
     inks: { a: '#1e1230', b: '#8a8cb6', c: '#2c2838', d: '#d3d6ee', e: '#5a5470', f: '#f6c944', g: '#ffffff', h: '#b25a5c', i: '#ffd8c6', j: '#4c4e7c', k: '#f4aa9a', l: '#f89a90', m: '#ff8fa0', n: '#ffc4cc', o: '#8a2238', p: '#e86a7a', q: '#2a50d4', r: '#1b3190', s: '#bd8a2a', t: '#fff0a0', u: '#161a24', v: '#8a2b66', w: '#fff1d6', x: '#e02a3a', y: '#e6d3ae', z: '#6b2150' },
     art: [
       '....................aaaaaaaaa...................',
@@ -742,6 +960,27 @@ export const FOG_ADMIRALS = [
   {
     id: 'gup', name: 'Finnegan Gup', title: 'The Deep Thinker', nation: 'the Glass Trench', tint: '#b33a2e',
     line: 'Blub.',
+    voice: [480, 'sine', 90],
+    stand: [
+      // a blink
+      { on: 130, off: [2400, 5400], at: [
+        [23, 17, ' ttt', 'ttttt', 'ttttt', 'qqqqq', ' ttt'],
+        [29, 17, 'tttt', 'tttt', 'tttt', 'qqqq', 'tttt'],
+      ] },
+      // bubbles
+      { on: 700, off: [900, 2200], at: [[30, 14, 'o', ' o']] },
+    ],
+    talk: [
+      [[30, 25, ' tt', 'tttt', 'tqqt', ' tt']],
+    ],
+    says: {
+      hit: ['Blub!', 'Blub blub!', 'Bloop. Blub.'],
+      struck: ['Blub?!', 'Glub! Glub glub!', '...Blub.'],
+      sink: ['Bluuub.', 'Blub blub blub! Blub!', 'Bloop.'],
+      lost: ['Blub...', 'Glub. Glub glub.', 'Blub?! Blub!'],
+      win: ['BLUB!', 'Blub blub. Blub. Blub!', 'Bloop bloop bloop!'],
+      lose: ['Blub.', '...Glub.', 'Blub blub. Blub?'],
+    },
     inks: { a: '#20141c', b: '#27355e', c: '#42527f', d: '#f6c944', e: '#6e4212', f: '#f0b23c', g: '#bd7a22', h: '#fffbe0', i: '#363c50', j: '#ffe890', k: '#8d96a8', l: '#5e667c', m: '#2fc4c0', n: '#de5a12', o: '#9cf2e6', p: '#ffc04a', q: '#8a2c08', r: '#ffffff', s: '#168a98', t: '#ff8a1e', u: '#5a1420', v: '#ffd98a', w: '#161a24', x: '#0e5a6b', y: '#e2b23c', z: '#bfeef5', A: '#7fd8e6', B: '#16202c', C: '#ff8a1f' },
     art: [
       '.....................aaaaa......................',
@@ -814,6 +1053,22 @@ export const FOG_ADMIRALS = [
   {
     id: 'gloam', name: 'Vesper Gloam', title: 'The Whisper', nation: 'Umbral Sound', tint: '#23232e',
     line: "Shh. You won't hear the first shot.",
+    voice: [560, 'triangle', 70],
+    stand: [
+      // a blink
+      { on: 180, off: [3000, 6400], at: [[14, 21, 'lllllllllll', 'lllllllllll', ' llllllllll', '  aaaaaaaa', '    lllll']] },
+    ],
+    talk: [
+      [[18, 31, 'aaaaa', 'ttttt'], [27, 31, 'aaa', 'ttt']],
+    ],
+    says: {
+      hit: ['Shh. Did you hear that? No.', 'Quietly done.', 'A whisper. Then a hole.'],
+      struck: ["Shh! You'll wake the fog.", 'Loud. Very loud. Tsk.', 'So you can whisper too.'],
+      sink: ['Hush now. Down you go.', 'Not a sound. Not a ship.', 'Shh. One fewer secret.'],
+      lost: ['Gone quietly. I approve.', 'Who told you? Who?', "...I'll pretend I didn't hear that."],
+      win: ["Shh. It's over. Listen. Nothing.", 'Silence. My favourite sound.', 'Tell no one. Tell everyone.'],
+      lose: ["Shh. Don't say it. I know.", "Quiet now. I'm sulking.", 'Well whispered. Well sunk.'],
+    },
     inks: { a: '#12070f', b: '#3f0a20', c: '#93203f', d: '#c93a58', e: '#6a1331', f: '#f4c64e', g: '#3f8f7c', h: '#8fd9bd', i: '#c9f5df', j: '#5a3649', k: '#94697b', l: '#cfa294', m: '#3a0d27', n: '#b47c22', o: '#ffffff', p: '#ffb321', q: '#ffdc9a', r: '#ffe76b', s: '#6d5a5c', t: '#4a2038', u: '#f6ecda', v: '#cdbba6', w: '#0f3d47', x: '#3eb0ad', y: '#1f7a82', z: '#f3f6fb', A: '#a9b3c9', B: '#161a24', C: '#8e1c2c', D: '#2a2a38', E: '#ffb62e', F: '#1a1420' },
     art: [
       '.............abbaaa.............................',
@@ -886,6 +1141,23 @@ export const FOG_ADMIRALS = [
   {
     id: 'kettle', name: 'Odalys Kettle', title: 'The Teatime Terror', nation: 'Kettlecombe', tint: '#7d62ad',
     line: "Sit down, dear. This won't take long.",
+    voice: [600, 'triangle', 68],
+    stand: [
+      // the steam off her tea wafts
+      { on: 800, off: 800, at: [[37, 21, '....aa..', '...anna.', '....anna', '.aa.anna', 'annanna.', '.annna..', 'annanna.']] },
+    ],
+    talk: [
+      [[20, 35, 'vvvv']],
+      [[19, 35, 'vwwwwv'], [20, 36, 'vvvv']],
+    ],
+    says: {
+      hit: ['There we are, dear. Right on time.', 'Sugar with that, dear?', 'Hold still, dear. Lovely.'],
+      struck: ['Mind the china, dear!', "Now that wasn't very polite.", "Oh! You've spilled my tea."],
+      sink: ['Down it goes, like a biscuit.', 'All gone, dear. Wipe your chin.', "That's one. Kettle's still warm."],
+      lost: ['Oh, that was my good teapot.', "Tut. And I'd just done the dusting.", "Well. Nobody's perfect, dear."],
+      win: ['All done before the tea went cold.', "There. Wasn't that nice, dear?", 'Do stay for a scone.'],
+      lose: ['Well played, dear. Take a biscuit.', "Oh, bother. The tea's gone cold.", "You've earned your cuppa, dear."],
+    },
     inks: { a: '#24122e', b: '#f6c944', c: '#b87f1c', d: '#27b8aa', e: '#8a8fb5', f: '#16897f', g: '#f4f5fb', h: '#c9cde3', i: '#96583a', j: '#5c2f22', k: '#3b1f3d', l: '#b9774a', m: '#c4e3fb', n: '#ffffff', o: '#93bfe8', p: '#d59662', q: '#d6705a', r: '#7d7399', s: '#fffaf0', t: '#b8612e', u: '#d6cfe4', v: '#4a1c1c', w: '#e0425e', x: '#7a4a12', y: '#e2a62b', z: '#1f9a94', A: '#14706f', B: '#fff1cf', C: '#f08a7a', D: '#b47a1c', E: '#161a24', F: '#b79be0', G: '#fff4dc', H: '#e0a82e' },
     art: [
       '.......abba.......aaaaaaaa.......abba...........',
@@ -958,6 +1230,23 @@ export const FOG_ADMIRALS = [
   {
     id: 'mackerel', name: 'Tibbs Mackerel', title: 'The Nine-Lived', nation: 'the Catspaw Keys', tint: '#177a5b',
     line: "I've eight lives to spare. You?",
+    voice: [800, 'sawtooth', 62],
+    stand: [
+      // a blink
+      { on: 150, off: [2600, 6000], at: [[28, 22, 'aaaaaaaa', 'aaaaaaaa', 'ahhhhhha', 'aaaaaaaa']] },
+    ],
+    talk: [
+      [[24, 31, 'p'], [23, 32, 'ppp']],
+      [[24, 31, 'p'], [23, 32, 'pkp', 'ppp']],
+    ],
+    says: {
+      hit: ['Pounce.', 'Got your tail.', 'Purrfect. Sorry. Not sorry.'],
+      struck: ['Hss! Mind the whiskers!', "That's one life. I've spares.", 'Mrow! Rude.'],
+      sink: ['Knocked it off the table.', 'Splash. I do hate water. Yours.', 'One fish in the bucket.'],
+      lost: ['I always land on my feet. Wet.', 'Seven lives left. Six? I lose count.', 'Hss. That was my napping ship.'],
+      win: ['Nine lives, zero ships. Yours.', 'Now, about those fish...', 'I shall nap on your flagship. Oh.'],
+      lose: ['That was life number nine. Drat.', "Fine. I wanted a bath. I didn't.", "Well hunted. I'll be on the sofa."],
+    },
     inks: { a: '#0d0e18', b: '#0f1a45', c: '#15161f', d: '#4a6fd0', e: '#27459a', f: '#5b6592', g: '#23263b', h: '#32374f', i: '#f6c944', j: '#1a2f6e', k: '#d9607a', l: '#b87f1c', m: '#d9333f', n: '#6a0f1e', o: '#f26a70', p: '#a81f30', q: '#ffffff', r: '#cfe83a', s: '#effa9a', t: '#ff8fa3', u: '#c9d0e6', v: '#3a2334', w: '#8d93b3', x: '#161a24', y: '#1fae84', z: '#1c2030' },
     art: [
       '................................................',
@@ -1030,6 +1319,25 @@ export const FOG_ADMIRALS = [
   {
     id: 'vainglory', name: 'Ottoline Vainglory', title: 'The Gilded Gale', nation: 'Gildmere', tint: '#1f5c2e',
     line: 'Oh ho ho! You brought boats. How sweet.',
+    voice: [780, 'square', 58],
+    stand: [
+      // her sparkles twinkle
+      { on: 350, off: [600, 1600], at: [
+        [0, 7, '  .', ' .a.', '.afa.', ' .a.', '  .'],
+        [43, 3, '  .', ' .a.', '.aga.', 'agfga', '.aga.', ' .a.', '  .'],
+      ] },
+    ],
+    talk: [
+      [[21, 31, 'otttttt', ' ooooo', ' oooo', '  oo']],
+    ],
+    says: {
+      hit: ['Oh ho ho! Did that sting?', 'Fabulous. As am I.', 'A hit, darling. Do applaud.'],
+      struck: ['My gilding! You brute!', "How DARE you. Oh, it's a game.", 'Not the gold leaf!'],
+      sink: ['Oh ho ho! Down, and in such style!', 'One simply must sink the plain ones.', 'Bravo, me.'],
+      lost: ['She was too beautiful for this sea.', 'I shall faint. Somebody catch me.', 'You scratched it AND sank it?'],
+      win: ['Oh ho ho! Was there ever a doubt?', 'Flowers! Where are my flowers?', 'Victory looks wonderful on me.'],
+      lose: ['I meant to do that. Dramatically.', 'Oh ho... oh. Oh dear.', 'At least I sank beautifully.'],
+    },
     inks: { a: '#2b1220', b: '#5c0a22', c: '#d81e3c', d: '#ff5c6c', e: '#9a1030', f: '#ffffff', g: '#fff5a6', h: '#39d6e0', i: '#0f7f9a', j: '#cfdcf0', k: '#93540c', l: '#ffd034', m: '#e39a1a', n: '#b46c5c', o: '#ffe8d6', p: '#f4bfa8', q: '#ff9fae', r: '#f6c944', s: '#b9821e', t: '#7a1830', u: '#ead2ac', v: '#fff6e0', w: '#b02a4a', x: '#ff7a95', y: '#7f8cb0', z: '#161a24', A: '#1f7a3a', B: '#b8860b', C: '#c8203a' },
     art: [
       '.......abccccccbaaa.abccccba.aaabcccccba........',
@@ -1102,6 +1410,25 @@ export const FOG_ADMIRALS = [
   {
     id: 'rustbeard', name: 'Fergus Rustbeard', title: 'The Boiler', nation: 'Clankfirth', tint: '#3b4654',
     line: 'WHO TOUCHED MY ENGINES?',
+    voice: [320, 'square', 52],
+    stand: [
+      // steam puffs from his ears
+      { on: 420, off: [700, 1500], at: [
+        [0, 3, ' aaa', 'ahhha'],
+        [43, 3, ' aaa', 'ahhia'],
+      ] },
+    ],
+    talk: [
+      [[17, 34, 'aCBBDDDFDDDBBCa', 'aCBBDDDFDDDBBCa', 'vaaaaaaaaaaaaaw', 'vvvvvvvvvvvvvww', ' vvvvvvvvvvvvw']],
+    ],
+    says: {
+      hit: ['HA! FULL STEAM!', "THAT'S A DENT YOU'LL REMEMBER!", 'CLANG! LOVELY NOISE!'],
+      struck: ['WHO DENTED MY BOILER?!', 'THAT WAS A LOAD-BEARING RIVET!', 'OI! I JUST OILED THAT!'],
+      sink: ['SCRAP! GOOD SCRAP!', "THAT'S ONE FOR THE SPARE PARTS!", "DOWN SHE GOES! PRESSURE'S GOOD!"],
+      lost: ['MY ENGINES! MY LOVELY ENGINES!', "I CAN FIX THAT! ...I CAN'T FIX THAT.", 'WHO LEFT THE VALVE OPEN?!'],
+      win: ['ALL ENGINES STOP! WE WON!', 'WE WON! HARDLY ANY LEAKS!', 'RIGHT. WHO WANTS A CUP OF OIL?'],
+      lose: ['OUT OF STEAM. Out of steam...', "FINE! I'LL BUILD A BIGGER ONE!", 'GOOD FIGHT! PASS ME THE WRENCH.'],
+    },
     inks: { a: '#24120f', b: '#274472', c: '#6fa3d8', d: '#b3d6f5', e: '#4877ae', f: '#f6c944', g: '#b9821e', h: '#ffffff', i: '#c4d8ea', j: '#6e170e', k: '#ff6f1e', l: '#f9b596', m: '#d84a16', n: '#ffb040', o: '#8c3a34', p: '#db7c68', q: '#74121e', r: '#ffa39a', s: '#e62e30', t: '#5a4442', u: '#4a5666', v: '#d2401a', w: '#a22a14', x: '#cfd8e2', y: '#8d9bab', z: '#ec6a56', A: '#b01c2c', B: '#fff8ea', C: '#4a0f1e', D: '#e2566c', E: '#9a7a48', F: '#b63a54', G: '#c9a66b', H: '#6e4424', I: '#fff0a0', J: '#161a24', K: '#56657a', L: '#ff7a1a' },
     art: [
       '...............aabcccccccba...aabaa.............',
@@ -1174,6 +1501,22 @@ export const FOG_ADMIRALS = [
   {
     id: 'driftwood', name: 'Winkle Driftwood', title: 'The Becalmed', nation: 'the Doldrums', tint: '#4b5aa6',
     line: 'Zzz... five more minutes... fire...',
+    voice: [400, 'sine', 120],
+    stand: [
+      // a Z drifts off and another comes
+      { on: 900, off: 900, at: [[43, 0, ' ...', '.....', ' ....', ' ...', '.....', ' ...']] },
+    ],
+    talk: [
+      [[18, 31, 'kwwwwk', 'wxxxxw', ' wwww']],
+    ],
+    says: {
+      hit: ['Zzz... got one... zzz...', 'Mmf... was that me? ...nice.', 'Zzz... lucky pillow...'],
+      struck: ["Zzz... who's knocking... zzz...", 'Mmm... not now... sleeping...', 'Five more minutes... ow...'],
+      sink: ['Zzz... splash... goodnight, boat...', 'Did something sink? ...zzz.', 'Mmf... tuck it in...'],
+      lost: ["Zzz... my blanket's wet...", 'Mmm? ...one fewer bed. Zzz.', 'Was that mine? ...oh well. Zzz.'],
+      win: ['Zzz... did I win? ...wake me later.', 'Mmf... best nap ever...', 'All quiet... finally... zzz.'],
+      lose: ['Zzz... all sunk... good night...', "Mmm... I'll win in my dreams.", 'Wake me... for the rematch... zzz.'],
+    },
     inks: { a: '#1a1433', b: '#8f98c0', c: '#ffffff', d: '#e23a3a', e: '#74142a', f: '#fff6c8', g: '#d5dcf0', h: '#a82030', i: '#6e4a22', j: '#d0a060', k: '#fff0e2', l: '#b98070', m: '#f2cdb8', n: '#a87838', o: '#ffb3b8', p: '#6fa8e6', q: '#d3e6f6', r: '#e9d9ee', s: '#a9d6f7', t: '#b9d6f6', u: '#d8f1ff', v: '#e6f4fc', w: '#8a3c40', x: '#c8606c', y: '#161c46', z: '#b9821e', A: '#232c66', B: '#f6c944', C: '#3f9c78', D: '#b4f2d0', E: '#58c898', F: '#3d4c96', G: '#161a24', H: '#7f8fe0', I: '#2a2f5c', J: '#ffe45c', K: '#3d4c9a' },
     art: [
       '........aabccccdddccccdddddcba..............aaa.',
@@ -1246,6 +1589,26 @@ export const FOG_ADMIRALS = [
   {
     id: 'seaglass', name: 'Imara Seaglass', title: 'The Chartmaker', nation: 'the Meridian Shoals', tint: '#6a6f14',
     line: 'I drew this sea. I know where you are.',
+    voice: [660, 'triangle', 64],
+    stand: [
+      // a blink behind her glasses
+      { on: 140, off: [2400, 5600], at: [
+        [15, 27, 'onnnnnnn', 'onnnnnnn', 'oaaaaaan', ' nnnnnn'],
+        [27, 27, 'nnnnnnno', 'nnnnnnno', 'naaaaaao', ' nnnnn'],
+      ] },
+    ],
+    talk: [
+      [[23, 36, 'vvvvv', 'xxxxx']],
+      [[22, 36, 'viiiiiv', ' vvvvv', ' xxxxx']],
+    ],
+    says: {
+      hit: ['Right where I marked it.', 'X marks the spot.', 'On the chart, and on the nose.'],
+      struck: ["Hm. You've been reading my maps.", 'A smudge on the chart. No more.', 'Noted, in pencil.'],
+      sink: ['Struck from the chart.', 'One wreck to add to the map.', "There. I'll draw a little cross."],
+      lost: ["I'll mark her resting place.", 'That square was meant to be safe.', 'Uncharted. I do hate that word.'],
+      win: ['The map is finished. So are you.', 'Every square accounted for.', 'I did say I drew this sea.'],
+      lose: ["Here be dragons. It's you.", "I'll need a new chart. And a fleet.", "Well navigated. I'm taking notes."],
+    },
     inks: { a: '#1d1218', b: '#737e9e', c: '#f6f8fc', d: '#bcc7dc', e: '#fffbea', f: '#9a8a66', g: '#8f2a22', h: '#e6d9b8', i: '#ffffff', j: '#ff7350', k: '#ffa684', l: '#d94c34', m: '#683a24', n: '#8b5535', o: '#3a1c12', p: '#f6c944', q: '#b0744a', r: '#6b3a1c', s: '#b8842a', t: '#8a6a3a', u: '#d2b77c', v: '#35101a', w: '#f3e4b5', x: '#c4506a', y: '#0c4458', z: '#1f93a8', A: '#14708a', B: '#56c6d0', C: '#161a24', D: '#7c8220', E: '#f4e6c0', F: '#e8623a' },
     art: [
       '................aaaabcbaaaa.....................',
@@ -1318,6 +1681,28 @@ export const FOG_ADMIRALS = [
   {
     id: 'brackish', name: 'Goliath Brackish', title: 'The Breakwater', nation: 'Stonequay', tint: '#55503f',
     line: 'Sorry about your ships. Mind the butterfly.',
+    voice: [290, 'triangle', 82],
+    stand: [
+      // a blink
+      { on: 150, off: [2600, 6000], at: [
+        [12, 19, ' hhhh', 'hhhhhh', 'hhhhhh', 'hhhhhh', 'aaaaaa'],
+        [30, 19, ' hhhh', 'hhhhhh', 'hhhhhh', 'hhhhhh', 'aaaaaa'],
+      ] },
+      // the butterfly on his nose folds its wings
+      { on: 160, off: [400, 1700], at: [[20, 18, 'hhahhhahh', 'hhananahh', 'hhaoaoahh', 'hhananahh', 'hhananahh', 'hhananahh', 'hhhaaahhh']] },
+    ],
+    talk: [
+      [[22, 32, 'rrrrr']],
+      [[21, 32, 'rpppppr'], [22, 33, 'rrrrr']],
+    ],
+    says: {
+      hit: ['Sorry! Was that yours?', 'Oops. I barely tapped it.', 'Pardon my cannon.'],
+      struck: ["Ow. Careful, you'll scare her.", "That's all right. I'm sturdy.", "Easy now. The butterfly's napping."],
+      sink: ["Oh no. I've done it again.", 'So sorry. It looked sturdier.', "I'll help you fish it out later."],
+      lost: ['Aw. That one was my favourite.', "Never mind. The butterfly's safe.", 'Big ship. Bigger splash. Sorry, fish.'],
+      win: ['Sorry about all your ships.', 'Good game. Want a hug?', 'We won, little one. Gently now.'],
+      lose: ['You sank me fair. Well done.', "That's all right. I float.", 'Good game. The butterfly liked you.'],
+    },
     inks: { a: '#1f1712', b: '#7f88a3', c: '#ffffff', d: '#cdd6e6', e: '#27376b', f: '#684827', g: '#b99a66', h: '#d6ab66', i: '#eccd90', j: '#b08547', k: '#3a2716', l: '#ffc21f', m: '#4f9a3a', n: '#ff7a12', o: '#ffd84a', p: '#ef9070', q: '#a85a40', r: '#6a2a1e', s: '#182346', t: '#35557a', u: '#161a24', v: '#9a9682', w: '#ffd23e', x: '#4a4a52' },
     art: [
       '......................aabaa.....................',
@@ -1390,6 +1775,33 @@ export const FOG_ADMIRALS = [
   {
     id: 'maelstrom', name: 'Razz Maelstrom', title: 'The Riptide', nation: "the Wreckers' Coast", tint: '#96207f',
     line: 'Rules are for harbours!',
+    voice: [720, 'sawtooth', 50],
+    stand: [
+      // a blink
+      { on: 130, off: [2000, 5000], at: [
+        [14, 23, ' hhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'aaaaaaaa', 'hhhhhhhh', ' hhhhhh', '  hhhh'],
+        [26, 23, ' hhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'aaaaaaaa', 'hhhhhhhh', ' hhhhhh', '  hhhh'],
+      ] },
+      // the wave of his hair runs: its highlights two pixels on, and a sheen across its crest
+      { on: 440, off: [380, 560], at: [
+        [17, 2, '     ddee', '   ddee', '  d e', '  d e', ' d e  d e', ' d e  d e', 'd e  d e', 'd e  d e', ' d ed e', ' d ed e', '  d   e', '  d ed e', '     d e', '     d e'],
+        [29, 2, '   c e', 'dd', '  dd   c e', '     dd', '       dd', '         d ce'],
+      ] },
+      // spray flies off its tip
+      { on: 260, off: [240, 900], at: [[46, 10, '.', ' f'], [43, 13, 'fe'], [40, 17, 'e f   .', '      f'], [44, 19, '.', 'f'], [41, 20, '.', 'f']] },
+    ],
+    talk: [
+      [[22, 39, 'krrrk', ' kkk']],
+      [[22, 38, 'krrrk', 'kkkkk', ' kkk']],
+    ],
+    says: {
+      hit: ['Bleh! Gotcha!', 'No rules, no hull!', "Ha! Didn't even aim!"],
+      struck: ["Oi! That's my trick!", 'Pfft. It needed a new look.', 'Cheeky! I like it. I hate it.'],
+      sink: ['Wrecked it! Woo!', 'Down the plughole!', "That's how a riptide says hi."],
+      lost: ["Whatever. I've got loads.", 'Hey! I found that fair and square!', 'Ugh. Fine. Nice one.'],
+      win: ['No rules, no fleet! Mine!', 'Riptide wins! Bleh!', 'Tell the harbour I said hi.'],
+      lose: ['Rules might be okay. Maybe.', "Pfft. I wasn't even trying.", 'Okay, okay. You rip. Respect.'],
+    },
     inks: { a: '#1a0b22', b: '#0b4d74', c: '#128bb3', d: '#27c8e0', e: '#9df3f2', f: '#ffffff', g: '#40220f', h: '#9a6442', i: '#b98056', j: '#2c1420', k: '#774628', l: '#c3f53c', m: '#ffc93c', n: '#3a0a20', o: '#6fae1a', p: '#b9791a', q: '#5a1230', r: '#ff6f91', s: '#d8456f', t: '#241d30', u: '#40365a', v: '#161a24', w: '#e02ab0', x: '#1c1826', y: '#b6f02a' },
     art: [
       '....................aabcccccccccbaa.............',
@@ -1465,6 +1877,23 @@ export const FOG_ADMIRALS = [
 // something that was never one.
 export function fogAdmiral(id) {
   return FOG_ADMIRALS.find((admiral) => admiral.id === id) || null;
+}
+
+// An admiral's portrait with patches laid over it, as rows of letters like
+// the art: how they look mid-blink, or with their mouth open. A patch that
+// reaches past the picture's edge is cut off there.
+export function fogPortrait(admiral, patches = []) {
+  if (!patches.length) return admiral.art;
+  const rows = admiral.art.map((row) => row.split(''));
+  for (const [x, y, ...lines] of patches) {
+    lines.forEach((line, down) => {
+      for (let across = 0; across < line.length; across++) {
+        const row = rows[y + down];
+        if (line[across] !== ' ' && row && x + across >= 0 && x + across < row.length) row[x + across] = line[across];
+      }
+    });
+  }
+  return rows.map((row) => row.join(''));
 }
 
 // The admiral of a day's fleet (see fogDailyFleet in core.js): worked out

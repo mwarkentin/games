@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 
-import { FOG_ADMIRALS, FOG_FLAG, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogRandomAdmiral } from '../../js/fogbound/admirals.js';
+import { FOG_ADMIRALS, FOG_FLAG, FOG_MOMENTS, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogPortrait, fogRandomAdmiral } from '../../js/fogbound/admirals.js';
 import {
   fogCellName, fogCodeShotList, fogRandomFleet, fogShipCells, fogShotList, fogShotListCode, fogShotListOk,
 } from '../../js/fogbound/core.js';
@@ -87,6 +87,95 @@ describe('the admirals', () => {
       pictures.add(art.join('')).add(flag.join(''));
     }
     assert.equal(pictures.size, FOG_ADMIRALS.length * 2, 'and no two pictures are the same');
+  });
+
+  // A patch is [x, y, ...rows] over the portrait: it lies wholly on it, in the
+  // admiral's own inks (a dot clears a pixel, a space leaves it), and changes
+  // something. Returns the portrait with these patches laid over it.
+  const posed = (admiral, patches, what) => {
+    const { id, inks, art } = admiral;
+    assert.ok(Array.isArray(patches) && patches.length > 0, `${id}'s ${what} has patches`);
+    for (const patch of patches) {
+      const [x, y, ...rows] = patch;
+      assert.ok(Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0, `${id}'s ${what} starts on the portrait`);
+      assert.ok(rows.length > 0 && y + rows.length <= FOG_PORTRAIT, `${id}'s ${what} ends on the portrait`);
+      for (const row of rows) {
+        assert.equal(typeof row, 'string', `${id}'s ${what} is rows of letters`);
+        assert.ok(x + row.length <= FOG_PORTRAIT, `${id}'s ${what} is no wider than the portrait`);
+        for (const letter of row) assert.ok(letter === '.' || letter === ' ' || Object.hasOwn(inks, letter), `${id}'s ${what} uses ${letter}`);
+      }
+      assert.ok(rows.some((row) => row.trim()), `${id}'s ${what} paints something`);
+    }
+    const picture = fogPortrait(admiral, patches);
+    assert.equal(picture.length, FOG_PORTRAIT);
+    for (const row of picture) assert.equal(row.length, FOG_PORTRAIT);
+    assert.notEqual(picture.join(''), art.join(''), `${id}'s ${what} changes the portrait`);
+    // A move is a touch, not another picture: a blink, a mouth, a wisp of steam.
+    const changed = [...picture.join('')].filter((letter, i) => letter !== art.join('')[i]).length;
+    assert.ok(changed <= FOG_PORTRAIT * FOG_PORTRAIT * 0.08, `${id}'s ${what} changes ${changed} pixels`);
+    return picture.join('');
+  };
+
+  test('each stands and talks in a way of their own, in their own inks', () => {
+    const moves = new Set();
+    for (const admiral of FOG_ADMIRALS) {
+      const { id, stand, talk } = admiral;
+      assert.ok(Array.isArray(stand) && stand.length >= 1, `${id} does something while standing`);
+      for (const [i, move] of stand.entries()) {
+        assert.deepEqual(Object.keys(move).sort(), ['at', 'off', 'on'], `${id}'s standing move ${i}`);
+        assert.ok(Number.isInteger(move.on) && move.on >= 100 && move.on <= 2000, `${id}'s move ${i} shows for a moment`);
+        const away = Array.isArray(move.off) ? move.off : [move.off, move.off];
+        assert.equal(away.length, 2, `${id}'s move ${i} is away for a time, or between two`);
+        assert.ok(away.every(Number.isInteger) && away[0] >= 200 && away[0] <= away[1] && away[1] <= 10000, `${id}'s move ${i} comes back`);
+        moves.add(`${posed(admiral, move.at, `standing move ${i}`)}`);
+      }
+      assert.ok(Array.isArray(talk) && talk.length >= 1 && talk.length <= 3, `${id} has a mouth that moves`);
+      const mouths = talk.map((frame, i) => posed(admiral, frame, `talking frame ${i}`));
+      assert.equal(new Set(mouths).size, mouths.length, `${id}'s mouth shapes differ`);
+      for (const mouth of mouths) moves.add(mouth);
+      // Talking and standing don't fight over the same pixels: a blink mid-word leaves the mouth alone.
+      const touched = (patches) => new Set(patches.flatMap(([x, y, ...rows]) => rows.flatMap((row, down) => [...row].flatMap((letter, across) => (letter === ' ' ? [] : [`${x + across},${y + down}`])))));
+      const mouth = touched(talk.flat());
+      for (const [i, move] of stand.entries()) {
+        for (const pixel of touched(move.at)) assert.ok(!mouth.has(pixel), `${id}'s standing move ${i} keeps off the mouth at ${pixel}`);
+      }
+    }
+    const frames = FOG_ADMIRALS.reduce((sum, { stand, talk }) => sum + stand.length + talk.length, 0);
+    assert.equal(moves.size, frames, 'and no two frames are the same picture');
+  });
+
+  test('each has a voice', () => {
+    for (const { id, voice } of FOG_ADMIRALS) {
+      assert.ok(Array.isArray(voice) && voice.length === 3, id);
+      const [hz, wave, ms] = voice;
+      // High enough for a phone's speaker, which plays next to nothing under a few hundred hertz.
+      assert.ok(Number.isInteger(hz) && hz >= 250 && hz <= 1200, `${id}'s pitch`);
+      assert.ok(['square', 'sawtooth', 'triangle', 'sine'].includes(wave), `${id}'s wave`);
+      assert.ok(Number.isInteger(ms) && ms >= 40 && ms <= 140, `${id}'s pace`);
+    }
+    assert.ok(new Set(FOG_ADMIRALS.map(({ voice }) => voice.join())).size >= FOG_ADMIRALS.length - 2, 'and they sound unalike');
+  });
+
+  test('each has a few short lines of their own for every big moment', () => {
+    assert.deepEqual(FOG_MOMENTS, ['hit', 'struck', 'sink', 'lost', 'win', 'lose']);
+    const said = new Map();
+    for (const { id, says, line } of FOG_ADMIRALS) {
+      assert.deepEqual(Object.keys(says), FOG_MOMENTS, `${id} speaks to every moment`);
+      for (const moment of FOG_MOMENTS) {
+        const lines = says[moment];
+        assert.ok(Array.isArray(lines) && lines.length >= 3, `${id} has a few things to say about ${moment}`);
+        for (const text of lines) {
+          assert.equal(typeof text, 'string');
+          // Short enough for a speech bubble on a phone, and plain text: nothing a page could take for markup.
+          assert.ok(text.length >= 3 && text.length <= 40, `${id}: "${text}" fits a bubble`);
+          assert.match(text, /^[A-Za-z0-9 .,!?'-]+$/, `${id}: "${text}"`);
+          assert.equal(text, text.trim());
+          assert.ok(!said.has(text), `"${text}" is said by ${id} and ${said.get(text)}`);
+          said.set(text, id);
+        }
+      }
+      assert.ok(!said.has(line) || said.get(line) === id, `${id}'s greeting is nobody else's line`);
+    }
   });
 
   test("a day's fleet has one admiral, the same for everyone", () => {
