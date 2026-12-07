@@ -230,10 +230,10 @@ def test_each_stands_in_a_way_of_their_own_and_stills_when_nobodys_watching(page
     # Moving, they write nothing to the page that was there already.
     assert repeated_no_op_writes(page, seconds=1) == {}
 
-    # With motion reduced each is its portrait, and stays it.
+    # With motion reduced each is its portrait, once the page has heard of it, and stays it.
     page.emulate_media(reduced_motion="reduce")
-    page.wait_for_function("() => !window.__fog.faces().moving")
-    assert picture(page, "#youFace") == still["you"]
+    page.wait_for_function("art => document.getElementById('youFace').toDataURL() === art", arg=still["you"])
+    assert not faces(page)["moving"]
     before = faces(page)
     assert before["you"]["moves"] == [] and before["them"]["moves"] == []
     assert repeated_no_op_writes(page, seconds=1) == {}
@@ -393,7 +393,7 @@ def test_a_ship_going_down_always_gets_a_word_from_one_side_then_the_other(page:
 
 
 def test_the_last_ship_has_them_both_speak_the_winner_first(page: Page, site_url, errors):
-    begin(page, site_url, you="barnacle", them="frostlantern", chat=0, speech=700)
+    begin(page, site_url, you="barnacle", them="frostlantern", chat=0, speech=1500)
     hull = enemy(page)
     page.evaluate("cells => window.__fog.script(cells)", [50 + i for i in range(40)])
     for cell in hull[:-1]:
@@ -401,7 +401,7 @@ def test_the_last_ship_has_them_both_speak_the_winner_first(page: Page, site_url
     banter(page, speech=0)
     page.evaluate("window.__fog.say('you', 'hit', 0)")  # whatever was being said about the last ship sunk is done
     expect(html(page)).to_have_attribute("data-speech", "none")
-    banter(page, speech=700)
+    banter(page, speech=1500)
     fire(page, hull[-1])
 
     # You sank their fleet: yours crows, with theirs to follow.
