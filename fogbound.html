@@ -338,7 +338,9 @@ html[data-screen="placing"] .fleet .cell.ship { cursor: grab; }
 }
 
 .lower { display: flex; gap: 14px; align-items: stretch; width: 100%; max-width: calc(var(--cell) * 10 + var(--label)); }
-.actions { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+/* The deck: the buttons, and in a battle the two admirals with them (see "the admirals in a battle", below). */
+.deck { flex: 1; min-width: 0; }
+.actions { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .btn {
   min-height: 48px; padding: 8px 16px; border-radius: 12px;
   border: 1.5px solid var(--panel-edge); border-bottom-width: 4px; background: var(--panel); color: var(--ink);
@@ -373,8 +375,9 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
   .lower { display: contents; }
   .theirs { grid-area: theirs; }
   .mine { grid-area: mine; }
-  .actions { grid-area: actions; flex-direction: row; justify-content: center; align-items: center; }
-  .actions .btn { min-width: 180px; }
+  .deck { grid-area: actions; }
+  .actions { flex-direction: row; justify-content: center; align-items: center; }
+  .actions .btn { min-width: clamp(104px, 20vw - 30px, 180px); }
   html:not([data-screen="placing"]) .mine .board { --cell: inherit; --label: 18px; }
   html:not([data-screen="placing"]) .mine .cols { display: grid; }
   html:not([data-screen="placing"]) .mine .rows { display: grid; }
@@ -577,6 +580,73 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
   .pick .portrait { width: 96px; height: 96px; }
 }
 
+/* ---------- the admirals in a battle: both faces by the buttons, and what they say ---------- */
+/* A phone, upright: theirs up by their waters and turned to face yours, which stands by the Fire button, as they
+   stood when the battle began. What either says shows in the corner between them, over nothing that's played on.
+   It all fits where the Fire button had room to spare, so the charts are where they were. */
+.officer {
+  flex: none; width: var(--face, 48px); height: var(--face, 48px); overflow: hidden; border-radius: 8px;
+  background: var(--tint, var(--fog)); box-shadow: 0 0 0 1.5px var(--panel-edge);
+}
+.officer .portrait { width: var(--face, 48px); height: var(--face, 48px); }
+.officer.them .portrait { scale: -1 1; }
+html[data-speech="you"] .officer.you, html[data-speech="them"] .officer.them { box-shadow: 0 0 0 2px var(--lamp), 0 0 0 3.5px var(--lamp-edge); }
+.say { position: relative; min-width: 0; }
+html[data-screen="placing"] .officer, html[data-screen="placing"] .say { display: none; }
+html:not([data-screen="placing"]) .deck {
+  position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; align-content: end;
+}
+html:not([data-screen="placing"]) .say { grid-area: 1 / 1 / 2 / 3; }
+html:not([data-screen="placing"]) .officer.them { grid-area: 1 / 3; }
+html:not([data-screen="placing"]) .officer.you { grid-area: 2 / 1; }
+html:not([data-screen="placing"]) .actions { grid-area: 2 / 2 / 3 / 4; }
+/* A bubble: as wide as its words, up to the room there is, with a tail towards whoever's talking. Taps go through
+   it. It stands a little into the gap over the buttons, and grows up from there, towards the gap under their waters. */
+.speech {
+  position: absolute; z-index: 4; bottom: -6px; width: max-content; max-width: 100%; margin: 0; padding: 4px 8px;
+  border-radius: 11px; border: 1.5px solid var(--ink-soft); background: var(--panel); color: var(--ink);
+  font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; pointer-events: none;
+  box-shadow: 0 6px 12px -6px rgba(21, 48, 60, 0.55);
+}
+.speech::after {
+  content: ""; position: absolute; width: 7px; height: 7px; background: var(--panel);
+  border: 0 solid var(--ink-soft); border-width: 0 1.5px 1.5px 0;
+}
+.say.you .speech { left: 0; border-bottom-left-radius: 3px; transform-origin: 18px 100%; }
+.say.you .speech::after { left: 17px; bottom: -5px; rotate: 45deg; }
+.say.them .speech { right: 0; border-bottom-right-radius: 3px; transform-origin: 100% calc(100% - 16px); }
+.say.them .speech::after { right: -5px; bottom: 12px; rotate: -45deg; }
+/* Once a game is over the buttons stand two deep by your admiral, and what a room has to say sits up beside your friend's. */
+html[data-screen="over"] .officer.you { align-self: start; }
+html[data-screen="over"] .over-note { position: absolute; left: 0; top: 0; width: calc(100% - 56px); font-size: 13px; line-height: 1.3; }
+/* What screen readers are told of it: once, after the shot it's about. */
+.banter-says { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Room for both charts side by side: the two stand either side of the buttons, facing each other across them, and
+   each talks out over the room under their own chart. */
+@media (min-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  html:not([data-screen="placing"]) .deck {
+    grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); gap: 12px; align-items: center; align-content: center;
+  }
+  html:not([data-screen="placing"]) .say { align-self: stretch; }
+  html:not([data-screen="placing"]) .say.you { grid-area: 1 / 1; }
+  html:not([data-screen="placing"]) .officer.you { grid-area: 1 / 2; align-self: center; }
+  html:not([data-screen="placing"]) .actions { grid-area: 1 / 3; }
+  html:not([data-screen="placing"]) .officer.them { grid-area: 1 / 4; }
+  html:not([data-screen="placing"]) .say.them { grid-area: 1 / 5; }
+  .speech { bottom: auto; top: 50%; translate: 0 -50%; max-width: min(100%, 320px); font-size: 14px; }
+  .say.you .speech { left: auto; right: 0; border-radius: 11px 11px 3px 11px; transform-origin: 100% 50%; }
+  .say.you .speech::after { left: auto; right: -5px; bottom: calc(50% - 4px); rotate: -45deg; }
+  .say.them .speech { right: auto; left: 0; border-radius: 11px 11px 11px 3px; transform-origin: 0 50%; }
+  .say.them .speech::after { right: auto; left: -5px; bottom: calc(50% - 4px); rotate: 135deg; }
+  html[data-screen="over"] .over-note { position: static; width: auto; max-width: 200px; font-size: 13px; }
+}
+/* And room for bigger faces, where the charts are already as big as they get. */
+@media (min-width: 1000px) and (min-height: 760px) {
+  .app { --cell: clamp(18px, min((100vw - 120px) / 21, (var(--vh) - 298px) / 10), 46px); }
+  .officer { --face: 96px; border-radius: 12px; }
+  .speech { font-size: 15px; }
+}
+
 /* ---------- versus: the two admirals, face to face as a battle begins ---------- */
 .versus {
   position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #0a1014; color: #fff; cursor: pointer;
@@ -724,16 +794,22 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
         <h2><span class="whose"><canvas class="flag" id="mineFlag" width="22" height="15" aria-hidden="true"></canvas><span id="myTitle">Your waters</span></span><span class="tally" id="myTally" role="img"></span></h2>
         <div class="board fleet" id="fleetBoard"></div>
       </section>
-      <div class="actions" id="actions">
-        <button class="btn" id="shuffleBtn" type="button">Shuffle</button>
-        <button class="btn" id="turnBtn" type="button">Turn</button>
-        <button class="btn primary" id="readyBtn" type="button">Ready</button>
-        <button class="btn" id="liftBtn" type="button" hidden>Change fleet</button>
-        <button class="btn primary" id="fireBtn" type="button" hidden>Fire</button>
-        <p class="over-note" id="overNote" hidden></p>
-        <button class="btn primary" id="againBtn" type="button" hidden>Play again</button>
-        <button class="btn primary" id="lbBtn" type="button" hidden>Leaderboard</button>
-        <button class="btn" id="quitBtn" type="button" hidden>Menu</button>
+      <div class="deck" id="deck">
+        <div class="officer you" id="youOfficer" hidden><canvas class="portrait" id="youFace" width="48" height="48" role="img"></canvas></div>
+        <div class="say you"><p class="speech" id="youSpeech" aria-hidden="true" hidden></p></div>
+        <div class="actions" id="actions">
+          <button class="btn" id="shuffleBtn" type="button">Shuffle</button>
+          <button class="btn" id="turnBtn" type="button">Turn</button>
+          <button class="btn primary" id="readyBtn" type="button">Ready</button>
+          <button class="btn" id="liftBtn" type="button" hidden>Change fleet</button>
+          <button class="btn primary" id="fireBtn" type="button" hidden>Fire</button>
+          <p class="over-note" id="overNote" hidden></p>
+          <button class="btn primary" id="againBtn" type="button" hidden>Play again</button>
+          <button class="btn primary" id="lbBtn" type="button" hidden>Leaderboard</button>
+          <button class="btn" id="quitBtn" type="button" hidden>Menu</button>
+        </div>
+        <div class="say them"><p class="speech" id="themSpeech" aria-hidden="true" hidden></p></div>
+        <div class="officer them" id="themOfficer" hidden><canvas class="portrait" id="themFace" width="48" height="48" role="img"></canvas></div>
       </div>
     </div>
   </main>
@@ -938,9 +1014,10 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
 </div>
 
 <p class="emote-says" id="emoteSays" role="status" aria-live="polite"></p>
+<p class="banter-says" id="banterSays" role="status" aria-live="polite"></p>
 
 <script type="module">
-import { FOG_ADMIRALS, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogRandomAdmiral } from './js/fogbound/admirals.js';
+import { FOG_ADMIRALS, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogPortrait, fogRandomAdmiral } from './js/fogbound/admirals.js';
 import { FOG, fogBoard, fogCellName, fogFire, fogFleetCells, fogRandomFleet, fogSeen, fogShipCells } from './js/fogbound/core.js';
 
 // The leaderboard Worker, which runs the rooms friends play in (worker/src/fogbound.js).
@@ -963,8 +1040,12 @@ const finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)').mat
 // #debug gives tests their hooks (window.__fog, at the end). There a shot is in
 // the air for a blink, unless a test says how long, and a battle begins
 // without its admirals coming face to face (versus), unless a test says for
-// how long they do. foe: who commands the computer's next fleet.
-const debug = location.hash === '#debug' ? { think: null, flight: 40, versus: 0, leave: 0, foe: null } : null;
+// how long they do. foe: who commands the computer's next fleet. What the
+// admirals say in a battle is as it really is, but for the beat before a line
+// (lead): chat is the chance a hit gets one, speech how long one stays up
+// (both null: as they really are), and pace how long their faces wait between
+// moves, beside how long they really do.
+const debug = location.hash === '#debug' ? { think: null, flight: 40, versus: 0, leave: 0, foe: null, chat: null, speech: null, lead: 0, pace: 1 } : null;
 
 // Only write what changed (see tests/page_changes.py).
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -1148,6 +1229,7 @@ const Sound = (() => {
   // and hiss through a filter that moves. Each swells over `attack`, then dies
   // away by `len`, into `into` (the way out, unless it's a blast's own).
   const voices = (c, to, lead = 0) => ({
+    ctx: c, out: to,
     tone(from, toHz, at, len, { type = 'sine', gain = 0.2, attack = 0.012, into = to } = {}) {
       const t = c.currentTime + lead + at;
       const osc = c.createOscillator(), g = c.createGain();
@@ -1278,6 +1360,53 @@ const Sound = (() => {
     win: (v) => [523, 659, 784, 1047].forEach((hz, i) => v.tone(hz, hz, i * 0.12, i === 3 ? 0.6 : 0.28, { type: 'triangle', gain: 0.4 })),
     lose: (v) => [659, 523, 440].forEach((hz, i) => v.tone(hz, hz * 0.97, i * 0.22, 0.45, { type: 'triangle', gain: 0.36 })),
   };
+  // An admiral's line, as old games voiced them: a blip a letter, in the
+  // admiral's own pitch and wave (`voice` in admirals.js: hertz, wave,
+  // milliseconds a letter). Each letter has a note of its own a few steps off
+  // the admiral's, a capital is a raised voice, and the gaps between words are
+  // left silent, with a longer one at a full stop, so a line keeps the rhythm
+  // of its words. It's quiet enough to sit under a ship going down.
+  const NOTES = [0, 2, 4, 7, 9, -3, 5];
+  const VOICED = { square: 0.14, sawtooth: 0.2, triangle: 0.25, sine: 0.22 };
+  function blips([hz, wave, ms], text) {
+    const notes = [], beat = ms / 1000;
+    let at = 0;
+    for (const letter of text) {
+      if (notes.length >= 44) break;
+      if (/[a-z0-9]/i.test(letter)) {
+        const raised = letter !== letter.toLowerCase() ? 1.12 : 1;
+        notes.push({ at, hz: hz * raised * 2 ** (NOTES[letter.toLowerCase().codePointAt(0) % NOTES.length] / 12) });
+        at += beat;
+      } else at += beat * (letter === ' ' ? 0.7 : 1.8);
+    }
+    return { notes, wave, len: beat * 0.8, secs: at };
+  }
+  // Sets a line's blips down through `v`, and returns the gate they pass, which shuts to cut it short.
+  function voiced(v, voice, text) {
+    const { notes, wave, len } = blips(voice, text);
+    const gate = v.ctx.createGain(), soft = v.ctx.createBiquadFilter();
+    soft.type = 'lowpass';   // takes the edge off a square wave
+    soft.frequency.value = 3400;
+    gate.connect(soft).connect(v.out);
+    // A bubbling voice rises through each blip; the rest fall a shade, as a spoken sound does.
+    for (const note of notes) v.tone(note.hz, note.hz * (wave === 'sine' ? 1.3 : 0.97), note.at, len, { type: wave, gain: VOICED[wave], attack: 0.005, into: gate });
+    return { gate, soft };
+  }
+  // Voices a line now, if there's sound to voice it with, and returns what stops it short. `spoke` is the
+  // last line voiced, for tests.
+  let spoke = null;
+  function speak(voice, text) {
+    if (!prefs.sound || !ctx || ctx.state !== 'running' || document.hidden) return () => {};
+    const c = ctx, { gate, soft } = voiced(voices(c, out, 0.03), voice, text);
+    spoke = { voice: voice.slice(), text, blips: blips(voice, text).notes.length };
+    return () => {
+      try { gate.gain.setTargetAtTime(0, c.currentTime, 0.02); } catch (e) { /* the audio's gone */ }
+      setTimeout(() => { gate.disconnect(); soft.disconnect(); }, 400);
+    };
+  }
+  // How long a line takes to say, in milliseconds, whether or not it's heard.
+  const spokenMs = (voice, text) => blips(voice, text).secs * 1000;
+
   // Called from taps and key presses only, so audio starts with the player's
   // first. Anything but running means stopped: suspended, or Safari's
   // 'interrupted' once another app has had the audio, and a browser may only
@@ -1314,9 +1443,9 @@ const Sound = (() => {
   // (till it's last within a tenth of its loudest). Loudness is over its
   // loudest 150 ms, so a short sound isn't averaged away, and each starts half
   // a second in, once the limiter has settled as it has in a game.
-  async function levels() {
+  async function levels(spoken = null) {
     const rate = 44100, lead = 0.5, got = {};
-    const measure = async (name, small) => {
+    const measure = async (make, small) => {
       const c = new OfflineAudioContext(1, rate * 5, rate);
       let to = c.destination;
       if (small) {
@@ -1328,7 +1457,7 @@ const Sound = (() => {
           to = cut;
         }
       }
-      SOUNDS[name](voices(c, output(c, to), lead));
+      make(voices(c, output(c, to), lead));
       const audio = (await c.startRendering()).getChannelData(0), span = Math.round(rate * 0.15);
       const power = new Float32Array(audio.length);   // over the 150 ms up to each moment
       let peak = 0, sum = 0, most = 0, last = 0;
@@ -1341,15 +1470,17 @@ const Sound = (() => {
       for (let i = 0; i < audio.length; i++) if (power[i] >= most / 100) last = i;
       return { peak, loud: Math.sqrt(most / span), secs: last / rate - lead };
     };
-    for (const name of Object.keys(SOUNDS)) {
-      const full = await measure(name, false), small = await measure(name, true);
+    // Each sound, or with `spoken` ({ name: [voice, text] }) each of those lines as it's voiced.
+    const makes = spoken ? Object.entries(spoken).map(([name, [voice, text]]) => [name, (v) => voiced(v, voice, text)]) : Object.entries(SOUNDS);
+    for (const [name, make] of makes) {
+      const full = await measure(make, false), small = await measure(make, true);
       got[name] = { peak: full.peak, loud: full.loud, small: small.loud, secs: full.secs };
     }
     return got;
   }
   // The audio that's running, and the way out of it, for the sea; null while there's none.
   const running = () => (ctx && ctx.state === 'running' ? { ctx, out } : null);
-  return { wake, levels, running, output, ...Object.fromEntries(Object.keys(SOUNDS).map((name) => [name, play(name)])) };
+  return { wake, levels, running, output, speak, spokenMs, spoke: () => spoke, ...Object.fromEntries(Object.keys(SOUNDS).map((name) => [name, play(name)])) };
 })();
 
 /* ---------- The sea ---------- */
@@ -1711,14 +1842,19 @@ function portray(canvas, admiral, what) {
   const shows = admiral ? `${admiral.id} ${what}` : '';
   if (canvas.dataset.shows === shows) return;
   canvas.dataset.shows = shows;
+  paintRows(canvas, admiral ? admiral.inks : {}, admiral ? admiral[what] : []);
+}
+// Rows of letters onto a canvas, a pixel a letter in these inks: a run of one ink at a time.
+function paintRows(canvas, inks, rows) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (!admiral) return;
-  admiral[what].forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
+  rows.forEach((row, y) => {
+    for (let x = 0, end = 0; x < row.length; x = end) {
+      end = x + 1;
+      while (end < row.length && row[end] === row[x]) end++;
       if (row[x] === '.') continue;
-      ctx.fillStyle = admiral.inks[row[x]];
-      ctx.fillRect(x, y, 1, 1);
+      ctx.fillStyle = inks[row[x]];
+      ctx.fillRect(x, y, end - x, 1);
     }
   });
 }
@@ -1842,7 +1978,7 @@ function showScreen(to, from) {
     drag = null;
   }
   if (to === 'battle' || to === 'placing' || to === 'menu') { S.aim = null; S.event = ''; S.result = null; }
-  if (to === 'placing' || to === 'menu') fx.replaceChildren();   // nothing of the last battle hangs over this
+  if (to === 'placing' || to === 'menu') { fx.replaceChildren(); hush(true); }   // nothing of the last battle hangs over this
   if (to === 'battle' && from === 'placing') Sound.horn();
   // A battle begins with its admirals face to face, and so does a hunt not
   // yet begun. One picked up where it was left just carries on.
@@ -2204,6 +2340,7 @@ function dropInbox() {
   inbox.length = 0;
   if (!Flight.is('none')) Flight.go('none');
   if (!Versus.is('none')) Versus.go('none');   // and its admirals, if they were still face to face
+  hush(true);   // and whatever one of them was saying
   fx.replaceChildren();
 }
 
@@ -2322,6 +2459,7 @@ function onShot(m) {
   followTurn();
   renderAll();
   land(m, mine);
+  banter(m, mine);
 }
 
 function shipNameAt(cell) {
@@ -3559,6 +3697,7 @@ function renderStatus() {
   setHidden($('theirFlag'), !theirs);
   setAttr($('theirFlag'), 'aria-label', theirs ? `The flag of ${theirs.nation}, under ${theirs.name}` : '');
   portray($('mineFlag'), myAdmiral(), 'flag');
+  renderFaces();
 }
 
 function renderActions() {
@@ -3703,6 +3842,198 @@ function renderAll() {
   renderFleet();
   renderStatus();
   renderActions();
+}
+
+/* ---------- The admirals in a battle: faces that move, and what they say ---------- */
+// Both admirals stand by the buttons for the whole of a battle, as their
+// portraits (js/fogbound/admirals.js), and each moves in a way of its own:
+// `stand` is what they do by themselves (a blink, a flame, the steam off a cup
+// of tea), every move on a clock of its own, and `talk` is the shapes their
+// mouth makes while their bubble is up. A face is painted when what it shows
+// changes and at no other time, and a timer waits for the next change, so
+// nothing runs while they're still. And they are still, as their art, with
+// motion reduced or nobody looking. In #debug, __fog.faces() says how they stand.
+const FACES = {
+  you: { box: $('youOfficer'), canvas: $('youFace'), who: null, moves: [], mouth: 0, next: 0, shows: '', painted: 0 },
+  them: { box: $('themOfficer'), canvas: $('themFace'), who: null, moves: [], mouth: 0, next: 0, shows: '', painted: 0 },
+};
+const MOUTH_MS = 120;
+let faceTimer = 0;
+const facesMove = () => !reduceMotion.matches && !document.hidden && Screen.is('battle', 'ending', 'over');
+// How long a move stays away this time.
+function awayMs(move) {
+  const [least, most] = Array.isArray(move.off) ? move.off : [move.off, move.off];
+  return (least + Math.random() * (most - least)) * (debug ? debug.pace : 1);
+}
+
+// Who's standing there, from how things are (renderStatus calls this).
+function renderFaces() {
+  const battle = Screen.is('battle', 'ending', 'over');
+  const who = { you: battle ? myAdmiral() : null, them: battle ? theirAdmiral() : null };
+  for (const [side, face] of Object.entries(FACES)) {
+    const admiral = who[side];
+    setHidden(face.box, !admiral);
+    if (face.who === admiral) continue;
+    Object.assign(face, { who: admiral, moves: [], mouth: 0, shows: '' });
+    if (!admiral) continue;
+    setAttr(face.box, 'style', `--tint: ${admiral.tint}`);
+    setAttr(face.canvas, 'aria-label', side === 'you' ? `Your admiral, ${admiral.name}` : `Their admiral, ${hails(admiral)}`);
+    setAttr(face.canvas, 'data-shows', `${admiral.id} art`);
+  }
+  if (!Speech.is('none') && !who[Speech.state]) hush();   // nobody talks from an empty deck
+  followFaces();
+}
+
+// Moves each face on to where the clock says it is, paints what changed, and
+// waits for whatever changes next. Anything that might start or stop them
+// calls it: a screen, a line begun or done, the tab hidden, motion reduced.
+function followFaces() {
+  clearTimeout(faceTimer);
+  const moving = facesMove(), now = performance.now();
+  let wake = Infinity;
+  for (const [side, face] of Object.entries(FACES)) {
+    const admiral = face.who;
+    if (!admiral || !moving) {
+      Object.assign(face, { moves: [], mouth: 0 });
+      paintFace(face);
+      continue;
+    }
+    // Each move starts somewhere in its wait, so no two faces blink as one.
+    if (face.moves.length !== admiral.stand.length) face.moves = admiral.stand.map((move) => ({ on: false, until: now + awayMs(move) * Math.random() }));
+    face.moves.forEach((move, i) => {
+      if (now >= move.until) {
+        move.on = !move.on;
+        move.until = now + (move.on ? admiral.stand[i].on : awayMs(admiral.stand[i]));
+      }
+      wake = Math.min(wake, move.until);
+    });
+    if (!Speech.is(side)) Object.assign(face, { mouth: 0, next: 0 });
+    else {
+      // The mouth goes round its shapes, the art's own among them, a little unevenly.
+      if (now >= face.next) {
+        face.mouth = (face.mouth + 1) % (admiral.talk.length + 1);
+        face.next = now + MOUTH_MS * (0.8 + Math.random() * 0.5);
+      }
+      wake = Math.min(wake, face.next);
+    }
+    paintFace(face);
+  }
+  if (wake < Infinity) faceTimer = setTimeout(followFaces, Math.max(16, wake - performance.now()));
+}
+
+function paintFace(face) {
+  const admiral = face.who;
+  const shows = admiral ? `${admiral.id} ${face.moves.map((move) => Number(move.on)).join('')} ${face.mouth}` : '';
+  if (face.shows === shows) return;
+  face.shows = shows;
+  if (!admiral) return;
+  const patches = face.moves.flatMap((move, i) => (move.on ? admiral.stand[i].at : []));
+  paintRows(face.canvas, admiral.inks, fogPortrait(admiral, face.mouth ? [...patches, ...admiral.talk[face.mouth - 1]] : patches));
+  face.painted += 1;
+}
+
+// One admiral talks at a time: nobody (none), yours (you) or theirs (them). A
+// line goes by itself once it's been up long enough to read. Something bigger
+// cuts in on it (a ship going down, the end of the game), a hit never does,
+// and the end of a game has them both speak, the winner first. The lines are
+// each admiral's own (`says`, in admirals.js), picked here: playing a friend,
+// each page picks for itself, so nothing of it crosses the wire. A bubble
+// takes no taps and sits by the buttons, over nothing that's played on.
+const Speech = machine('speech', {
+  none: ['you', 'them'],
+  you: ['none', 'you', 'them'],
+  them: ['none', 'you', 'them'],
+}, 'none', { onMove: showSpeech });
+const Banter = {
+  line: null,        // what's being said: { side, admiral, moment, text }
+  next: null,        // who speaks once it's said: { side, moment }
+  last: 'them',      // who spoke last: they take turns
+  told: {},          // which of an admiral's lines for a moment are still to come round
+  quiet: () => {},   // stops the voice of the line being said
+};
+const HIT_CHANCE = 0.45, LEAD_MS = 280;
+
+// One of an admiral's lines for a moment: every one of them before any comes
+// round again, and never the same twice running.
+function pickLine(admiral, moment, index = null) {
+  const lines = admiral.says[moment];
+  const told = Banter.told[`${admiral.id} ${moment}`] || (Banter.told[`${admiral.id} ${moment}`] = { left: [], last: -1 });
+  if (!told.left.length) told.left = lines.map((_, i) => i).filter((i) => i !== told.last || lines.length === 1);
+  const at = index !== null && lines[index] ? told.left.indexOf(index) : Math.floor(Math.random() * told.left.length);
+  told.last = at < 0 ? index : told.left.splice(at, 1)[0];
+  return lines[told.last];
+}
+// How long a line stays up: long enough to read, and until it's been said.
+function speechMs({ admiral, text }) {
+  if (debug && debug.speech !== null) return debug.speech;
+  return Math.min(5200, Math.max(1500 + 45 * text.length, Sound.spokenMs(admiral.voice, text) + 700));
+}
+
+// Has an admiral say something about a moment, cutting in on whoever's talking. `index` picks the line, for tests.
+function say(side, moment, next = null, index = null) {
+  const admiral = side === 'you' ? myAdmiral() : theirAdmiral();
+  if (!admiral || !Screen.is('battle', 'ending', 'over')) return false;
+  Banter.line = { side, admiral, moment, text: pickLine(admiral, moment, index) };
+  Banter.next = next;
+  Banter.last = side;
+  Speech.go(side);
+  const at = Speech.seq;
+  setTimeout(() => { if (Speech.seq === at) said(); }, speechMs(Banter.line));
+  return true;
+}
+// A line has had its time: whoever's waiting speaks, or it's quiet again.
+function said() {
+  const next = Banter.next;
+  if (!next || !say(next.side, next.moment)) hush();
+}
+// Nobody's talking any more. Leaving a game takes with it what screen readers were told too.
+function hush(gone = false) {
+  Banter.next = null;
+  Banter.line = null;
+  if (!Speech.is('none')) Speech.go('none');
+  if (gone && $('banterSays').firstChild) $('banterSays').replaceChildren();
+}
+function showSpeech(to) {
+  Banter.quiet();
+  Banter.quiet = () => {};
+  const line = to === 'none' ? null : Banter.line;
+  for (const side of ['you', 'them']) {
+    const bubble = $(`${side}Speech`), talking = Boolean(line) && to === side;
+    if (talking) setText(bubble, line.text);
+    setHidden(bubble, !talking);
+    if (talking && lively()) {
+      bubble.animate([{ transform: 'scale(0.4)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    }
+  }
+  if (line) {
+    // Screen readers hear it once, from here, after the shot's own words: the bubbles themselves are hidden from them.
+    $('banterSays').replaceChildren(Object.assign(document.createElement('span'), { textContent: `${line.admiral.name}: ${line.text}` }));
+    Banter.quiet = Sound.speak(line.admiral.voice, line.text);
+  }
+  followFaces();
+}
+
+// What a shot that's landed brings on. A miss, nothing. A hit, a word from
+// one of them some of the time, and never over someone still talking. A ship
+// sunk, always. The last ship, both of them: whoever sank it, then whoever
+// lost it. Otherwise they take turns, so the one who fired crows or the one
+// who was hit grumbles, whichever didn't speak last. It comes a beat after
+// the shot lands, and nothing here holds up what the room says next.
+function banter(m, mine) {
+  if (!m.hit || document.hidden || !theirAdmiral()) return;
+  const firing = mine ? 'you' : 'them', fired = mine ? 'them' : 'you';
+  const over = m.winner === 0 || m.winner === 1;
+  if (!over && !m.sunk && (!Speech.is('none') || Math.random() >= (debug && debug.chat !== null ? debug.chat : HIT_CHANCE))) return;
+  const at = Session.seq;
+  const speak = () => {
+    if (Session.seq !== at) return;   // the game was left in that beat
+    if (over) { say(firing, 'win', { side: fired, moment: 'lose' }); return; }
+    const side = Banter.last === firing ? fired : firing;
+    if (m.sunk) say(side, side === firing ? 'sink' : 'lost');
+    else if (Speech.is('none')) say(side, side === firing ? 'hit' : 'struck');
+  };
+  const lead = debug ? debug.lead : LEAD_MS;
+  if (lead) setTimeout(speak, lead); else speak();
 }
 
 /* ---------- Emotes: a few drawings two friends can send each other ---------- */
@@ -4035,8 +4366,10 @@ document.addEventListener('keydown', (event) => {
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
   document.addEventListener(type, () => Sound.wake(), { capture: true, passive: true });
 }
-// A game against the computer waits while nobody's looking.
+// A game against the computer waits while nobody's looking, and the admirals stand still.
 document.addEventListener('visibilitychange', layout);
+document.addEventListener('visibilitychange', followFaces);
+if (reduceMotion.addEventListener) reduceMotion.addEventListener('change', followFaces);
 document.addEventListener('visibilitychange', () => Sea.follow());   // nobody's listening to a hidden tab
 Sea.follow();
 
@@ -4066,7 +4399,7 @@ if (debug) {
   window.__fog = {
     state: () => ({
       screen: Screen.state, turn: Turn.state, session: Session.state, conn: Conn.state, overlay: Overlay.state,
-      flight: Flight.state, queued: inbox.length, versus: Versus.state,
+      flight: Flight.state, queued: inbox.length, versus: Versus.state, speech: Speech.state,
       admirals: { you: myAdmiral().id, them: theirAdmiral() ? theirAdmiral().id : null },
       phase: S.phase, you: S.you, code: S.code, fleet: S.fleet.map((ship) => ship.slice()), ready: S.ready, sel: S.sel,
       incoming: S.incoming.slice(), outgoing: S.outgoing.slice(), sunk: S.sunk.map((ship) => ship.slice()),
@@ -4079,6 +4412,33 @@ if (debug) {
     flight: (ms) => { debug.flight = ms; },
     versus: (ms, leave = 0) => { debug.versus = ms; debug.leave = leave; },
     foe: (id) => { debug.foe = id; },
+    // The admirals in a battle. faces() is how each stands: who, which of their standing moves are showing,
+    // their mouth's shape (0: the art's), how many times they've been painted, and whether they move at all.
+    // says() is the line that's up ({ by, admiral, moment, text, then: the moment whoever's next will speak to })
+    // or null. banter({ chat, speech, lead, pace }) sets the chance a hit gets a line, how long a line stays up,
+    // the beat before one and how long faces wait between moves beside how long they really do. say(side, moment,
+    // index) has one of them say a line of theirs now, and lines(id) is everything an admiral can say.
+    // spoke() is the last line that was voiced, and voices() how loud each admiral's voice is, rendered offline.
+    faces: () => ({
+      moving: facesMove(),
+      ...Object.fromEntries(Object.entries(FACES).map(([side, face]) => [side, face.who && {
+        id: face.who.id, moves: face.moves.map((move) => move.on), mouth: face.mouth, painted: face.painted, talking: Speech.is(side),
+      }])),
+    }),
+    says: () => (Banter.line ? {
+      by: Banter.line.side, admiral: Banter.line.admiral.id, moment: Banter.line.moment, text: Banter.line.text, then: Banter.next ? Banter.next.moment : null,
+    } : null),
+    banter: (how) => { for (const key of ['chat', 'speech', 'lead', 'pace']) if (key in how) debug[key] = how[key]; },
+    // cast(mine, theirs) changes who commands each fleet in the game under way, for tests of how any of them looks there.
+    cast: (mine, theirs) => {
+      if (fogAdmiral(mine)) prefs.admiral = mine;
+      if (S.seats[them()] && fogAdmiral(theirs)) S.seats[them()].admiral = theirs;
+      renderAll();
+    },
+    say: (side, moment, index = null) => say(side, moment, null, index),
+    lines: (id) => fogAdmiral(id).says,
+    spoke: () => Sound.spoke(),
+    voices: () => Sound.levels(Object.fromEntries(FOG_ADMIRALS.map((admiral) => [admiral.id, [admiral.voice, admiral.line]]))),
     script: (cells) => { if (S.conn instanceof SoloRoom) S.conn.script.push(...cells); },
     sounds: () => Sound.levels(),
     // The sea: sea() is the one playing ({ seed, written: seconds of it set down }) or null, and sea(seed)
