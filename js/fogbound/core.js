@@ -137,4 +137,79 @@ function fogCellName(cell) {
   return `${'ABCDEFGHIJ'[cell % SIZE]}${Math.floor(cell / SIZE) + 1}`;
 }
 
+// ---------- A hunt's shot list ----------
+// What each shot at a fleet found, in the order they were fired, and nothing
+// of where: 0 for open water, 1 for a hit, and 2 + n for the hit that sank
+// ship n (its place in FOG.FLEET). It gives away none of where the fleet
+// lies, so a day's hunt can be shared while everyone else is still hunting
+// the same fleet. The page draws it and puts it in a link, and the share
+// Worker (share/src/hunt.js) draws a card from that link.
+
+// The shot list of a fleet sunk by these squares, fired at in this order.
+// Null unless they sink the whole fleet, with the last of them and no sooner.
+function fogShotList(ships, shots) {
+  if (!fogFleetCells(ships) || !Array.isArray(shots)) return null;
+  const waters = fogBoard(ships);
+  const list = [];
+  let done = false;
+  for (const cell of shots) {
+    const shot = done ? null : fogFire(waters, cell);
+    if (!shot) return null;
+    list.push(shot.sunk !== null ? 2 + shot.sunk : shot.hit ? 1 : 0);
+    done = shot.lost;
+  }
+  return done ? list : null;
+}
+
+// Whether a list is the shot list of a hunt that could have happened, on
+// some fleet: no more shots than there are squares, every ship sunk once,
+// the last ship by the last shot, and each ship going down only once enough
+// hits had landed for every square of it, and of the ships sunk before it,
+// to have been hit. That's all a list has to keep to: whatever order of
+// hits, misses and sinkings passes, some hunt of some fleet gives it. So a
+// link's code is checked without knowing the fleet, or a single square.
+function fogShotListOk(list) {
+  if (!Array.isArray(list) || list.length > FOG.CELLS) return false;
+  const sunk = new Set();
+  let hits = 0, owed = 0;   // the hits that sank nothing so far, and how many of those the ships sunk so far took
+  for (const [index, mark] of list.entries()) {
+    if (mark === 0) continue;
+    if (mark === 1) { hits += 1; continue; }
+    const ship = Number.isInteger(mark) ? FOG.FLEET[mark - 2] : null;
+    if (!ship || sunk.has(mark)) return false;
+    sunk.add(mark);
+    owed += ship.size - 1;
+    if (owed > hits) return false;
+    if (sunk.size === FOG.FLEET.length) return index === list.length - 1 && owed === hits;
+  }
+  return false;
+}
+
+// A shot list as a short code of letters and digits, for a link: two shots
+// to a character, the first of them times 8 plus the second, with 7 in the
+// second's place when a list of odd length has run out. A first shot is
+// never 7, so 56 characters cover every pair.
+const SHOT_CODE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123';
+function fogShotListCode(list) {
+  let code = '';
+  for (let i = 0; i < list.length; i += 2) code += SHOT_CODE[list[i] * 8 + (i + 1 < list.length ? list[i + 1] : 7)];
+  return code;
+}
+
+// The shot list a code stands for, or null unless it's the code of one a
+// hunt could give (fogShotListOk). Each list has the one code: a 7 anywhere
+// but the very end is no shot, so no other spelling passes.
+function fogCodeShotList(code) {
+  if (typeof code !== 'string' || code.length > FOG.CELLS / 2) return null;
+  const list = [];
+  for (const char of code) {
+    const pair = SHOT_CODE.indexOf(char);
+    if (pair < 0) return null;
+    list.push(pair >> 3, pair & 7);
+  }
+  if (list.at(-1) === 7) list.pop();
+  return fogShotListOk(list) ? list : null;
+}
+export { fogCodeShotList, fogShotList, fogShotListCode, fogShotListOk };
+
 export { FOG, fogBoard, fogCellName, fogFire, fogFleetCells, fogRandomFleet, fogSeen, fogShipCells };

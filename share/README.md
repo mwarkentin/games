@@ -1,8 +1,9 @@
 # Share worker
 
 `games-share` draws link-preview cards for shared Letterfield finds, its
-achievements (see "Achievements" below), and the survey log's views (see
-"Survey log views" below), at
+achievements (see "Achievements" below), the survey log's views (see
+"Survey log views" below), and a hunt of one of Fogbound's daily fleets (see
+"Fogbound hunts" below), at
 `https://share.michaelwarkentin.com`. The research and the decisions behind it
 are in [docs/link-previews.md](../docs/link-previews.md).
 
@@ -192,16 +193,59 @@ GET /v/d/…, ….png                                        dark; the card itse
   with the state it shows is kept for good at the edge. Views aren't kept in
   R2. New cards share the render limit with finds'.
 
+## Fogbound hunts
+
+Fogbound's daily fleet is the same for everyone, so a finished hunt can't be
+shared as a picture of its chart: that would show the next player where the
+ships are. What it shares is its shot list: what each shot found, in the
+order they were fired (open water, a hit, or the hit that sank a ship), and
+nothing of where. With `SHARE_URL` set in `fogbound.html`, Share on a sunk
+daily fleet hands out a line of what it took, the list as rows of pictures,
+and this Worker's page for the hunt:
+
+```
+GET /fogbound/<day>/<code>       a page whose og:image is the hunt's card;
+                                 it sends people on to /fogbound
+GET /fogbound/<day>/<code>.png   the card, 1200×630, about 60 KB
+GET /fogbound/d/<day>/<code>…    the same, dark
+```
+
+`<day>` is the fleet's UTC day, `YYYY-MM-DD`, and `<code>` the shot list as
+`fogShotListCode()` in `js/fogbound/core.js` writes it: two shots to a
+character, 9 to 50 characters. The address is the whole hunt. The card
+(`src/hunt.js`) is drawn from it alone: how many shots, how many found open
+water, the shot each ship went down on, and the list in rows of ten. The
+Worker never learns a shot's square, and asks nothing of the leaderboard.
+
+- **Nobody's word is checked, only whether it could be true.** A card is a
+  claim, as a pasted score is; what the leaderboard shows is checked there,
+  shot by shot. But `fogCodeShotList()` only takes a list a hunt could have
+  made, on any fleet: every ship sunk once, none before enough hits for it,
+  the last shot sinking the last ship, a hundred shots at most. And the day
+  must have had a daily fleet: a real date, from the first (`FIRST_DAY`) to
+  today's. Anything else gets Fogbound's own preview and the game, and its
+  `.png` a 404.
+- **Nothing is kept in R2.** There's a card for every way a hunt can go, far
+  too many to store, and a script could fill the bucket with them. The page
+  names the card by a hash of its SVG, `….png?s=<hash>`, so asked for with
+  that hash it's kept for good at the edge, and with any other, briefly.
+  New cards share the render limit, and over it Fogbound's own preview
+  stands in.
+- **Its colours are `fogbound.html`'s** (`SEAS` in `src/hunt.js`;
+  `test/hunt.test.js` checks they still match), and its face is the game's,
+  Barlow Condensed.
+
 ## Previews
 
-A pull request whose branch changes `share/` or `worker/src/` (or
+A pull request whose branch changes `share/`, `worker/src/`, `js/letterfield/`
+or `js/fogbound/` (or
 `preview.yml`) from `main`'s gets a Worker Preview of this Worker at
 `https://pr-<number>-games-share.mwarkentin.workers.dev`, made by the
 **Preview** workflow (`.github/workflows/preview.yml`) with `npm ci` and
 `wrangler preview`, and deleted when the pull request closes. The pull
-request's site preview points Letterfield's `SHARE_URL` at it, so Share
-there hands out its links, and the workflow's comment links to an example
-card.
+request's site preview points Letterfield's and Fogbound's `SHARE_URL` at
+it, so Share there hands out its links, and the workflow's comment links to
+an example card of each.
 
 - **`SITE_URL`** is the site preview, passed with `--var` for that Preview
   only, so its pages send people back to the preview, not production.
@@ -222,7 +266,8 @@ preview's own game.
 ## Fonts
 
 `fonts/` holds the cards' fonts, subset to the characters cards draw:
-Big Shoulders Display, Martian Mono and Schibsted Grotesk, all under the SIL
+Big Shoulders Display, Martian Mono and Schibsted Grotesk for Letterfield's,
+and Barlow Condensed for Fogbound's, all under the SIL
 Open Font License 1.1 (their `*-OFL.txt` files; none has a Reserved Font
 Name). `scripts/fonts.py` downloads and subsets them and writes
 `src/metrics.json`, their advance widths, which stand in for canvas

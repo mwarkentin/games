@@ -1,5 +1,5 @@
-// Link-preview cards for Letterfield finds (see README.md and
-// docs/link-previews.md):
+// Link-preview cards for Letterfield finds, and for a hunt of one of
+// Fogbound's daily fleets (see README.md and docs/link-previews.md):
 //
 //   GET /f/<slug>        a small page whose og:image is the card; it sends
 //                        people on to the game at that word
@@ -12,6 +12,10 @@
 //                        the same for an achievement, by its id: its badge,
 //                        name and what it asks for (see badge.js); it sends
 //                        people on to the game's page of achievements at it
+//   GET /fogbound/<day>/<code>, ….png, /fogbound/d/…
+//                        the same for a finished hunt of Fogbound's daily
+//                        fleet: how many shots it took and its shot list (see
+//                        hunt.js); it sends people on to Fogbound
 //
 // <slug> is the game's own fragment, f-<word>-<x>-<y>-<d>. Only words really
 // on the map are drawn. Everyone, bot or person, gets the same page: link
@@ -27,6 +31,7 @@ import { CARD_WORDS, day, esc, findSvg, parseFind, progress } from './card.js';
 import { logPaths, nameOf, pagePath, parseView, summarize, viewSvg } from './view.js';
 import { badgeSvg, parseBadge } from './badge.js';
 import { CORE } from '../../worker/src/achievements.js';
+import { HUNT_PATH, huntSvg, openWater, parseHunt, shotCount } from './hunt.js';
 
 export const DEFAULT_SITE = 'https://games.michaelwarkentin.com';
 export const PATH = /^\/f\/(d\/)?([a-z0-9-]{1,48}?)(\.png)?$/;
@@ -61,6 +66,14 @@ export async function handle(request, env, ctx, render) {
       return cached(request.url, ctx, () => badgeImage(request, env, ctx, render, a, dark));
     }
     return cached(url.origin + url.pathname, ctx, () => badgePage(env, a, dark, url));
+  }
+  if (HUNT_PATH.test(url.pathname)) {
+    const h = parseHunt(url.pathname);
+    if (url.pathname.endsWith('.png')) {
+      if (!h) return new Response('not a hunt', { status: 404 });
+      return cached(request.url, ctx, () => huntImage(request, env, render, h));
+    }
+    return cached(url.origin + url.pathname, ctx, () => huntPage(env, h, url));
   }
   const m = PATH.exec(url.pathname);
   if (!m) return new Response('not found', { status: 404 });
@@ -243,7 +256,7 @@ const card = (png, current) => new Response(png, {
   headers: { 'Content-Type': 'image/png', 'Cache-Control': current ? IMAGE_FOREVER : `public, max-age=${STALE_IMAGE_MS / 1000}` },
 });
 // The game's own preview, standing in for a card that can't be drawn.
-const standIn = (env) => new Response(null, { status: 302, headers: { Location: `${site(env)}/previews/letterfield.jpg`, 'Cache-Control': 'no-store' } });
+const standIn = (env, game = 'letterfield') => new Response(null, { status: 302, headers: { Location: `${site(env)}/previews/${game}.jpg`, 'Cache-Control': 'no-store' } });
 
 async function allowed(request, env) {
   if (!env.RENDERS) return true;
@@ -350,4 +363,36 @@ async function badgeImage(request, env, ctx, render, a, dark) {
   const png = await render(svg);
   if (keep) ctx.waitUntil(env.CARDS.put(stored, png, { httpMetadata: { contentType: 'image/png' } }).catch((error) => console.error({ share: 'store failed', error: String(error) })));
   return card(png, current);
+}
+
+// ---------- Fogbound's daily fleet ----------
+
+async function huntPage(env, h, url) {
+  const self = url.origin + url.pathname;
+  // Not a hunt (a day with no fleet yet, or a shot list no hunt could have
+  // made, as a mistyped link is): the game's own card, and the game.
+  if (!h) {
+    return htmlPage({
+      title: 'Fogbound', description: 'Hide five ships in the fog, then trade shots square by square to find and sink the other fleet first.',
+      image: `${site(env)}/previews/fogbound.jpg`, alt: 'Fogbound', png: false,
+      self, target: `${site(env)}/fogbound`, linkText: 'Open Fogbound',
+    });
+  }
+  const token = await svgToken(huntSvg(h, { dark: h.dark, host: new URL(site(env)).host }));
+  return htmlPage({
+    title: `Fleet sunk in ${shotCount(h.shots)} · Fogbound`,
+    description: `Fogbound's fleet of ${day(h.at)}, sunk in ${shotCount(h.shots)}: ${openWater(h).toLowerCase()}. A new fleet hides in the fog every day.`,
+    image: `${url.origin}${url.pathname}.png?s=${token}`,
+    alt: `A hunt's shot list, hits and misses in the order they were fired: ${shotCount(h.shots)}, ${openWater(h).toLowerCase()}`, png: true,
+    self, target: `${site(env)}/fogbound`, linkText: 'Hunt today\'s fleet in Fogbound',
+  });
+}
+
+async function huntImage(request, env, render, h) {
+  const svg = huntSvg(h, { dark: h.dark, host: new URL(site(env)).host }), token = await svgToken(svg);
+  // There's a card for every way a hunt can go, so none is kept in R2, where
+  // a script could fill the bucket with them: the edge keeps each for as long
+  // as it's asked for, and a new one shares the render limit.
+  if (!(await allowed(request, env))) return standIn(env, 'fogbound');
+  return card(await render(svg), new URL(request.url).searchParams.get('s') === token);
 }

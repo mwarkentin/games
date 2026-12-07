@@ -403,6 +403,20 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
 /* On the menu, a hunt that's done shows as its chart, small, beside what it took. */
 .daily-done { display: flex; align-items: center; gap: 14px; }
 .daily-done p { font: 700 24px/1.1 var(--font-display); letter-spacing: 0.03em; }
+.daily-told { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.daily-btns { display: flex; gap: 8px; }
+.daily-btns .btn { flex: 1; min-width: 0; padding-inline: 8px; }
+/* A hunt's shot list: what each shot found, in the order they were fired, ten to a row. A ring for open water, a flare for a hit, and a flare on a hull for the hit that sank a ship. Nothing of where, so it can be shared. */
+.shot-list { display: grid; grid-template-columns: repeat(10, minmax(0, 14px)); gap: 3px; }
+.shot-list i { aspect-ratio: 1; border-radius: 50%; }
+.shot-list .miss { border: 2px solid var(--water); }
+.shot-list .hit { background: radial-gradient(circle, var(--flare) 0 58%, transparent 62%); }
+.shot-list .sunk { border-radius: 30%; background: radial-gradient(circle, var(--flare) 0 34%, var(--hull-sunk) 38%); }
+/* On the leaderboard's sheet it sits beside the way to share it. */
+.hunt-share { display: flex; align-items: center; gap: 14px; }
+.hunt-share .shot-list { flex: 0 1 167px; min-width: 0; }
+.hunt-share-side { flex: 1 0 96px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.hunt-share .btn { padding-inline: 8px; }
 .mini { flex: none; --cell: 12px; --label: 0px; }
 .mini .cols, .mini .rows { display: none; }
 .mini .cell { background: var(--fog); }
@@ -775,11 +789,18 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
       <h2>Today's fleet</h2>
       <div class="daily-done" id="dailyDone" hidden>
         <div class="board mini" id="dailyChart"></div>
-        <p id="dailyResult"></p>
+        <div class="daily-told">
+          <p id="dailyResult"></p>
+          <div class="shot-list" id="dailyShots" role="img"></div>
+        </div>
       </div>
       <p class="fine" id="dailyNote"></p>
       <button class="btn primary" id="dailyBtn" type="button">Hunt today's fleet</button>
-      <button class="btn" id="dailyBoardBtn" type="button" hidden>Leaderboard</button>
+      <div class="daily-btns" id="dailyBtns">
+        <button class="btn primary" id="dailyShareBtn" type="button" hidden>Share</button>
+        <button class="btn" id="dailyBoardBtn" type="button" hidden>Leaderboard</button>
+      </div>
+      <p class="fine" id="dailyShareNote" role="status" hidden></p>
     </div>
     <div class="group" id="friends" hidden>
       <h2>Play a friend</h2>
@@ -857,6 +878,13 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
       </button>
     </div>
     <p id="lbResult" hidden></p>
+    <div class="hunt-share" id="lbShare" hidden>
+      <div class="shot-list" id="lbShots" role="img"></div>
+      <div class="hunt-share-side">
+        <button class="btn" id="lbShareBtn" type="button">Share</button>
+        <p class="fine" id="lbShareNote" role="status" hidden></p>
+      </div>
+    </div>
     <form class="save-form" id="saveForm" novalidate hidden>
       <label class="fine" for="lbInitials">Put your initials on the leaderboard</label>
       <div class="row">
@@ -2127,12 +2155,16 @@ function leaveGame() {
 // as any other game. A hunt is kept as its day and its shots, finished or
 // not, and the leaderboard Worker plays those shots over again before it
 // files them (GAMES.fogbound in worker/src/leaderboard.js).
-import { fogDailyFleet } from './js/fogbound/core.js';
+import { fogDailyFleet, fogShotList, fogShotListCode } from './js/fogbound/core.js';
 
 // The leaderboard Worker, which keeps each day's hunts. While this is empty a
 // hunt's result stays in this browser and nothing here mentions a
 // leaderboard. ?leaderboard=<url> overrides it, for tests.
 const LEADERBOARD_URL = 'https://api.games.michaelwarkentin.com';
+// The share Worker (share/), which draws a link-preview card of a finished
+// hunt's shot list. While this is empty, Share hands out the game's own
+// address with the same words. ?share=<url> overrides it, for tests.
+const SHARE_URL = 'https://share.michaelwarkentin.com';
 const DAILY_KEY = 'fogbound.daily', VIEW_KEY = 'fogbound.lbView';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PUBLIC = '*', TOP = 10, MAX_GROUPS = 5;
@@ -2149,6 +2181,7 @@ const Daily = {
   fixed: debug && isDay(params.get('day')) ? params.get('day') : null,   // the day, when a test sets it (#debug with ?day=, or __fog.day)
   hunt: null,       // the hunt kept in this browser: { day, shots, done, entry, initials }
   chart: null,      // the menu's small chart, built the first time a finished hunt shows
+  listed: '', list: null,   // the hunt whose shot list was last worked out, and the list
   charted: null,    // the day whose hunt it shows
   period: 'today',  // which of the leaderboard's periods is showing
   request: 0,       // counts the lists asked for, so only the newest is shown
@@ -2227,6 +2260,7 @@ function huntEnded(after) {
 // starts under the leaderboard (a room joined while it was open) closes it.
 function dailyScreen(to, from) {
   if (to === 'menu') dropOldHunt();
+  if (from === 'menu') shareNote($('dailyShareNote'), '');
   if (to === 'over' && from === 'ending' && hunting()) openBoard();
   if (!Screen.is('menu', 'over')) closeBoard();
 }
@@ -2259,6 +2293,7 @@ function renderDaily() {
   let note = 'One fleet a day, the same for everyone, and nobody fires back. Sink it in as few shots as you can.';
   if (done) {
     drawChart(hunt);
+    drawShotList($('dailyShots'), hunt);
     setText($('dailyResult'), `Sunk in ${shotCount(hunt.shots.length)}.`);
     note = `${Save.is('saved') && hunt.initials ? `On the leaderboard as ${hunt.initials}. ` : ''}${nextFleet(hunt.day)}`;
   } else if (hunt) {
@@ -2268,7 +2303,11 @@ function renderDaily() {
   setText($('dailyNote'), note);
   setHidden($('dailyBtn'), done);
   setText($('dailyBtn'), hunt ? 'Carry on the hunt' : "Hunt today's fleet");
+  setHidden($('dailyShareBtn'), !done);
+  setText($('dailyShareBtn'), shareWord());
   setHidden($('dailyBoardBtn'), !Leaderboard.api);
+  setHidden($('dailyBtns'), !done && !Leaderboard.api);
+  if (!done) shareNote($('dailyShareNote'), '');
 }
 // The finished hunt as a small chart: every ship, and every shot that missed.
 function drawChart(hunt) {
@@ -2285,6 +2324,89 @@ function drawChart(hunt) {
   paint(Daily.chart.cells, look);
   const missed = hunt.shots.length - hull.size;
   setAttr(Daily.chart.grid, 'aria-label', `Today's fleet as you found it: all five ships sunk, and ${missed === 1 ? '1 shot' : `${missed} shots`} in open water`);
+}
+
+/* ---------- A hunt's shot list, and sharing it ---------- */
+// What each shot of a finished hunt found, in the order they were fired
+// (fogShotList): open water, a hit, or the hit that sank a ship. It says
+// nothing of where, so it's what a hunt shares while everyone else is still
+// after the same fleet: drawn here, sent as a row of pictures in the words
+// Share hands out, and packed into the link, from which the share Worker
+// draws a card.
+const SHOT_CLASS = ['miss', 'hit', 'sunk'], SHOT_PICTURE = ['🌊', '💥', '⚓'];
+function shotList(hunt) {
+  if (!hunt || !hunt.done) return null;
+  const key = `${hunt.day} ${hunt.shots.length}`;
+  if (Daily.listed !== key) { Daily.listed = key; Daily.list = fogShotList(fogDailyFleet(hunt.day), hunt.shots); }
+  return Daily.list;
+}
+// The list in words, for whoever can't see it drawn.
+function shotListWords(list) {
+  const sunk = list.flatMap((mark, at) => (mark >= 2 ? [`the ${FOG.FLEET[mark - 2].name} on shot ${at + 1}`] : []));
+  const missed = list.filter((mark) => mark === 0).length;
+  return `Shot by shot: ${shotCount(list.length)}, ${missed === 1 ? '1 in open water' : `${missed} in open water`}. Sank ${sunk.slice(0, -1).join(', ')} and ${sunk.at(-1)}.`;
+}
+function drawShotList(el, hunt) {
+  const list = shotList(hunt);
+  if (!list) return;
+  const key = `${hunt.day} ${fogShotListCode(list)}`;
+  if (el.dataset.hunt === key) return;
+  el.dataset.hunt = key;
+  el.replaceChildren(...list.map((mark) => {
+    const shot = document.createElement('i');
+    shot.className = SHOT_CLASS[Math.min(mark, 2)];
+    return shot;
+  }));
+  setAttr(el, 'aria-label', shotListWords(list));
+}
+
+function shareUrl() {
+  const override = params.get('share') || '';
+  return (/^https?:\/\//.test(override) ? override : SHARE_URL).replace(/\/+$/, '');
+}
+// A phone shares through its share sheet, anything else by copying.
+const sharesBySheet = () => Boolean(navigator.share) && !finePointer;
+const shareWord = () => (sharesBySheet() ? 'Share' : 'Copy to share');
+// What Share hands out for a finished hunt: a line of what it took, its shot
+// list as rows of ten, and a link. The link is the share Worker's page for
+// this day and this list (a dark page asks for a dark card), whose preview is
+// the card and which sends people on to the game; with no share Worker it's
+// the game's own address.
+function huntShare(hunt) {
+  const list = shotList(hunt), base = shareUrl();
+  const date = new Date(dayStart(hunt.day)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const rows = [];
+  for (let at = 0; at < list.length; at += 10) rows.push(list.slice(at, at + 10).map((mark) => SHOT_PICTURE[Math.min(mark, 2)]).join(''));
+  const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return {
+    text: `Fogbound, ${date}: fleet sunk in ${shotCount(list.length)}\n${rows.join('\n')}`,
+    url: base ? `${base}/fogbound/${dark ? 'd/' : ''}${hunt.day}/${fogShotListCode(list)}` : new URL(location.pathname, location.origin).href,
+  };
+}
+function shareNote(el, text) {
+  setText(el, text);
+  setHidden(el, !text);
+}
+// Sends the hunt: the share sheet on a phone, the clipboard elsewhere, and
+// when the sheet won't open. note is where it says how that went, unless the
+// hunt has gone by then (a new day's fleet came while the sheet was up).
+async function shareHunt(note) {
+  const hunt = Daily.hunt;
+  if (!shotList(hunt)) return;
+  const { text, url } = huntShare(hunt);
+  let said;
+  try {
+    if (sharesBySheet()) {
+      try { await navigator.share({ title: 'Fogbound', text, url }); return; } catch (e) {
+        if (e && e.name === 'AbortError') return;   // the sheet was closed
+      }
+    }
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    said = 'Copied. Paste it wherever you like.';
+  } catch {
+    said = `Couldn't copy it. The link is ${url}`;
+  }
+  if (Daily.hunt && Daily.hunt.day === hunt.day) shareNote(note, said);
 }
 
 /* ---------- Today's fleet on the site's leaderboard ---------- */
@@ -2407,6 +2529,11 @@ function renderSave() {
   const hunt = Daily.hunt, done = Boolean(hunt && hunt.done), offered = Save.is('offered', 'saving');
   setHidden($('lbResult'), !done);
   if (done) setText($('lbResult'), `You sank ${fleetName(hunt.day)} fleet in ${shotCount(hunt.shots.length)}.`);
+  setHidden($('lbShare'), !done);
+  if (done) {
+    drawShotList($('lbShots'), hunt);
+    setText($('lbShareBtn'), shareWord());
+  }
   if (offered && $('saveForm').hidden) {
     $('lbInitials').value = cleanInitials(shared.get('initials', ''));
     $('lbPublic').checked = shared.get('public', true) !== false;
@@ -2503,6 +2630,7 @@ function showBoard(to) {
   if (to === 'open') Daily.opener = document.activeElement;   // before the layers under it lose it
   layout();
   if (to === 'open') {
+    shareNote($('lbShareNote'), '');
     renderSave();
     renderGroups();
     checkSave();
@@ -2708,6 +2836,8 @@ async function groupInvite() {
 }
 
 $('dailyBtn').addEventListener('click', startHunt);
+$('dailyShareBtn').addEventListener('click', () => shareHunt($('dailyShareNote')));
+$('lbShareBtn').addEventListener('click', () => shareHunt($('lbShareNote')));
 for (const id of ['dailyBoardBtn', 'lbBtn']) $(id).addEventListener('click', openBoard);
 for (const id of ['lbClose', 'lbDone']) $(id).addEventListener('click', closeBoard);
 for (const [id, name] of Object.entries(PERIODS)) {
@@ -3650,6 +3780,9 @@ if (debug) {
     daily: () => ({ day: today(), hunt: Daily.hunt && { ...Daily.hunt, shots: Daily.hunt.shots.slice() }, save: Save.state, board: Board.state }),
     day: (day) => { Daily.fixed = day; },
     dailyFleet: (day = today()) => fogFleetCells(fogDailyFleet(day)),
+    // The finished hunt's shot list, and what Share would hand out for it ({ text, url }), or null.
+    shotList: () => { const list = shotList(Daily.hunt); return list && list.slice(); },
+    share: () => (shotList(Daily.hunt) ? huntShare(Daily.hunt) : null),
   };
 }
 </script>

@@ -13,7 +13,7 @@ rewrites, in every text file:
   Without --worker (a build tried by hand, say) the pages keep production's
   Worker, which answers only the live site's origin, so a preview can never
   write to production's scores or rooms;
-- the share Worker's address (Letterfield's SHARE_URL) to the pull
+- the share Worker's address (Letterfield's and Fogbound's SHARE_URL) to the pull
   request's Worker Preview of the share Worker, when it has one (--share),
   whose cards send people to this preview. Without --share it's blanked, so
   a preview's shares link straight to the preview's own game, never to

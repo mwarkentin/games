@@ -1,5 +1,9 @@
 ## 2026-12-07
 
+- Share a sunk daily fleet. Its shot list shows what every shot found, in
+  the order you fired them, and nothing of where, so it gives the fleet away
+  to nobody still hunting it. Share sends it with how many shots you took,
+  and its link shows the list as a picture wherever you paste it.
 - Choose your admiral: twenty of them, each with a nation, a flag and a pixel
   portrait of their own. Yours commands your fleet in every battle, and
   their flag flies over your waters.
