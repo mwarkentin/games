@@ -8,10 +8,15 @@ game, leaving), so two pages can play each other through it. The real room
 is tested in worker/test/fogbound.test.js.
 
 A test with one page plays the other side itself, with friend(): a player
-with no page, whose hello(), place(), fire() and the rest act on the room as
-that player's messages would. friend(admiral=...) is who they command as; a
-room with `admirals` off says nothing of anyone's, as one from before
+with no page, whose hello(), place(), fire(), emote() and the rest act on the
+room as that player's messages would. friend(admiral=...) is who they command
+as; a room with `admirals` off says nothing of anyone's, as one from before
 admirals does.
+
+Emotes go to both players, as the real room sends them, but a seat needn't
+wait between two here: the real room's wait is tested with the room, and a
+test's timing shouldn't decide what a page is sent. To test a page whose
+emote never comes back, hold "emote".
 
 For testing what a page does while the room isn't answering:
 
@@ -43,6 +48,8 @@ ROWS = [[0, 0, 1], [1, 0, 1], [2, 0, 1], [3, 0, 1], [4, 0, 1]]
 COLUMNS = [[0, 9, 0], [0, 8, 0], [0, 7, 0], [0, 6, 0], [0, 5, 0]]
 # The admirals, as FOG_ADMIRALS in js/fogbound/admirals.js, in its order.
 ADMIRALS = ("vane", "pomfret", "ironjaw", "pearl", "emberhand", "frostlantern", "barnacle", "hollow")
+# The emotes a room passes on, as FOG.EMOTES in js/fogbound/core.js.
+EMOTES = ("ahoy", "shot", "close", "groan", "laugh", "gg")
 
 
 def ship_cells(ship: list[int], size: int) -> list[int]:
@@ -86,6 +93,9 @@ class Friend:
 
     def again(self) -> None:
         self.say({"t": "again"})
+
+    def emote(self, emote_id: str) -> None:
+        self.say({"t": "emote", "id": emote_id})
 
     def leave(self) -> None:
         self.say({"t": "leave"})
@@ -365,3 +375,8 @@ class FakeFogboundRoom:
         elif kind == "again" and self.phase == "over" and seat is not None:
             self.reset()
             self.send_states()
+        elif kind == "emote" and seat is not None and all(self.seats) and message.get("id") in EMOTES:
+            # To both players, the sender too, and nothing about the game changes.
+            for other in self.open_sockets():
+                if self.seat_of(other) is not None:
+                    self.send(other, {"t": "emote", "by": seat, "id": message["id"]})

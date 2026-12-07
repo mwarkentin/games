@@ -12,8 +12,8 @@ import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 import { FOG_ADMIRALS, FOG_FLAG, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogRandomAdmiral } from '../../js/fogbound/admirals.js';
 import { fogCellName, fogRandomFleet, fogShipCells } from '../../js/fogbound/core.js';
 import {
-  EXPIRE_MS, FOG, FogboundRoom, MAX_SOCKETS, ROOM_MESSAGES, ROOM_MOVES, fogBoard, fogFire, fogFleetCells, fogSeen,
-  handleFogbound,
+  EMOTE_MS, EXPIRE_MS, FOG, FogboundRoom, MAX_SOCKETS, ROOM_MESSAGES, ROOM_MOVES, fogBoard, fogFire, fogFleetCells,
+  fogSeen, handleFogbound,
 } from '../src/fogbound.js';
 
 const ORIGIN = 'https://games.michaelwarkentin.com';
@@ -626,6 +626,153 @@ describe('rooms', () => {
     assert.equal(room.state.writes, before, 'a socket with no seat sets no fleet');
   });
 
+  test('an emote goes to both players, whatever the room is doing, and changes nothing', async () => {
+    assert.ok(FOG.EMOTES.length >= 6 && FOG.EMOTES.length <= 8);
+    assert.equal(new Set(FOG.EMOTES).size, FOG.EMOTES.length);
+    for (const id of FOG.EMOTES) assert.match(id, /^[a-z]{2,8}$/);
+
+    const dana = await join(room, 'dana');
+    const bob = await join(room, 'bob');
+    const emotes = () => [dana, bob].map((ws) => ws.all('emote'));
+    const untouched = async (act) => {
+      const before = { room: structuredClone(room.room), writes: room.state.writes, states: dana.all('state').length };
+      await act();
+      assert.deepEqual({ room: room.room, writes: room.state.writes, states: dana.all('state').length }, before);
+    };
+
+    // While they arrange their fleets.
+    await untouched(() => say(room, dana, { t: 'emote', id: 'ahoy' }));
+    assert.deepEqual(emotes(), [[{ t: 'emote', by: 0, id: 'ahoy' }], [{ t: 'emote', by: 0, id: 'ahoy' }]]);
+    await untouched(() => say(room, bob, { t: 'emote', id: 'laugh' }));
+    assert.deepEqual(dana.last('emote'), { t: 'emote', by: 1, id: 'laugh' }, 'each seat has its own allowance');
+    assert.deepEqual(bob.last('emote'), { t: 'emote', by: 1, id: 'laugh' });
+
+    // In a battle, on your turn or not, without the turn moving.
+    await say(room, dana, { t: 'place', ships: ROWS });
+    await say(room, bob, { t: 'place', ships: COLUMNS });
+    const turn = room.room.turn;
+    for (const [ws, by, id] of [[dana, 0, 'shot'], [bob, 1, 'close']]) {
+      room.clock += EMOTE_MS;
+      await untouched(() => say(room, ws, { t: 'emote', id }));
+      assert.deepEqual(dana.last('emote'), { t: 'emote', by, id });
+      assert.deepEqual(bob.last('emote'), { t: 'emote', by, id });
+    }
+    assert.equal(room.room.turn, turn);
+    assert.equal(dana.all('shot').length, 0);
+
+    // And once it's over.
+    await pound(room, [dana, bob], 0);
+    assert.equal(room.roomState(), 'over');
+    room.clock += EMOTE_MS;
+    await untouched(() => say(room, bob, { t: 'emote', id: 'gg' }));
+    assert.deepEqual(dana.last('emote'), { t: 'emote', by: 1, id: 'gg' });
+    assert.deepEqual(emotes().map((list) => list.length), [5, 5]);
+  });
+
+  test('an emote that is not one, or from nobody, or to nobody, is dropped without a word', async () => {
+    const dana = await join(room, 'dana');
+    await say(room, dana, { t: 'emote', id: 'ahoy' });
+    assert.equal(dana.all('emote').length, 0, 'nobody is in the other seat yet');
+
+    const bob = await join(room, 'bob');
+    const heard = () => [dana, bob].map((ws) => ws.all('emote').length + ws.all('error').length);
+    for (const id of [undefined, null, '', 'nope', 'AHOY', 'ahoy ', 0, 1, true, ['ahoy'], { id: 'ahoy' }, 'toString', 'length']) {
+      await say(room, dana, { t: 'emote', id });
+    }
+    await say(room, dana, { t: 'emote' });
+    await say(room, dana, { t: 'emote', e: 'ahoy', text: 'hello there' });
+
+    // A socket that never took a seat, and one turned away from a full room.
+    const stranger = new FakeSocket();
+    room.connect(stranger);
+    await say(room, stranger, { t: 'emote', id: 'ahoy' });
+    const eve = await join(room, 'eve');
+    await say(room, eve, { t: 'emote', id: 'ahoy' });
+    assert.deepEqual(heard(), [0, 0], 'no emote, no error, nothing');
+    assert.equal(stranger.all('emote').length + eve.all('emote').length, 0);
+
+    // None of that used up Dana's turn to send one, and a socket with no seat isn't told of it.
+    await say(room, dana, { t: 'emote', id: 'ahoy' });
+    assert.deepEqual(bob.last('emote'), { t: 'emote', by: 0, id: 'ahoy' });
+    assert.equal(stranger.all('emote').length, 0);
+
+    // Someone who has left has no seat to send from, and nobody is left to send to.
+    await say(room, bob, { t: 'leave' });
+    room.clock += EMOTE_MS;
+    await say(room, dana, { t: 'emote', id: 'gg' });
+    assert.equal(dana.all('emote').length, 1);
+  });
+
+  test('a seat sends one emote at a time, however many sockets it has', async () => {
+    const dana = await join(room, 'dana');
+    const bob = await join(room, 'bob');
+    await say(room, dana, { t: 'emote', id: 'ahoy' });
+    for (let i = 0; i < 20; i++) await say(room, dana, { t: 'emote', id: 'laugh' });
+    room.clock += EMOTE_MS - 1;
+    await say(room, dana, { t: 'emote', id: 'laugh' });
+    assert.deepEqual(bob.all('emote').map((m) => m.id), ['ahoy'], 'the rest are dropped');
+    assert.equal(bob.all('error').length + dana.all('error').length, 0, 'without a word');
+
+    await say(room, bob, { t: 'emote', id: 'shot' });
+    assert.equal(dana.last('emote').by, 1, "one seat's wait is not the other's");
+
+    room.clock += 1;
+    await say(room, dana, { t: 'emote', id: 'gg' });
+    assert.deepEqual(bob.all('emote').map((m) => m.id), ['ahoy', 'shot', 'gg']);
+
+    // The same player in a second tab shares the seat's allowance, and sees its emotes.
+    const tab = await join(room, 'dana');
+    await say(room, tab, { t: 'emote', id: 'laugh' });
+    assert.equal(bob.all('emote').length, 3);
+    room.clock += EMOTE_MS;
+    await say(room, tab, { t: 'emote', id: 'laugh' });
+    assert.deepEqual(bob.last('emote'), { t: 'emote', by: 0, id: 'laugh' });
+    assert.deepEqual(dana.last('emote'), tab.last('emote'));
+    await say(room, dana, { t: 'emote', id: 'ahoy' });
+    assert.equal(bob.all('emote').length, 4, "and the first tab waits for the second's");
+
+    // Saying hello again doesn't start the wait over.
+    await say(room, tab, { t: 'hello', token: token('dana') });
+    await say(room, tab, { t: 'emote', id: 'ahoy' });
+    assert.equal(bob.all('emote').length, 4);
+    assert.equal(tab.last('state').you, 0);
+
+    // Nor does dropping every socket for a new one.
+    await drop(room, dana);
+    await drop(room, tab);
+    const back = await join(room, 'dana');
+    await say(room, back, { t: 'emote', id: 'ahoy' });
+    assert.equal(bob.all('emote').length, 4);
+    room.clock += EMOTE_MS;
+    await say(room, back, { t: 'emote', id: 'ahoy' });
+    assert.equal(bob.all('emote').length, 5);
+    assert.deepEqual(back.last('emote'), { t: 'emote', by: 0, id: 'ahoy' });
+  });
+
+  test('a room woken from hibernation still knows when a seat last sent an emote', async () => {
+    const { dana, bob } = await playing(room);
+    const tab = await join(room, 'dana');
+    await say(room, dana, { t: 'emote', id: 'ahoy' });
+    assert.equal(room.state.data.get('room').emoted, undefined, 'nothing of it is stored with the room');
+    assert.ok(!JSON.stringify(room.state.data.get('room')).includes('ahoy'));
+
+    const woken = newRoom(room.state);
+    woken.clock = room.clock + EMOTE_MS - 100;
+    await say(woken, dana, { t: 'emote', id: 'laugh' });
+    assert.deepEqual(bob.all('emote').map((m) => m.id), ['ahoy'], 'still inside the wait');
+    await say(woken, dana, { t: 'hello', token: token('dana') });
+    await say(woken, dana, { t: 'emote', id: 'laugh' });
+    await say(woken, tab, { t: 'emote', id: 'laugh' });
+    assert.deepEqual(bob.all('emote').map((m) => m.id), ['ahoy'], 'and neither hello again nor a second tab is a way out of it');
+    await say(woken, bob, { t: 'emote', id: 'shot' });
+    assert.deepEqual(dana.last('emote'), { t: 'emote', by: 1, id: 'shot' }, 'and it still knows who sits where');
+
+    woken.clock += 100;
+    await say(woken, dana, { t: 'emote', id: 'laugh' });
+    assert.deepEqual(bob.all('emote').map((m) => m.id), ['ahoy', 'shot', 'laugh']);
+    assert.equal(woken.roomState(), 'playing');
+  });
+
   test('an idle room is deleted, but not while someone is connected', async () => {
     const dana = await join(room, 'dana');
     assert.equal(room.state.alarm, NOW + EXPIRE_MS);
@@ -659,7 +806,7 @@ describe('the room machine', () => {
     const states = Object.keys(ROOM_MOVES);
     assert.deepEqual(states, ['absent', 'placing', 'playing', 'over']);
     for (const to of Object.values(ROOM_MOVES).flat()) assert.ok(states.includes(to), to);
-    assert.deepEqual(Object.keys(ROOM_MESSAGES).sort(), ['again', 'fire', 'hello', 'leave', 'lift', 'place']);
+    assert.deepEqual(Object.keys(ROOM_MESSAGES).sort(), ['again', 'emote', 'fire', 'hello', 'leave', 'lift', 'place']);
     for (const [type, list] of Object.entries(ROOM_MESSAGES)) {
       for (const s of list) assert.ok(states.includes(s) && s !== 'absent', `${type}: ${s}`);
     }

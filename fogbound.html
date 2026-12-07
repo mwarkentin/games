@@ -131,6 +131,74 @@ html[data-turn="mine"] .turn-tag { color: var(--good); }
   font-size: 14px; font-weight: 600; text-align: center;
 }
 
+/* ---------- emotes, with a friend: a button, its tray of drawings, and where one pops up ---------- */
+/* Only in a room. On a phone held upright the button sits at the end of the line under the bar, which makes room for it, and the tray opens along that line: over the words, and over nothing that's played on. */
+.hud { position: relative; }
+.emotes { display: none; flex: none; position: absolute; z-index: 3; right: 0; top: calc(100% + 7px); width: 44px; height: 44px; }
+html[data-session="room"]:not([data-screen="menu"]) .emotes { display: block; }
+html[data-session="room"]:not([data-screen="menu"]) .says { padding-right: 52px; }
+html:not([data-session="room"]) #emoteSwitch { display: none; }
+#emoteBtn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+#emoteBtn[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.emote-tray {
+  position: absolute; right: calc(100% + 6px); top: -4px; display: flex; gap: 2px; padding: 3px;
+  border-radius: 14px; border: 1.5px solid var(--panel-edge); background: var(--panel); box-shadow: var(--shadow);
+}
+.emote-tray button {
+  flex: none; width: clamp(34px, (100vw - 102px) / 6, 44px); height: 44px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: var(--ink);
+}
+.emote-tray button:active { background: var(--fog); }
+/* The open tray lies over the line of words, which is longer than it some of the time: they step out of sight till it shuts, rather than poke out round it. Still there for a screen reader. */
+.hud:has(#emoteBtn[aria-expanded="true"]) + .says { color: transparent; }
+@media (hover: hover) {
+  .emote-tray button:hover { background: var(--fog-3); }
+}
+/* The drawings: lines in the page's ink, with a little flare and lamplight. */
+.emote-art {
+  display: block; width: 28px; height: 28px; overflow: visible;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.emote-art .ink { fill: currentColor; stroke: none; }
+.emote-art .soft { stroke: var(--ink-soft); }
+.emote-art .hot { stroke: var(--flare); }
+.emote-art .hot-fill { fill: var(--flare); stroke: none; }
+.emote-art .lamp-fill { fill: var(--lamp); }
+/* One that was just sent pops up beside its sender's waters' title, in the gaps around it, and is gone in a moment. */
+.emote-spot { position: relative; flex: none; align-self: center; width: 0; height: 0; margin: 0 auto 0 -8px; }
+.emote-pop {
+  position: absolute; z-index: 4; left: 8px; top: -19px; width: 30px; height: 30px; display: grid; place-items: center;
+  border-radius: 50% 50% 50% 5px; border: 1.5px solid var(--ink-soft); background: var(--panel); color: var(--ink);
+  box-shadow: 0 6px 12px -6px rgba(21, 48, 60, 0.55); pointer-events: none;
+  transform-origin: 0 100%; animation: emote-pop 2.5s ease-out both;
+}
+.emote-pop .emote-art { width: 21px; height: 21px; }
+html:not([data-screen="placing"]) .mine .emote-pop { top: -15px; width: 26px; height: 26px; }
+html:not([data-screen="placing"]) .mine .emote-pop .emote-art { width: 19px; height: 19px; }
+/* While fleets are arranged your friend's waters aren't showing, so theirs pops up on the corner of the button instead, clear of everything round it. */
+.emotes .emote-spot { position: absolute; left: 0; top: 0; margin: 0; }
+.emotes .emote-pop { left: -5px; top: -5px; width: 26px; height: 26px; border-radius: 50% 50% 5px 50%; transform-origin: 100% 100%; }
+.emotes .emote-pop .emote-art { width: 19px; height: 19px; }
+@keyframes emote-pop {
+  0% { transform: scale(0.3); opacity: 0; }
+  7% { transform: scale(1.2); opacity: 1; }
+  13%, 90% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.85); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .emote-pop { animation: none; }
+}
+/* What screen readers are told of an emote: on the page, out of sight. */
+.emote-says { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* With room for both charts, the button joins the bar and the tray opens along it. */
+@media (min-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  .emotes { position: relative; top: auto; }
+  html[data-session="room"]:not([data-screen="menu"]) .says { padding-right: 0; }
+  .hud:has(#emoteBtn[aria-expanded="true"]) + .says { color: var(--ink-soft); }
+  html:not([data-screen="placing"]) .mine .emote-pop { top: -19px; width: 30px; height: 30px; }
+  html:not([data-screen="placing"]) .mine .emote-pop .emote-art { width: 21px; height: 21px; }
+}
+
 .sea { flex: none; display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .waters { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .waters h2 {
@@ -439,7 +507,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
 /* ---------- admirals: who commands each fleet, in pixels ---------- */
 .portrait, .flag { display: block; flex: none; image-rendering: crisp-edges; image-rendering: pixelated; }
 .flag { width: 22px; height: 15px; }
-.whose { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.whose { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .nation { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-soft); }
 /* On the menu: yours, and the way to choose another. */
 .admiral-card {
@@ -591,6 +659,13 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
     </button>
     <h1 class="turn-tag" id="turnTag">Fogbound</h1>
     <button class="room-btn" id="roomBtn" type="button" hidden></button>
+    <div class="emotes" id="emotes">
+      <button class="icon-btn" id="emoteBtn" type="button" aria-label="Send your friend an emote" aria-expanded="false" aria-controls="emoteTray" aria-disabled="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M8.4 13.6a4 4 0 0 0 7.2 0M9.2 9.6v.3M14.8 9.6v.3"/></svg>
+      </button>
+      <div class="emote-tray" id="emoteTray" role="group" aria-label="Emotes to send your friend" hidden></div>
+      <span class="emote-spot" id="friendEmote" aria-hidden="true"></span>
+    </div>
     <button class="icon-btn" id="soundBtn" type="button" aria-label="Sound" aria-pressed="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a7.8 7.8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5" hidden/></svg>
     </button>
@@ -710,6 +785,7 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
     <div class="switches">
       <button class="switch" id="soundSwitch2" type="button" aria-pressed="true">Sound</button>
       <button class="switch" id="quickSwitch2" type="button" aria-pressed="false">One tap fires</button>
+      <button class="switch" id="emoteSwitch" type="button" aria-pressed="true">Friend's emotes</button>
     </div>
     <button class="btn" id="helpBtn2" type="button">How to play</button>
     <button class="btn" id="inviteBtn" type="button" hidden>Invite a friend</button>
@@ -807,6 +883,8 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
     <button class="btn" id="inviteDone" type="button">Done</button>
   </div>
 </div>
+
+<p class="emote-says" id="emoteSays" role="status" aria-live="polite"></p>
 
 <script type="module">
 import { FOG_ADMIRALS, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogRandomAdmiral } from './js/fogbound/admirals.js';
@@ -1275,7 +1353,7 @@ function theirAdmiral() {
 }
 // Who the computer's next fleet sails under: anyone but your own.
 const drawAdmiral = () => (debug && fogAdmiral(debug.foe) ? debug.foe : fogRandomAdmiral(myAdmiral().id).id);
-const whose = (admiral) => `${admiral.name} of ${admiral.nation}`;
+const hails = (admiral) => `${admiral.name} of ${admiral.nation}`;
 // Paints one of an admiral's pictures (its art or its flag) a pixel a
 // letter, unless that's what the canvas shows already.
 function portray(canvas, admiral, what) {
@@ -1782,6 +1860,7 @@ function handle(m) {
   switch (m.t) {
     case 'state': return onState(m);
     case 'shot': return onShot(m);
+    case 'emote': return onEmote(m);
     case 'error':
       // No seat for us: back to the menu, which says why.
       if (m.full) { S.refusal = String(m.error || ''); backToMenu(S.refusal); return; }
@@ -3014,6 +3093,7 @@ function renderStatus() {
   setText($('connNote'), trouble);
   setHidden($('connNote'), !trouble);
   setHidden($('roomBtn'), !room);
+  renderEmotes();
   if (room) { setText($('roomBtn'), S.code || ''); setAttr($('roomBtn'), 'aria-label', `Room ${S.code}: invite a friend`); }
   setText($('theirTitle'), hunting() ? 'Their waters' : solo() ? "The computer's waters" : room ? "Your friend's waters" : 'Their waters');
   // Each chart flies its admiral's flag.
@@ -3123,7 +3203,7 @@ function renderPicker() {
       b.type = 'button';
       b.dataset.admiral = admiral.id;
       setAttr(b, 'style', `--tint: ${admiral.tint}`);
-      b.setAttribute('aria-label', whose(admiral));
+      b.setAttribute('aria-label', hails(admiral));
       const face = b.appendChild(document.createElement('canvas'));
       face.className = 'portrait';
       face.width = face.height = FOG_PORTRAIT;
@@ -3156,7 +3236,7 @@ function renderVersus() {
     setText(side.querySelector('.vs-nation span'), capital(admiral.nation));
     setText(side.querySelector('.vs-line'), `\u201c${admiral.line}\u201d`);
   }
-  setAttr($('versus'), 'aria-label', `${whose(mine)}, against ${whose(theirs)}. Tap to begin.`);
+  setAttr($('versus'), 'aria-label', `${hails(mine)}, against ${hails(theirs)}. Tap to begin.`);
 }
 
 function renderAll() {
@@ -3165,6 +3245,159 @@ function renderAll() {
   renderStatus();
   renderActions();
 }
+
+/* ---------- Emotes: a few drawings two friends can send each other ---------- */
+// Only in a room, never against the computer. A tap on a drawing sends its id
+// (one of FOG.EMOTES, which the room checks) and nothing else, so nothing
+// anyone typed can reach the other page. The room tells both players, and each
+// page shows it for a moment beside its sender's waters: yours too only once
+// the room has passed it on, so what you see went. The room takes one from a
+// seat every 1.5 seconds and drops the rest without a word (EMOTE_MS in
+// worker/src/fogbound.js), counting from when each reaches it. So the button
+// waits a little longer than that: one that travels faster than the one before
+// it still lands outside the room's wait. "Friend's emotes" in the pause sheet
+// hides theirs; yours still go. In #debug, __fog.emotes() says how all this stands.
+const EMOTE_WAIT_MS = 1800, EMOTE_SHOWS_MS = 2500;
+// Each drawing, by its id: its name, for screen readers and tooltips, and its
+// shapes on a 24 by 24 grid (styled by .emote-art).
+const EMOTE_ART = {
+  ahoy: ['Ahoy', '<g transform="rotate(-14 12 20)"><path stroke-width="2.7" d="M8 12.5V7M11 12V4.8M14 12V5.3M17 12.5V7.8M7.4 16.4 4.6 13"/><path class="ink" d="M6.65 11.5h11.7v3.4a5.85 5.85 0 0 1-11.7 0z"/></g><path class="hot" d="M19.9 3.6a8.4 8.4 0 0 1 2.3 4.6M3.4 4.9a8.4 8.4 0 0 0-1.6 3.6"/>'],
+  shot: ['Well shot', '<circle cx="12" cy="12" r="7.6"/><path d="M12 1.6v4.6M12 17.8v4.6M1.6 12h4.6M17.8 12h4.6"/><circle class="hot-fill" cx="12" cy="12" r="3"/>'],
+  close: ['Close one', '<ellipse class="soft" cx="12" cy="19.4" rx="9.2" ry="2.7"/><path d="M12 17.2V8.4M9.4 17c-.2-3.6-1.6-6-4.6-7.4M14.6 17c.2-3.6 1.6-6 4.6-7.4"/><circle class="ink" cx="12" cy="4.6" r="1.7"/><circle class="ink" cx="3.2" cy="6.9" r="1.4"/><circle class="ink" cx="20.8" cy="6.9" r="1.4"/>'],
+  groan: ['Oh no', '<path class="ink" d="M4.6 17.4 20.8 2.6l-1.2 7.6-4.6 7.2zM10.9 11.9 7.6 8.2l2.6-2.3 3.3 3.7z"/><path class="soft" d="M1.6 18.6c1.7-1.6 3.5-1.6 5.2 0s3.5 1.6 5.2 0 3.5-1.6 5.2 0 3.5 1.6 5.2 0M5 22.2c1.2-1 2.3-1 3.5 0s2.3 1 3.5 0 2.3-1 3.5 0 2.3 1 3.5 0"/>'],
+  laugh: ['Ha ha', '<circle cx="12" cy="12" r="9.2"/><path d="M6.9 10.4q1.7-2.6 3.4 0M13.7 10.4q1.7-2.6 3.4 0"/><path class="ink" d="M6.9 13.2h10.2a5.1 5.1 0 0 1-10.2 0z"/>'],
+  gg: ['Good game', '<path class="hot-fill" d="M6.4 2.2h3.9l2.3 6.4-3.4 1.9zM17.6 2.2h-3.9l-2.3 6.4 3.4 1.9z"/><circle class="lamp-fill" cx="12" cy="15.4" r="6"/><path class="ink" d="M12 12.1l.8 2.2 2.3.1-1.8 1.4.6 2.3-1.9-1.3-1.9 1.3.6-2.3-1.8-1.4 2.3-.1z"/>'],
+};
+// In the order the rules give them. One the page has no drawing for is left out.
+const EMOTES = FOG.EMOTES.filter((id) => Object.hasOwn(EMOTE_ART, id)).map((id) => ({ id, name: EMOTE_ART[id][0], art: EMOTE_ART[id][1] }));
+const emoteSvg = (emote) => `<svg class="emote-art" viewBox="0 0 24 24" aria-hidden="true">${emote.art}</svg>`;
+
+// The tray is open or shut, and the button is waiting or not: a boolean each.
+// `sends` counts what's been sent, so a wait's timer knows it's still its wait.
+const Emotes = { open: false, waiting: false, sends: 0 };
+const friendsEmotes = () => prefs.emotes !== false;
+
+// Where each side's pop up: a spot beside its waters' title, and one on the
+// button for your friend's while their waters aren't showing. Each holds one
+// emote at a time. They're out of screen readers' way: the live region says it.
+const emoteSpots = { friend: $('friendEmote') };
+for (const [whose, title] of [['mine', 'myTitle'], ['theirs', 'theirTitle']]) {
+  const spot = document.createElement('span');
+  spot.className = 'emote-spot';
+  spot.setAttribute('aria-hidden', 'true');
+  $(title).after(spot);
+  emoteSpots[whose] = spot;
+}
+for (const emote of EMOTES) {
+  const b = $('emoteTray').appendChild(document.createElement('button'));
+  b.type = 'button';
+  b.dataset.emote = emote.id;
+  b.title = emote.name;
+  b.setAttribute('aria-label', emote.name);
+  b.innerHTML = emoteSvg(emote);
+}
+
+// Whether an emote would reach anyone: the room is listening, and your friend is in it.
+function emotesReach() {
+  const friend = S.seats[them()];
+  return Session.is('room') && !Screen.is('menu') && Conn.is('open') && Boolean(friend && friend.taken && friend.online);
+}
+
+// The button, its tray and the mute, from how things stand (renderStatus calls this).
+function renderEmotes() {
+  const reach = emotesReach();
+  if (!reach) Emotes.open = false;
+  if (!Session.is('room')) clearEmotes();
+  const btn = $('emoteBtn');
+  setAttr(btn, 'aria-disabled', String(!reach || Emotes.waiting));
+  setAttr(btn, 'aria-expanded', String(Emotes.open));
+  setAttr(btn, 'aria-label', reach ? 'Send your friend an emote' : 'Emotes, once your friend is here');
+  setHidden($('emoteTray'), !Emotes.open);
+  setAttr($('emoteSwitch'), 'aria-pressed', String(friendsEmotes()));
+}
+
+// Opens or shuts the tray, and with `focus` moves focus with it: into the tray, or back to its button.
+function setTray(open, focus = false) {
+  Emotes.open = open && emotesReach() && !Emotes.waiting;
+  renderEmotes();
+  if (focus) (Emotes.open ? $('emoteTray').querySelector('button') : $('emoteBtn')).focus({ preventScroll: true });
+}
+
+function sendEmote(id) {
+  if (!Emotes.open || !emotesReach() || Emotes.waiting || !EMOTES.some((emote) => emote.id === id)) return;
+  S.conn.send({ t: 'emote', id });
+  // The room would drop another this soon, so the button waits it out.
+  Emotes.waiting = true;
+  const sent = ++Emotes.sends;
+  setTimeout(() => { if (Emotes.sends === sent) { Emotes.waiting = false; renderEmotes(); } }, EMOTE_WAIT_MS);
+  setTray(false, true);
+}
+
+// The room passes an emote on, yours or your friend's.
+function onEmote(m) {
+  const emote = EMOTES.find((e) => e.id === m.id);
+  if (!emote || !Session.is('room') || !S.phase || (m.by !== 0 && m.by !== 1)) return;
+  const mine = m.by === S.you;
+  if (!mine && !friendsEmotes()) return;
+  const pop = document.createElement('span');
+  pop.className = 'emote-pop';
+  pop.dataset.emote = emote.id;
+  pop.innerHTML = emoteSvg(emote);
+  if (!mine) for (const where of ['theirs', 'friend']) emoteSpots[where].replaceChildren();
+  emoteSpots[mine ? 'mine' : Screen.is('placing') ? 'friend' : 'theirs'].replaceChildren(pop);
+  // It goes after its moment: this one, not whichever has taken its place by then.
+  setTimeout(() => pop.remove(), EMOTE_SHOWS_MS);
+  $('emoteSays').replaceChildren(Object.assign(document.createElement('span'), { textContent: `${mine ? 'You' : 'Your friend'}: ${emote.name}` }));
+  if (!mine) Sound.tick();
+}
+
+// Nothing of a room's emotes outlasts it.
+function clearEmotes() {
+  for (const el of [...Object.values(emoteSpots), $('emoteSays')]) if (el.firstChild) el.replaceChildren();
+}
+
+const emoteState = () => ({
+  ids: EMOTES.map((emote) => emote.id), names: EMOTES.map((emote) => emote.name),
+  open: Emotes.open, waiting: Emotes.waiting, reach: emotesReach(), friends: friendsEmotes(),
+  mine: emoteSpots.mine.firstChild ? emoteSpots.mine.firstChild.dataset.emote : null,
+  theirs: (emoteSpots.theirs.firstChild || emoteSpots.friend.firstChild || { dataset: {} }).dataset.emote || null,
+});
+
+$('emoteBtn').addEventListener('click', () => setTray(!Emotes.open, true));
+$('emoteTray').addEventListener('click', (event) => {
+  const b = event.target instanceof Element && event.target.closest('button[data-emote]');
+  if (b) sendEmote(b.dataset.emote);
+});
+$('emoteSwitch').addEventListener('click', () => {
+  prefs.emotes = !friendsEmotes();
+  savePrefs();
+  if (!prefs.emotes) for (const where of ['theirs', 'friend']) emoteSpots[where].replaceChildren();
+  renderEmotes();
+});
+// A tap anywhere else, or focus moving on, shuts the tray.
+document.addEventListener('pointerdown', (event) => {
+  if (Emotes.open && !(event.target instanceof Node && $('emotes').contains(event.target))) setTray(false);
+});
+$('emotes').addEventListener('focusout', (event) => {
+  if (Emotes.open && event.relatedTarget instanceof Node && !$('emotes').contains(event.relatedTarget)) setTray(false);
+});
+// While the tray is open the keys are its own, heard here before the game's
+// (below): Escape shuts it rather than opening the menu, arrows move along
+// it rather than aiming, and no letter moves a ship. Tab, Enter and Space
+// still do what they do to buttons.
+document.addEventListener('keydown', (event) => {
+  if (!Emotes.open) return;
+  event.stopPropagation();
+  const buttons = [...$('emoteTray').querySelectorAll('button')];
+  const at = buttons.indexOf(document.activeElement);
+  const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+  if (event.key === 'Escape') setTray(false, true);
+  else if (step) {
+    event.preventDefault();
+    const to = at < 0 ? (step > 0 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length;
+    buttons[to].focus({ preventScroll: true });
+  }
+}, { capture: true });
 
 /* ---------- Taps, drags and keys ---------- */
 // Arranging: drag a ship to move it, tap it to turn it. A drag moves the
@@ -3364,6 +3597,7 @@ if (debug) {
     }),
     cells: (ships) => fogFleetCells(ships),
     enemy: () => (S.conn instanceof SoloRoom && S.conn.boards ? fogFleetCells(S.conn.boards[1].ships) : null),
+    emotes: () => emoteState(),
     think: (ms) => { debug.think = ms; },
     flight: (ms) => { debug.flight = ms; },
     versus: (ms, leave = 0) => { debug.versus = ms; debug.leave = leave; },

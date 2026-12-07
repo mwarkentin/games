@@ -22,6 +22,11 @@ const FOG = {
     { id: 'submarine', name: 'Submarine', size: 3 },
     { id: 'cutter', name: 'Cutter', size: 2 },
   ],
+  // The emotes two friends in a room can send each other, in the order the
+  // page shows them: ahoy, well shot, close one, oh no, ha ha and good game.
+  // Each is a drawing the page keeps; a message names one by its id here, so a
+  // room passes on nothing else.
+  EMOTES: ['ahoy', 'shot', 'close', 'groan', 'laugh', 'gg'],
 };
 
 // Squares are numbered row by row from the top left: row * 10 + column. A
