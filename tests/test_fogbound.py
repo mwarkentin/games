@@ -1,9 +1,10 @@
 """Fogbound against the computer: arranging a fleet, trading shots, winning and losing.
 
 #debug gives window.__fog: state() is the game as the page knows it, enemy()
-the computer's ships, think(ms) how long it takes over a shot, script(cells)
-its next shots, place(ships) your fleet, pick() a shot it would fire and
-sounds() how loud each sound is.
+the computer's ships, think(ms) how long it takes over a shot, flight(ms) how
+long a shot is in the air (a blink, unless a test says), script(cells) its
+next shots, place(ships) your fleet, pick() a shot it would fire and sounds()
+how loud each sound is.
 Games with a friend are in tests/test_fogbound_rooms.py.
 """
 
@@ -230,7 +231,13 @@ def test_one_tap_fires_and_sound_are_remembered(page: Page, site_url, errors):
     expect(page.locator("#quickSwitch")).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#soundSwitch")).to_have_attribute("aria-pressed", "false")
     page.click("#levels button[data-level=admiral]")
-    assert stored(page, "fogbound.prefs") == {"level": "admiral", "sound": False, "quick": False, "sea": True}
+    assert stored(page, "fogbound.prefs") == {
+        "level": "admiral",
+        "sound": False,
+        "quick": False,
+        "admiral": None,
+        "sea": True,
+    }
 
     page.reload()
     expect(page.locator("#quickSwitch")).to_have_attribute("aria-pressed", "false")
@@ -307,7 +314,7 @@ def test_every_sound_carries_on_a_phone_speaker(page: Page, site_url, errors):
     """A phone's speaker plays next to nothing under about 400 Hz, so a sound that's all bass is silence there."""
     page.goto(f"{site_url}/fogbound#debug")
     levels = page.evaluate("window.__fog.sounds()")
-    assert set(levels) == {"tick", "miss", "hit", "sunk", "horn", "win", "lose"}
+    assert set(levels) == {"tick", "launch", "whistle", "miss", "hit", "sunk", "horn", "win", "lose"}
     for name, level in levels.items():
         assert level["peak"] < 1, f"{name} clips: {level}"
         # Loudness over the loudest 150 ms; a tick is a few hundredths of a second, so its bar is lower.
@@ -318,11 +325,234 @@ def test_every_sound_carries_on_a_phone_speaker(page: Page, site_url, errors):
     # each louder than the last and than everything else, on a small speaker
     # too, and none of them over in a moment.
     miss, hit, sunk = levels["miss"], levels["hit"], levels["sunk"]
-    rest = max(levels[name]["loud"] for name in ("tick", "horn", "win", "lose"))
+    rest = max(levels[name]["loud"] for name in ("tick", "launch", "whistle", "horn", "win", "lose"))
     assert sunk["loud"] > hit["loud"] > miss["loud"] > rest, levels
+    # A shot leaving, or coming in, is quieter than anything it could do when it lands.
+    assert max(levels["launch"]["loud"], levels["whistle"]["loud"]) < miss["loud"] * 0.8, levels
     assert sunk["small"] > hit["small"] and min(miss["small"], hit["small"]) > 0.15, levels
     assert miss["secs"] > 0.8 and hit["secs"] > 0.7, levels
     assert sunk["secs"] > 1.5 * hit["secs"], levels
+    assert errors == []
+
+
+# Notes every piece of an effect as it's drawn over the table (they're gone in a
+# second or so), and every buzz asked of the phone.
+WATCH_FX = """
+window.__pieces = [];
+window.__buzz = [];
+Object.defineProperty(Navigator.prototype, 'vibrate', {
+  configurable: true, value: (pattern) => { window.__buzz.push(pattern); return true; },
+});
+document.addEventListener('DOMContentLoaded', () => {
+  new MutationObserver((records) => {
+    for (const r of records) for (const piece of r.addedNodes) window.__pieces.push(piece.className);
+  }).observe(document.getElementById('fx'), { childList: true });
+});
+"""
+
+
+def pause_clock(page: Page) -> None:
+    """Stops the page's timers, so a shot stays in the air until the test moves time on.
+    (wait_for_function polls on the page's own clock: don't use fire() after this.)"""
+    page.clock.install()
+    page.clock.pause_at(page.evaluate("Date.now() + 1000"))
+
+
+def drawn(page: Page) -> list[str]:
+    """The pieces drawn since this was last asked."""
+    return page.evaluate("window.__pieces.splice(0)")
+
+
+def test_a_shot_is_in_the_air_before_anyone_sees_what_it_found(page: Page, site_url, errors):
+    new_game(page, site_url)
+    set_sail(page)
+    hull = enemy(page)
+    page.evaluate("window.__fog.flight(400)")
+    pause_clock(page)
+
+    # Yours is away: where it's headed stays fog until it gets there.
+    theirs(page, hull[0]).click()
+    expect(html(page)).to_have_attribute("data-flight", "out")
+    expect(html(page)).to_have_attribute("data-turn", "sent")
+    expect(page.locator("#says")).to_have_text("Your shot is on its way…")
+    expect(theirs(page, hull[0])).to_have_class("cell")
+    assert state(page)["shots"] == 0
+    page.clock.run_for(399)
+    expect(html(page)).to_have_attribute("data-flight", "out")
+    expect(theirs(page, hull[0])).to_have_class("cell")
+
+    # It lands. The computer's answer waited behind it, and is in the air in its turn.
+    page.clock.run_for(1)
+    expect(theirs(page, hull[0])).to_have_class("cell hit fresh")
+    expect(html(page)).to_have_attribute("data-flight", "in")
+    expect(html(page)).to_have_attribute("data-turn", "theirs")
+    expect(page.locator("#says")).to_contain_text("a hit!")
+    expect(page.locator("#fleetBoard .cell.hit, #fleetBoard .cell.miss")).to_have_count(0)
+    assert state(page)["incoming"] == []
+
+    page.clock.run_for(400)
+    expect(html(page)).to_have_attribute("data-flight", "none")
+    expect(html(page)).to_have_attribute("data-turn", "mine")
+    expect(page.locator("#fleetBoard .cell.hit, #fleetBoard .cell.miss")).to_have_count(1)
+    expect(page.locator("#says")).to_contain_text("The computer fired at")
+    assert errors == []
+
+
+def test_a_shot_comes_up_from_below_when_your_waters_arent_on_screen(page: Page, site_url, errors):
+    # Where the newest shell starts, from its first frame: "translate(Xpx, Ypx) ...". (One that has landed
+    # can still be about: its piece goes when its animation ends, which the page's stopped clock doesn't hurry.)
+    start = """() => {
+      const move = [...document.querySelectorAll('#fx .shell')].pop().getAnimations()[0].effect.getKeyframes()[0].transform;
+      return move.match(/translate\\((-?[\\d.]+)px, (-?[\\d.]+)px\\)/).slice(1).map(Number);
+    }"""
+    new_game(page, site_url)
+    set_sail(page)
+    page.evaluate("window.__fog.flight(400)")
+    pause_clock(page)
+    size = page.viewport_size
+
+    # From one of your ships, while they're there to fire from.
+    theirs(page, 0).click()
+    expect(html(page)).to_have_attribute("data-flight", "out")
+    waters = page.locator("#fleetBoard").bounding_box()
+    x, y = page.evaluate(start)
+    assert waters["x"] <= x <= waters["x"] + waters["width"] and waters["y"] <= y <= waters["y"] + waters["height"]
+    page.clock.run_for(800)  # it lands, and so does the answer to it
+    expect(html(page)).to_have_attribute("data-flight", "none")
+    expect(html(page)).to_have_attribute("data-turn", "mine")
+
+    # With your waters off the screen, it has nowhere on it to start: not from the corner, then, but from below.
+    page.evaluate("document.getElementById('fleetBoard').parentElement.style.display = 'none'")
+    theirs(page, 1).click()
+    expect(html(page)).to_have_attribute("data-flight", "out")
+    assert page.evaluate(start) == [size["width"] / 2, size["height"]]
+    assert errors == []
+
+
+def test_a_shot_in_the_air_never_lands_on_another_game(page: Page, site_url, errors):
+    new_game(page, site_url)
+    set_sail(page)
+    page.evaluate("window.__fog.flight(400)")
+    pause_clock(page)
+    theirs(page, 12).click()
+    expect(html(page)).to_have_attribute("data-flight", "out")
+
+    # Off to the menu and into a new game, with the old one's shot still up there.
+    page.keyboard.press("Escape")
+    page.click("#leaveBtn")
+    expect(html(page)).to_have_attribute("data-screen", "menu")
+    expect(html(page)).to_have_attribute("data-flight", "none")
+    expect(page.locator("#fx > i")).to_have_count(0)
+    page.click("#newBtn")
+    set_sail(page)
+    page.clock.run_for(2000)
+    expect(html(page)).to_have_attribute("data-turn", "mine")
+    expect(page.locator("#targetBoard .cell.hit, #targetBoard .cell.miss")).to_have_count(0)
+    assert state(page)["shots"] == 0 and state(page)["incoming"] == []
+    assert errors == []
+
+
+def test_a_game_left_with_a_shot_in_the_air_is_kept_with_that_shot(page: Page, site_url, errors):
+    new_game(page, site_url)
+    set_sail(page)
+    page.evaluate("window.__fog.flight(400)")
+    pause_clock(page)
+    theirs(page, 12).click()
+    expect(html(page)).to_have_attribute("data-flight", "out")
+    page.keyboard.press("Escape")
+    page.click("#leaveBtn")
+    expect(html(page)).to_have_attribute("data-screen", "menu")
+
+    # The shot was fired: picked up again, the game has it, and the computer answers.
+    page.click("#continueBtn")
+    expect(html(page)).to_have_attribute("data-screen", "battle")
+    expect(page.locator("#targetBoard .cell.hit, #targetBoard .cell.miss")).to_have_count(1)
+    assert state(page)["outgoing"][12] != 0
+    page.clock.run_for(2000)
+    expect(html(page)).to_have_attribute("data-turn", "mine")
+    assert state(page)["shots"] == 1 and len(state(page)["incoming"]) == 1
+    assert errors == []
+
+
+def test_what_a_shot_does_where_it_lands(page: Page, site_url, errors):
+    page.add_init_script(WATCH_FX)
+    new_game(page, site_url)
+    set_sail(page)
+    hull = enemy(page)
+    cutter = hull[-2:]  # the last and smallest ship, two squares
+    water = next(cell for cell in range(100) if cell not in hull)
+    page.evaluate("window.__fog.script([99, 98, 0, 97])")  # the computer misses twice, then hits the Flagship
+
+    def volley(cell: int) -> list[str]:
+        """Fires, and waits for the computer's shot back: every piece drawn for the two."""
+        fire(page, cell)
+        expect(html(page)).to_have_attribute("data-turn", "mine")
+        expect(html(page)).to_have_attribute("data-flight", "none")
+        return drawn(page)
+
+    # The moment it's fired there's a shell on its way, trailing sparks.
+    up = page.evaluate(
+        """cell => {
+          document.querySelector(`#targetBoard .cell[data-cell="${cell}"]`).click();
+          return [...document.querySelectorAll('#fx > i')].map((piece) => piece.className);
+        }""",
+        water,
+    )
+    assert up.count("shell") == 1 and up.count("tail") == 3 and "flash" in up, up
+    # A miss throws up water, and the fog about it swirls off. Nobody's phone buzzes for a miss.
+    pieces = volley(water)
+    assert {"plume", "ring", "drop", "mist"} <= set(pieces), pieces
+    assert not {"shock", "ember", "puff", "hull", "hull v", "bubble"} & set(pieces), pieces
+    assert pieces.count("shell") == 2  # yours, then the computer's
+    assert page.evaluate("window.__buzz") == []
+    expect(page.locator("#targetBoard .smoke")).to_have_count(0)
+
+    # A hit bursts, the phone buzzes, and the square smokes from then on.
+    pieces = volley(cutter[0])
+    assert {"flash", "shock", "ember", "puff"} <= set(pieces), pieces
+    assert not {"hull", "hull v", "bubble"} & set(pieces), pieces
+    assert page.evaluate("window.__buzz.splice(0)") == [35]
+    expect(theirs(page, cutter[0]).locator(".smoke")).to_have_count(1)
+    expect(page.locator("#targetBoard .smoke")).to_have_count(1)
+    expect(page.locator("#theirTally i.down")).to_have_count(0)
+
+    # The ship's last square: its hull shows whole and goes under, the tally
+    # strikes it off, the phone rumbles and the smoke's out. The computer's
+    # shot back hits the Flagship, which buzzes and smokes too.
+    pieces = volley(cutter[1])
+    assert {"hull", "hull v"} & set(pieces) and "bubble" in pieces, pieces
+    assert pieces.count("shock") == 4, pieces  # the hit, two more as the rest of it blows, and your Flagship struck
+    assert page.evaluate("window.__buzz.splice(0)") == [[70, 50, 140], 35]
+    expect(page.locator("#targetBoard .smoke")).to_have_count(0)
+    expect(page.locator("#theirTally i.down.now")).to_have_count(1)
+    expect(mine(page, 0).locator(".smoke")).to_have_count(1)
+
+    # The next shot's a miss, and nothing's struck off afresh. Then the table is clear again.
+    volley(next(cell for cell in range(water + 1, 100) if cell not in hull))
+    expect(page.locator("#theirTally i.down")).to_have_count(1)
+    expect(page.locator("#theirTally i.now")).to_have_count(0)
+    expect(page.locator("#fx > i")).to_have_count(0)
+    assert errors == []
+
+
+@pytest.mark.browser_context_args(reduced_motion="reduce")
+def test_with_motion_reduced_a_shot_just_lands(page: Page, site_url, errors):
+    page.add_init_script(WATCH_FX)
+    new_game(page, site_url)
+    set_sail(page)
+    hull = enemy(page)
+    page.evaluate("window.__fog.flight(null)")  # as long as it really is: no time at all
+    page.evaluate("window.__fog.think(60000)")
+    landed = page.evaluate(
+        """cell => {
+          document.querySelector(`#targetBoard .cell[data-cell="${cell}"]`).click();
+          return { ...window.__fog.state(), cls: document.querySelector(`#targetBoard .cell[data-cell="${cell}"]`).className };
+        }""",
+        hull[0],
+    )
+    assert landed["flight"] == "none" and landed["cls"] == "cell hit fresh" and landed["turn"] == "theirs", landed
+    expect(theirs(page, hull[0]).locator(".smoke")).to_have_count(1)  # still there, and still
+    assert page.evaluate("window.__pieces") == [] and page.evaluate("window.__buzz") == []
     assert errors == []
 
 

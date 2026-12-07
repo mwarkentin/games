@@ -29,8 +29,8 @@ utilities; games live here so they get their own origin and their own rules.
   letter), and its achievements' rules and badges,
   `js/letterfield/achievements.js`; War's rules, `js/war/core.js`, and its
   check on players' names, `js/war/names.js`; Fogbound's rules,
-  `js/fogbound/core.js`. The Workers import them too, so each is written
-  once.
+  `js/fogbound/core.js`, and its admirals, `js/fogbound/admirals.js`. The
+  Workers import them too, so each is written once.
 - `README.md`: the game list. The build turns it into `index.html`.
 - `changelog/`: each game's changelog for players, `<game>.md`, which the
   build turns into `/changelog/<game>` (see Changelogs).
@@ -235,11 +235,15 @@ The machines each page keeps:
 | | `rec` (saving a video) | off, preparing, recording, done, failed |
 | `letterfield-soundtrack.html` | `player` (the album's tracks) | off, idle, playing, paused, failed |
 | `fogbound.html` | `screen` | menu, placing, battle, ending, over |
-| | `overlay` (the sheet over the game) | none, pause, help, invite |
+| | `save` (a sunk daily fleet's offer) | none, checking, ineligible, offered, saving, saved |
+| | `board` (the leaderboard's sheet) | closed, open |
+| | `overlay` (the sheet over the game) | none, pause, help, invite, admiral |
+| | `versus` (the two admirals, face to face as a battle begins) | none, showing, leaving |
 | | `sea` (the sea's sounds between shots) | off, waiting, playing |
 | | `turn` (whose shot it is; sent is yours, on its way) | none, mine, sent, theirs |
 | | `session` (what the page plays through) | none, joining, solo, room |
 | | `conn` (a room's WebSocket) | off, connecting, open, retrying |
+| | `flight` (a shot in the air; out is yours, in theirs) | none, out, in |
 | `war.html` | `screen` | menu, lobby, table, ending, over |
 | | `overlay` (what covers the screen) | none, pause, invite, styles, history |
 | | `session` (what the page plays through) | none, joining, solo, room |
@@ -272,7 +276,8 @@ A game's page holds its markup, its style and its code, with one exception:
 code that a Worker runs too, like Letterfield's map (the Worker checks a
 claimed word is really there) and its achievements' rules (the Worker signs
 badges by them), or War's rules (rooms play by them) and its name check,
-or Fogbound's rules (rooms answer every shot by them).
+or Fogbound's rules (rooms answer every shot by them) and its admirals
+(rooms keep only one they know).
 That lives once, as a module in `js/<game>/`, imported by
 the page and the Workers alike. Before, each was copied word for word into
 the Worker and kept in step by tests that read the page as text; a module
@@ -699,8 +704,8 @@ never between, and the files people have linked to keep their names.
 ## Leaderboards
 
 Global high scores live in the Worker under `worker/`, which checks every
-score before saving it. Funnels & Buckets, Doodle Chomp and Air Traffic
-Controller take part like this:
+score before saving it. Funnels & Buckets, Doodle Chomp, Air Traffic
+Controller and Fogbound's daily fleet (below) take part like this:
 
 - A `LEADERBOARD_URL` constant holds the Worker's URL. While it's empty the
   leaderboard stays hidden, so a game works the same without it.
@@ -748,6 +753,38 @@ Controller take part like this:
   mwarkentin/infra, live only there, in GitHub and in Cloudflare, and never
   in this repo.
 
+Fogbound's daily fleet ("Today's fleet" on its menu) is one fleet a day, the
+same for everyone, hunted with nobody firing back: the fewest shots wins.
+
+- The day is the UTC date, `YYYY-MM-DD`, and its fleet is
+  `fogDailyFleet(day)` in `js/fogbound/core.js`, worked out from the date
+  alone, so the page and the Worker agree without telling each other. A
+  change to it, or to how `fogRandomFleet` lays a fleet out, changes every
+  day's fleet, today's included; `worker/test/leaderboard.test.js` keeps one.
+- It's hunted once a day. The page keeps the hunt in `localStorage`
+  (`fogbound.daily`: the day and the shots so far, finished or not), carries
+  it on after a reload, shows a finished one on the menu in place of a way
+  to play, and drops one from an earlier day. `SoloRoom` runs it, told to
+  `hunt`, so the page plays it by the same messages as any other game, and
+  it leaves a battle kept against the computer, and the wins and losses,
+  alone. It works the same with no leaderboard.
+- The page sends the day and its shots in order, and the Worker lays out
+  the fleet itself and plays them over (`GAMES.fogbound`): squares of the
+  grid, none twice, the last one sinking the last ship and none before it,
+  for today or yesterday (UTC). `score` is 101 less the shots, so fewer
+  ranks higher, and `level` is the shots, which is what players are shown,
+  never the score.
+- Its periods are UTC's, not the player's own time zone's, because the fleet
+  changes for everyone at once: Today, which its leaderboard opens on,
+  starts at midnight UTC, and weeks on Monday. The Worker files a hunt under
+  its fleet's day (`filedAt`), so one that finished just after midnight
+  stays off the next day's board.
+- Its two machines are `save` and `board`. The leaderboard asks the Worker
+  nothing until it's opened or a fleet is sunk, so the menu loads nothing.
+- `#debug` honours `?day=<YYYY-MM-DD>`, and `__fog.day(d)` changes the day
+  as a test goes; `tests/test_fogbound_daily.py` uses both, with
+  `__fog.dailyFleet(d)` for where a day's ships are.
+
 ## Multiplayer rooms
 
 War plays live with friends through the same Worker: each room is a Durable
@@ -788,6 +825,22 @@ of its own, the same codes and `?room=<code>` invite links, and a token in
 - The room keeps both fleets and answers every shot. A page is told its own
   fleet, what its shots found and the ships it has sunk, and the other fleet
   only once the game is over, so nobody reads it out of their browser.
+- Friends can send each other emotes: one of a fixed set of drawings, named
+  by an id in `FOG.EMOTES` (`js/fogbound/core.js`), never text. The page
+  sends `{ t: 'emote', id }` and the room, once it has checked the id and
+  that the sender has a seat, tells both players `{ t: 'emote', by, id }`,
+  whatever the game is doing: it stores nothing and changes nothing.
+  Anything else it drops without a word, and a seat's second emote within
+  1.5 seconds (`EMOTE_MS`) too: when a seat last sent one is kept in its
+  sockets' attachments, so a woken room still knows. The page's button
+  waits a little longer (1.8 seconds), since the room counts from when each
+  reaches it and one can travel faster than the one before. The page draws
+  them, shows one for a moment beside its sender's waters and says it in a
+  polite live region, and "Friend's emotes" in the pause sheet hides the
+  friend's (`emotes` in `fogbound.prefs`). The tray is a boolean, not a
+  machine, and an emote's timer removes only itself. Never against the
+  computer.
+  `tests/test_fogbound_emotes.py` checks the page's side.
 - Games against the computer speak the same messages: `SoloRoom` in the page
   stands in for the room, with the rules both import from
   `js/fogbound/core.js`, so the page plays the two the same way.
@@ -797,8 +850,48 @@ of its own, the same codes and `?room=<code>` invite links, and a token in
 - A shot on its way (`turn` is `sent`) is given up on only when the socket
   that carried it has gone: the room sends its state for other reasons too,
   and one arriving first mustn't hand the turn back for a second shot.
+- A shot is shown in the air before the page acts on its answer (`flight`),
+  and whatever the room says next waits its turn behind it, so nothing on
+  screen runs ahead of the shell. A game that's left drops what was waiting.
+  It's all show, drawn in `#fx` from what the room already said: with
+  reduced motion, or the tab hidden, a shot just lands. In `#debug` a flight
+  is a blink, and `__fog.flight(ms)` sets it; a test that stops the clock to
+  hold a shot in the air can't use `wait_for_function`, which polls on it.
 - Game tests fake a room with `tests/fake_fogbound_room.py`, which plays the
   friend from the test (`friend()`); see `tests/test_fogbound_rooms.py`.
+
+Every Fogbound fleet sails under an admiral, one of the twenty in
+`js/fogbound/admirals.js`: a name, a title, a nation, a line to say, a flag
+and a portrait, each picture rows of letters that the page paints a pixel
+apiece (`portray()`), so there are no image files and they work offline.
+
+- Yours is chosen on the menu (the `admiral` sheet) and kept in
+  `fogbound.prefs`. The computer's is drawn for each battle, never yours, and
+  kept with the battle; a day's fleet has the day's (`fogDailyAdmiral`: each
+  draws a number for the day and the highest sails, so a new admiral takes
+  only the days they win); a friend's is their own, sent in `hello` and
+  handed back in the state's `seats`, where the room keeps only an id it
+  knows (`fogAdmiral`). A friend whose room says nothing of it gets one by
+  the room's code.
+- The two face each other as a battle begins (`versus`): on setting sail,
+  and on a hunt not yet begun, never on a battle picked up again. Whatever
+  the room says meanwhile waits behind them, as it does behind a shot in the
+  air, the computer holds its fire, and a tap or any key sends them on their
+  way. It's all show: with reduced motion they don't slide in or out.
+- They're original characters. Don't model a new one, or redraw one, on
+  somebody else's character, and keep flags clear of real countries'. A new
+  one goes at the end of the list, and an id never changes: saved games,
+  rooms and players' choices name them by it.
+- A portrait is 48 by 48 and looks to its right; the page turns the other
+  side's to face yours. Show one at a whole number of screen pixels to each
+  of its own (multiples of 48 CSS pixels are safe on every screen), as the
+  list they're chosen from does, five to a row.
+  `worker/test/fogbound.test.js` checks every picture is whole, uses only its
+  own inks and is nobody else's.
+- In `#debug` they don't stop to face each other unless a test asks:
+  `__fog.versus(ms, leave)` is how long they do and how long they take to
+  part, and `__fog.foe(id)` who commands the computer's next fleet; see
+  `tests/test_fogbound_admirals.py`.
 
 ## Letterfield's shared survey
 

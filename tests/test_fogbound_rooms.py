@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 
 from playwright.sync_api import Locator, Page, expect
 
@@ -379,6 +380,50 @@ def test_a_shot_on_its_way_isnt_handed_back_for_a_second(page: Page, site_url, e
     expect(theirs(page, 50)).to_have_class("cell miss fresh")
     expect(html(page)).to_have_attribute("data-turn", "theirs")
     assert state(page)["shots"] == 1
+    assert errors == []
+
+
+def test_what_the_room_says_next_waits_behind_a_shot_in_the_air(page: Page, site_url, errors):
+    fake = FakeFogboundRoom()
+    friend = battle(page, site_url, fake)
+    page.evaluate("window.__fog.flight(400)")
+    # Stop the page's timers: a shot stays in the air until the test moves time on.
+    page.clock.install()
+    page.clock.pause_at(page.evaluate("Date.now() + 1000"))
+
+    def waiting(count: int) -> None:
+        """Until that many of the room's messages are waiting their turn."""
+        deadline = time.monotonic() + 5
+        while state(page)["queued"] < count:
+            assert time.monotonic() < deadline, state(page)
+            page.wait_for_timeout(20)
+
+    # The room answers your shot, and it's in the air. Before it lands your
+    # friend fires back, and then drops off: both wait for it.
+    theirs(page, 50).click()
+    expect(html(page)).to_have_attribute("data-flight", "out")
+    friend.fire(0)
+    friend.drop()
+    waiting(2)
+    expect(html(page)).to_have_attribute("data-turn", "sent")
+    expect(theirs(page, 50)).to_have_class("cell")
+    expect(mine(page, 0)).to_have_class("cell ship")
+    expect(page.locator("#connNote")).to_be_hidden()
+
+    # Yours lands, then theirs is in the air, and only when that's landed does the page say they've gone.
+    page.clock.run_for(400)
+    expect(theirs(page, 50)).to_have_class("cell miss fresh")
+    expect(html(page)).to_have_attribute("data-flight", "in")
+    expect(html(page)).to_have_attribute("data-turn", "theirs")
+    expect(mine(page, 0)).to_have_class("cell ship")
+    expect(page.locator("#connNote")).to_be_hidden()
+
+    page.clock.run_for(400)
+    expect(html(page)).to_have_attribute("data-flight", "none")
+    expect(mine(page, 0)).to_have_class("cell ship hit fresh")
+    expect(html(page)).to_have_attribute("data-turn", "mine")
+    expect(page.locator("#connNote")).to_be_visible()
+    assert state(page)["queued"] == 0 and state(page)["incoming"] == [0]
     assert errors == []
 
 

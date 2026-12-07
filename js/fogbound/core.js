@@ -22,6 +22,11 @@ const FOG = {
     { id: 'submarine', name: 'Submarine', size: 3 },
     { id: 'cutter', name: 'Cutter', size: 2 },
   ],
+  // The emotes two friends in a room can send each other, in the order the
+  // page shows them: ahoy, well shot, close one, oh no, ha ha and good game.
+  // Each is a drawing the page keeps; a message names one by its id here, so a
+  // room passes on nothing else.
+  EMOTES: ['ahoy', 'shot', 'close', 'groan', 'laugh', 'gg'],
 };
 
 // Squares are numbered row by row from the top left: row * 10 + column. A
@@ -75,6 +80,25 @@ function fogRandomFleet(random = Math.random) {
     if (ships.length === FOG.FLEET.length) return ships;
   }
 }
+
+// The fleet everyone hunts on one day ('YYYY-MM-DD', a UTC date): a fleet
+// laid out at random, from random numbers that come from the date alone, so
+// the page and the Worker work out the same one wherever they run. The date
+// is hashed to 32 bits (FNV-1a), which seeds the generator (mulberry32). A
+// change here, or to how fogRandomFleet lays a fleet out, changes every
+// day's fleet, today's included: worker/test/leaderboard.test.js keeps one.
+function fogDailyFleet(day) {
+  let seed = 0x811c9dc5;
+  for (const char of `fogbound ${day}`) seed = Math.imul(seed ^ char.charCodeAt(0), 0x01000193);
+  const random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return fogRandomFleet(random);
+}
+export { fogDailyFleet };
 
 // One side's waters: its fleet, and the squares fired at so far, in order.
 // Plain data, so a room or a saved game stores it as it is.

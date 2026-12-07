@@ -1,3 +1,12 @@
+## 2026-12-07
+
+- Choose your admiral: twenty of them, each with a nation, a flag and a pixel
+  portrait of their own. Yours commands your fleet in every battle, and
+  their flag flies over your waters.
+- A battle opens with the two admirals face to face. The computer sails
+  under a different one each time, today's fleet under the day's, and a
+  friend under the one they chose. A tap or any key sends them on their way.
+
 ## 2026-12-06
 
 - Fogbound is here. Hide five ships on a foggy chart, then take turns calling
@@ -8,7 +17,21 @@
   has a switch of its own, "Sea sounds".
 - Play the computer as a Cadet, a Captain or an Admiral. A battle against it
   is kept when you leave, so Continue picks it up later.
+- Today's fleet: one fleet a day, the same for everyone, and nobody fires
+  back. Sink it in as few shots as you can, once a day, then put your
+  initials on the leaderboard, for everyone or for a group of family or
+  friends. A new fleet sails at midnight UTC.
 - Play a friend by starting a room and sending its code or link. The game
   waits for whoever drops out, and the loser fires first in the next one.
+- Playing a friend, send each other emotes: an ahoy, well shot, close one,
+  oh no, a laugh or good game. To see none of theirs, switch off Friend's
+  emotes in the menu.
 - On a phone a tap aims and a second tap fires, so a slip of the thumb costs
   nothing. With a keyboard, arrows aim and Enter fires.
+- Every shot flies over before it lands. A miss throws up a column of water,
+  a hit bursts and leaves the square smoking, and a ship that's sunk heels
+  over and slides under while the table shakes. The fog drifts, and swirls
+  away from each shot. Phones that can, buzz on a hit. With reduced motion
+  on, shots just land.
+- Sound: a splash for a miss, an explosion for a hit and a bigger one for a
+  sinking, a gun for your shot and a whistle for theirs coming in.
