@@ -1,5 +1,8 @@
 ## 2026-12-07
 
+- The sea sounds around the battle: swell coming and going, wind, water at
+  the hull, a bell buoy off in the fog and, now and then, a far-off horn. It
+  has a switch of its own, "Sea sounds".
 - Choose your admiral: twenty of them, each with a nation, a flag and a pixel
   portrait of their own. Yours commands your fleet in every battle, and
   their flag flies over your waters.
@@ -12,9 +15,6 @@
 - Fogbound is here. Hide five ships on a foggy chart, then take turns calling
   a square of the other side's waters: the fog clears to open water or a hit,
   and the first to sink the whole of the other fleet wins.
-- The sea sounds around the battle: swell coming and going, wind, water at
-  the hull, a bell buoy off in the fog and, now and then, a far-off horn. It
-  has a switch of its own, "Sea sounds".
 - Play the computer as a Cadet, a Captain or an Admiral. A battle against it
   is kept when you leave, so Continue picks it up later.
 - Today's fleet: one fleet a day, the same for everyone, and nobody fires
