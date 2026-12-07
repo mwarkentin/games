@@ -795,10 +795,14 @@ same for everyone, hunted with nobody firing back: the fewest shots wins.
   else that says where a shot fell. `fogShotList()` in
   `js/fogbound/core.js` makes the list and `fogShotListCode()` packs it into
   a link, which the share Worker reads back with `fogCodeShotList()` (see
-  Share cards). Share hands out a line of what the hunt took, the list as
-  rows of pictures, and the link: through the share sheet on a phone, and
-  by copying anywhere else. `__fog.shotList()` and `__fog.share()` say what
-  it would hand out; `tests/test_fogbound_share.py` uses both.
+  Share cards). Share hands out a line of whose fleet it was and what the
+  hunt took ("Ironjaw's fleet sunk in 23 shots": the day's admiral, by their
+  last name) and the link, whose card carries the list, so the list isn't
+  sent twice: through the share sheet on a phone, and by copying anywhere
+  else. Only with no share Worker, where the link is the game's and has no
+  card, does the list ride along in the words, as rows of pictures.
+  `__fog.shotList()` and `__fog.share()` say what it would hand out;
+  `tests/test_fogbound_share.py` uses both.
 - `#debug` honours `?day=<YYYY-MM-DD>`, and `__fog.day(d)` changes the day
   as a test goes; `tests/test_fogbound_daily.py` uses both, with
   `__fog.dailyFleet(d)` for where a day's ships are.
