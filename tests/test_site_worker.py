@@ -9,12 +9,14 @@ and sw.js rely on, and that the service worker installs and keeps the pages
 offline as it does on Pages.
 
 They need Node 22 and npx, which fetches wrangler from registry.npmjs.org
-the first time. Without npx they're skipped; a sandbox that can't reach the
-registry fails them at start-up, saying so.
+the first time (once for the whole run, see fetch_wrangler). Without npx
+they're skipped; a sandbox that can't reach the registry fails them at
+start-up, saying so.
 """
 
 from __future__ import annotations
 
+import fcntl
 import http.client
 import json
 import os
@@ -24,6 +26,7 @@ import socket
 import subprocess
 import time
 import tomllib
+from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
@@ -43,11 +46,50 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def fetch_wrangler(shared: Path, env: dict[str, str]) -> None:
+    """Has npx download wrangler, once for the whole run, before anything runs it.
+
+    The first time npx is asked for wrangler it installs it into npm's one
+    cache, which takes a few seconds. Every xdist worker starts a `wrangler dev`
+    of its own, and two that start while it's still arriving both install it,
+    into the same folder, each undoing the other's work: one of them then runs
+    a wrangler that's half there, or not there yet ("wrangler: not found"). So
+    the first worker here fetches it under a lock in the run's shared temp
+    directory, as site_dir builds the site, and the others wait. After that
+    npx finds it there and only runs it.
+    """
+    fetched = shared / "wrangler.fetched"
+    with open(shared / "wrangler.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if fetched.exists():
+            return
+        try:
+            fetch = subprocess.run(
+                ["npx", "--yes", WRANGLER, "--version"],
+                cwd=shared,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=START_SECONDS,
+            )
+        except subprocess.TimeoutExpired as slow:
+            pytest.fail(f"npx didn't fetch wrangler in {START_SECONDS} s:\n{slow.stdout or ''}")
+        if fetch.returncode:
+            pytest.fail(f"npx couldn't fetch wrangler (can it reach registry.npmjs.org?):\n{fetch.stdout}")
+        fetched.touch()
+
+
 @pytest.fixture(scope="module")
 def worker_url(site_dir, tmp_path_factory):
     """The built site served by site/wrangler.toml's rules, at a local address."""
     if shutil.which("npx") is None:
         pytest.skip("needs npx (Node 22) to run wrangler")
+    env = {**os.environ, "WRANGLER_SEND_METRICS": "false", "CI": "true"}
+    shared = tmp_path_factory.getbasetemp()
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        shared = shared.parent  # each worker's basetemp sits in the run's
+    fetch_wrangler(shared, env)
     config = (ROOT / "site" / "wrangler.toml").read_text("utf-8")
     assert 'directory = "../_site"' in config, "site/wrangler.toml should serve ../_site"
     # The same rules, pointed at this run's build of the site.
@@ -62,7 +104,7 @@ def worker_url(site_dir, tmp_path_factory):
         ["npx", "--yes", WRANGLER, "dev", "--ip", "127.0.0.1", "--port", str(port), "--inspector-port", str(inspector)]
         + ["--log-level", "warn"],
         cwd=work,
-        env={**os.environ, "WRANGLER_SEND_METRICS": "false", "CI": "true"},
+        env=env,
         stdout=log,
         stderr=subprocess.STDOUT,
         start_new_session=True,
@@ -86,11 +128,13 @@ def worker_url(site_dir, tmp_path_factory):
                 time.sleep(0.5)
         yield url
     finally:
-        os.killpg(process.pid, signal.SIGTERM)
-        try:
-            process.wait(10)
-        except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
+        # One that stopped by itself has nothing left to stop, and what the test said of it stands.
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGTERM)
+            try:
+                process.wait(10)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
         log.close()
 
 

@@ -11,10 +11,17 @@
 // can read the other fleet out of their browser. Games against the computer
 // run the same rules in the page: both import them from js/fogbound/core.js.
 //
+// Each player commands as an admiral of their choosing, one of
+// js/fogbound/admirals.js, which the room passes on to the other player.
+//
 // There's no clock: a game waits as long as it takes for whoever's turn it
 // is, and a player who drops off takes their seat back with the token their
 // page keeps.
+//
+// The two can send each other emotes, a fixed set of drawings the page keeps
+// (FOG.EMOTES names them): the room only passes on which one, never text.
 
+import { fogAdmiral } from '../../js/fogbound/admirals.js';
 import { FOG, fogBoard, fogFire, fogFleetCells, fogSeen } from '../../js/fogbound/core.js';
 import { CODE, HttpError, corsHeaders, hashIp, json, randomCode, rateLimit } from './leaderboard.js';
 
@@ -28,6 +35,9 @@ const MAX_MESSAGE = 512;
 // then this many a second, per socket. Shots pace themselves, turn by turn.
 const PACE_BURST = 5;
 const PACE_PER_S = 2;
+// Emotes: one from a seat every this long, and the rest are dropped. The page
+// holds its button back as long (EMOTE_MS in fogbound.html).
+export const EMOTE_MS = 1500;
 const TOKEN = /^[A-Za-z0-9-]{16,64}$/;
 const CLOSING = 2;
 
@@ -56,14 +66,15 @@ export const ROOM_MESSAGES = {
   lift: ['placing'],
   fire: ['playing'],
   again: ['over'],
+  emote: ANY,
 };
 
 const roomStub = (env, code) => env.FOGBOUND_ROOMS.get(env.FOGBOUND_ROOMS.idFromName(code));
 
 // One room. Its state is a single storage value, saved whenever it changes,
 // so a room woken from hibernation picks up exactly where it was; a socket's
-// attachment holds only its player's token. The alarm deletes a room once
-// it's been idle long enough.
+// attachment holds its player's token, and when it last sent an emote. The
+// alarm deletes a room once it's been idle long enough.
 export class FogboundRoom {
   constructor(state, env) {
     this.state = state;
@@ -72,6 +83,7 @@ export class FogboundRoom {
     this.alarmAt = null;
     this.gone = new WeakSet();
     this.paces = new WeakMap();
+    this.emoted = [-Infinity, -Infinity];   // when each seat last sent an emote, since waking (see emote)
     this.now = () => Date.now();
     this.random = Math.random;
   }
@@ -221,6 +233,7 @@ export class FogboundRoom {
       t: 'state', code: room.code, phase: room.phase, you,
       seats: room.seats.map((seat, i) => ({
         taken: Boolean(seat), online: online.has(i), ready: Boolean(seat && (room.boards || seat.fleet)),
+        admiral: (seat && seat.admiral) || null,
       })),
       turn: room.turn, first: room.first, winner: room.winner, left: room.left, games: room.games,
       fleet: mine ? mine.ships : (you !== null && room.seats[you].fleet) || null,
@@ -293,13 +306,38 @@ export class FogboundRoom {
         this.go('placing');
         await this.save();
         return this.sendStates();
+      case 'emote': return this.emote(ws, seat, message.id);
       default:
     }
+  }
+
+  // An emote for the other player: one of FOG.EMOTES, drawings the page
+  // keeps, so nothing anyone typed passes through here. It needs a seat and
+  // someone in the other, goes to both players (the sender's page shows it
+  // once it's back), is never stored and changes nothing about the game. A
+  // seat gets one every EMOTE_MS, and anything else is dropped without a word.
+  // When a seat last sent one is in its sockets' attachments, which a room
+  // woken from hibernation still has, and in a field too, so a player who
+  // drops a socket for a new one hasn't got round the wait.
+  emote(ws, seat, id) {
+    if (seat === null || !this.room.seats.every(Boolean) || !FOG.EMOTES.includes(id)) return;
+    const now = this.now();
+    const seated = this.sockets().filter((s) => this.seatOf(s) !== null);
+    const kept = seated.filter((s) => this.seatOf(s) === seat).map((s) => s.deserializeAttachment()?.emoted ?? -Infinity);
+    if (now - Math.max(this.emoted[seat], ...kept) < EMOTE_MS) return;
+    this.emoted[seat] = now;
+    ws.serializeAttachment({ ...ws.deserializeAttachment(), emoted: now });
+    for (const s of seated) this.send(s, { t: 'emote', by: seat, id });
   }
 
   // Takes a seat, or takes one back with the same token. A room has two
   // seats, and a game under way or just finished keeps both for its players:
   // a newcomer gets a free one only while fleets are being arranged.
+  //
+  // It says which admiral the player commands as, by id. One the room
+  // doesn't know (a page older or newer than this Worker, or nonsense)
+  // counts as none, and the other page picks someone to show instead; a
+  // hello with none leaves the seat's admiral as it was.
   async hello(ws, message) {
     const room = this.room;
     if (typeof message.token !== 'string' || !TOKEN.test(message.token)) return this.send(ws, { t: 'error', error: 'Bad token.' });
@@ -309,7 +347,7 @@ export class FogboundRoom {
     let seat = room.seats.findIndex((s) => s && s.token === message.token);
     if (seat < 0 && this.is('placing')) {
       seat = room.seats.indexOf(null);
-      if (seat >= 0) room.seats[seat] = { token: message.token, fleet: null };
+      if (seat >= 0) room.seats[seat] = { token: message.token, fleet: null, admiral: null };
     }
     if (seat < 0) {
       // No seat: both are taken, or a finished game is waiting for whoever
@@ -320,7 +358,10 @@ export class FogboundRoom {
       try { ws.close(4003, 'room is full'); } catch { /* already closed */ }
       return this.closed(ws);
     }
-    ws.serializeAttachment({ token: message.token });
+    const admiral = typeof message.admiral === 'string' ? fogAdmiral(message.admiral) : null;
+    if (admiral) room.seats[seat].admiral = admiral.id;
+    // The token joins whatever else the attachment holds (see emote).
+    ws.serializeAttachment({ ...ws.deserializeAttachment(), token: message.token });
     await this.save();
     return this.sendStates();
   }

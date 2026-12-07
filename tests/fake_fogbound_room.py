@@ -8,8 +8,15 @@ game, leaving), so two pages can play each other through it. The real room
 is tested in worker/test/fogbound.test.js.
 
 A test with one page plays the other side itself, with friend(): a player
-with no page, whose hello(), place(), fire() and the rest act on the room as
-that player's messages would.
+with no page, whose hello(), place(), fire(), emote() and the rest act on the
+room as that player's messages would. friend(admiral=...) is who they command
+as; a room with `admirals` off says nothing of anyone's, as one from before
+admirals does.
+
+Emotes go to both players, as the real room sends them, but a seat needn't
+wait between two here: the real room's wait is tested with the room, and a
+test's timing shouldn't decide what a page is sent. To test a page whose
+emote never comes back, hold "emote".
 
 For testing what a page does while the room isn't answering:
 
@@ -39,6 +46,31 @@ FLEET = (5, 4, 3, 3, 2)
 # G1-G3, F1-F2). Nothing of either lies below row 5.
 ROWS = [[0, 0, 1], [1, 0, 1], [2, 0, 1], [3, 0, 1], [4, 0, 1]]
 COLUMNS = [[0, 9, 0], [0, 8, 0], [0, 7, 0], [0, 6, 0], [0, 5, 0]]
+# The admirals, as FOG_ADMIRALS in js/fogbound/admirals.js, in its order.
+ADMIRALS = (
+    "vane",
+    "pomfret",
+    "ironjaw",
+    "pearl",
+    "emberhand",
+    "frostlantern",
+    "barnacle",
+    "hollow",
+    "gullwright",
+    "plumduff",
+    "gup",
+    "gloam",
+    "kettle",
+    "mackerel",
+    "vainglory",
+    "rustbeard",
+    "driftwood",
+    "seaglass",
+    "brackish",
+    "maelstrom",
+)
+# The emotes a room passes on, as FOG.EMOTES in js/fogbound/core.js.
+EMOTES = ("ahoy", "shot", "close", "groan", "laugh", "gg")
 
 
 def ship_cells(ship: list[int], size: int) -> list[int]:
@@ -59,10 +91,11 @@ def squares(ships: list[list[int]]) -> list[int]:
 class Friend:
     """A player with no page: what they do reaches the room as their messages would."""
 
-    def __init__(self, room: FakeFogboundRoom, token: str):
+    def __init__(self, room: FakeFogboundRoom, token: str, admiral: str | None = None):
         self.room = room
         self.conn = {"ws": None, "token": None, "open": True}
         self.token = token
+        self.admiral = admiral
         room.sockets.append(self.conn)
 
     def say(self, message: dict) -> None:
@@ -70,7 +103,7 @@ class Friend:
 
     def hello(self) -> Friend:
         self.conn["open"] = True
-        self.say({"t": "hello", "token": self.token})
+        self.say({"t": "hello", "token": self.token, "admiral": self.admiral})
         return self
 
     def place(self, ships: list[list[int]] = COLUMNS) -> None:
@@ -82,6 +115,9 @@ class Friend:
     def again(self) -> None:
         self.say({"t": "again"})
 
+    def emote(self, emote_id: str) -> None:
+        self.say({"t": "emote", "id": emote_id})
+
     def leave(self) -> None:
         self.say({"t": "leave"})
 
@@ -92,11 +128,12 @@ class Friend:
 
 
 class FakeFogboundRoom:
-    def __init__(self, code: str = "K7QP", exists: bool = True, first: int = 0):
+    def __init__(self, code: str = "K7QP", exists: bool = True, first: int = 0, admirals: bool = True):
         self.code = code
         self.rooms = {code} if exists else set()
+        self.admirals = admirals  # whether the room keeps who each player commands as
         self.phase = "placing"
-        self.seats: list[dict | None] = [None, None]  # {token, fleet}
+        self.seats: list[dict | None] = [None, None]  # {token, fleet, admiral}
         self.boards: list[dict] | None = None  # {ships, shots} for each seat
         self.turn: int | None = None
         self.first: int | None = first  # who fires first: the first to join, unless a test says
@@ -115,8 +152,8 @@ class FakeFogboundRoom:
         page.route(f"{API}/**", self.handle_http)
         page.route_web_socket(re.compile(r"^wss://leaderboard\.test/v1/fogbound/rooms/"), self.handle_ws)
 
-    def friend(self, token: str = "friend-token-0123456789") -> Friend:
-        return Friend(self, token)
+    def friend(self, token: str = "friend-token-0123456789", admiral: str | None = None) -> Friend:
+        return Friend(self, token, admiral)
 
     # ---- HTTP ----
 
@@ -217,7 +254,12 @@ class FakeFogboundRoom:
             "phase": self.phase,
             "you": you,
             "seats": [
-                {"taken": bool(seat), "online": i in online, "ready": bool(seat and (self.boards or seat["fleet"]))}
+                {
+                    "taken": bool(seat),
+                    "online": i in online,
+                    "ready": bool(seat and (self.boards or seat["fleet"])),
+                    **({"admiral": seat["admiral"] if seat else None} if self.admirals else {}),
+                }
                 for i, seat in enumerate(self.seats)
             ],
             "turn": self.turn,
@@ -288,7 +330,7 @@ class FakeFogboundRoom:
             seat = self.seat_of(conn)
             if seat is None and self.phase == "placing" and None in self.seats:
                 seat = self.seats.index(None)
-                self.seats[seat] = {"token": message["token"], "fleet": None}
+                self.seats[seat] = {"token": message["token"], "fleet": None, "admiral": None}
             if seat is None:
                 conn["token"] = None
                 error = (
@@ -298,6 +340,9 @@ class FakeFogboundRoom:
                 )
                 self.send(conn, {"t": "error", "error": error, "full": True})
                 return
+            # One the room doesn't know counts as none, and none leaves the seat's as it was.
+            if message.get("admiral") in ADMIRALS:
+                self.seats[seat]["admiral"] = message["admiral"]
             self.send_states()
         elif kind == "leave":
             if seat is not None:
@@ -351,3 +396,8 @@ class FakeFogboundRoom:
         elif kind == "again" and self.phase == "over" and seat is not None:
             self.reset()
             self.send_states()
+        elif kind == "emote" and seat is not None and all(self.seats) and message.get("id") in EMOTES:
+            # To both players, the sender too, and nothing about the game changes.
+            for other in self.open_sockets():
+                if self.seat_of(other) is not None:
+                    self.send(other, {"t": "emote", "by": seat, "id": message["id"]})

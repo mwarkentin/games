@@ -4,6 +4,12 @@
   the order you fired them, and nothing of where, so it gives the fleet away
   to nobody still hunting it. Share sends it with how many shots you took,
   and its link shows the list as a picture wherever you paste it.
+- Choose your admiral: twenty of them, each with a nation, a flag and a pixel
+  portrait of their own. Yours commands your fleet in every battle, and
+  their flag flies over your waters.
+- A battle opens with the two admirals face to face. The computer sails
+  under a different one each time, today's fleet under the day's, and a
+  friend under the one they chose. A tap or any key sends them on their way.
 
 ## 2026-12-06
 
@@ -18,6 +24,9 @@
   friends. A new fleet sails at midnight UTC.
 - Play a friend by starting a room and sending its code or link. The game
   waits for whoever drops out, and the loser fires first in the next one.
+- Playing a friend, send each other emotes: an ahoy, well shot, close one,
+  oh no, a laugh or good game. To see none of theirs, switch off Friend's
+  emotes in the menu.
 - On a phone a tap aims and a second tap fires, so a slip of the thumb costs
   nothing. With a keyboard, arrows aim and Enter fires.
 - Every shot flies over before it lands. A miss throws up a column of water,

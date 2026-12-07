@@ -294,10 +294,11 @@ WebSocket, pages send JSON messages:
 
 | Message | Means |
 | --- | --- |
-| `{"t":"hello","token"}` | take a seat, or take yours back with the same token (one token a socket) |
+| `{"t":"hello","token","admiral"}` | take a seat, or take yours back with the same token (one token a socket). `admiral` is the id of the admiral you command as, one of `js/fogbound/admirals.js`; any other counts as none |
 | `{"t":"place","ships"}` | set your fleet: five ships as `[row, column, across]`, in the fleet's order. Once both are set, the game begins |
 | `{"t":"lift"}` | take your fleet back to rearrange it, while the other player is still arranging theirs |
 | `{"t":"fire","cell"}` | fire at a square (`row * 10 + column`), on your turn |
+| `{"t":"emote","id"}` | send the other player an emote: an id from `FOG.EMOTES`, once both seats are taken (see Emotes, below) |
 | `{"t":"again"}` | after a game, set up another: both fleets come off the grid |
 | `{"t":"leave"}` | give up your seat, and a game in progress with it |
 
@@ -305,8 +306,9 @@ and the room sends:
 
 | Message | Means |
 | --- | --- |
-| `{"t":"state", ...}` | the room as this player may see it: `phase`, `you` (your seat), `seats` (`taken`, `online`, `ready` for each), `turn`, `first`, `winner`, `left` (the seat that gave the game up, if one did), `games`, your `fleet`, `incoming` (squares of yours fired at), `outgoing` (`shots` as `[cell, hit]`, and the ships you've `sunk`) and, once the game is over, `reveal` (the other fleet). Sent on joining and whenever the room changes other than by a shot |
+| `{"t":"state", ...}` | the room as this player may see it: `phase`, `you` (your seat), `seats` (`taken`, `online`, `ready` and `admiral`, an id or null, for each), `turn`, `first`, `winner`, `left` (the seat that gave the game up, if one did), `games`, your `fleet`, `incoming` (squares of yours fired at), `outgoing` (`shots` as `[cell, hit]`, and the ships you've `sunk`) and, once the game is over, `reveal` (the other fleet). Sent on joining and whenever the room changes other than by a shot |
 | `{"t":"shot","by","cell","hit","sunk","turn","winner"}` | a shot and what it did; `sunk` is `[place in the fleet, row, column, across]` when it sank a ship |
+| `{"t":"emote","by","id"}` | an emote from the player in seat `by`, sent to both players |
 | `{"t":"error","error"}` | a message the room refused; with `"full": true`, there's no seat for you, and the socket closes with 4003 |
 
 A room is for two: a third player is turned away, and so is anyone new
@@ -317,6 +319,20 @@ no clock: a game waits for whoever's turn it is, and a player who drops off
 takes their seat back when they reconnect. Leaving mid-game gives it to the
 other player. A room deletes itself once nobody has used it for six hours
 and nobody is connected.
+
+**Emotes.** Two players can send each other one of a few drawings, each
+named by an id in `FOG.EMOTES` (`js/fogbound/core.js`). The pages draw them
+and a room only passes the id on, so nothing anyone typed goes through it.
+It tells both players, the sender too, while fleets are arranged, during a
+game and after it, as long as both seats are taken; it keeps nothing of an
+emote and nothing about the game changes. An id that isn't on the list, a
+sender with no seat or a room with a seat empty is dropped without an
+answer, and so is a seat's second emote within 1.5 seconds (`EMOTE_MS`).
+When a seat last sent one is kept in its socket's attachment, beside the
+player's token, so a room woken from hibernation still knows, and it's
+looked for on every socket the seat has, so a second tab is no way round it.
+The room remembers it too while it's awake, so neither is dropping a socket
+for a new one.
 
 **States.** A room is `absent`, `placing`, `playing` or `over`, and makes
 only the moves listed in `ROOM_MOVES` in `src/fogbound.js`, all through one
