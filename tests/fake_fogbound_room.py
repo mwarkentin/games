@@ -47,7 +47,28 @@ FLEET = (5, 4, 3, 3, 2)
 ROWS = [[0, 0, 1], [1, 0, 1], [2, 0, 1], [3, 0, 1], [4, 0, 1]]
 COLUMNS = [[0, 9, 0], [0, 8, 0], [0, 7, 0], [0, 6, 0], [0, 5, 0]]
 # The admirals, as FOG_ADMIRALS in js/fogbound/admirals.js, in its order.
-ADMIRALS = ("vane", "pomfret", "ironjaw", "pearl", "emberhand", "frostlantern", "barnacle", "hollow")
+ADMIRALS = (
+    "vane",
+    "pomfret",
+    "ironjaw",
+    "pearl",
+    "emberhand",
+    "frostlantern",
+    "barnacle",
+    "hollow",
+    "gullwright",
+    "plumduff",
+    "gup",
+    "gloam",
+    "kettle",
+    "mackerel",
+    "vainglory",
+    "rustbeard",
+    "driftwood",
+    "seaglass",
+    "brackish",
+    "maelstrom",
+)
 # The emotes a room passes on, as FOG.EMOTES in js/fogbound/core.js.
 EMOTES = ("ahoy", "shot", "close", "groan", "laugh", "gg")
 

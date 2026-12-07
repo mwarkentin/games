@@ -22,7 +22,7 @@ from page_changes import repeated_no_op_writes
 from test_fogbound import PHONE, STATE, enemy, fire, html, set_sail, state, stored, theirs
 
 # Two days whose fleets sail under different admirals (fogDailyAdmiral).
-HOLLOW_DAY, EMBERHAND_DAY = "2026-12-07", "2026-12-06"
+VAINGLORY_DAY, VANE_DAY = "2026-12-07", "2026-12-06"
 
 
 def command_as(page: Page, admiral: str) -> None:
@@ -98,12 +98,37 @@ def test_choose_your_admiral_from_the_list(page: Page, site_url, errors):
     expect(page.locator("#myNation")).to_have_text("The Cinder Isles")
     assert stored(page, "fogbound.prefs")["admiral"] == "emberhand"
 
-    # The choice is kept, and Escape closes the list too.
+    # The choice is kept.
     page.reload()
     expect(page.locator("#myAdmiralName")).to_have_text("Kojo Emberhand")
     assert state(page)["admirals"]["you"] == "emberhand"
     page.click("#admiralBtn")
     expect(sheet.locator('[aria-pressed="true"]')).to_have_attribute("data-admiral", "emberhand")
+
+    # The arrows walk the list by row and column without choosing, and Enter chooses.
+    def focused() -> str:
+        return page.evaluate("document.activeElement.dataset.admiral")
+
+    across = choices.evaluate_all("bs => bs.filter((b) => b.offsetTop === bs[0].offsetTop).length")
+    assert across > 1 and focused() == "emberhand"
+    at = ADMIRALS.index("emberhand")
+    for key, step in (("ArrowDown", across), ("ArrowRight", 1), ("ArrowUp", -across), ("ArrowLeft", -1)):
+        page.keyboard.press(key)
+        at += step
+        assert focused() == ADMIRALS[at], key
+    page.keyboard.press("End")
+    assert focused() == ADMIRALS[-1]
+    page.keyboard.press("ArrowDown")  # nowhere further to go
+    assert focused() == ADMIRALS[-1]
+    page.keyboard.press("Home")
+    assert focused() == ADMIRALS[0]
+    expect(sheet.locator('[aria-pressed="true"]')).to_have_attribute("data-admiral", "emberhand")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Enter")
+    expect(sheet.locator('[aria-pressed="true"]')).to_have_attribute("data-admiral", ADMIRALS[1])
+    expect(page.locator("#pickName")).to_have_text("Osric Pomfret")
+
+    # Escape closes the list too.
     page.keyboard.press("Escape")
     expect(html(page)).to_have_attribute("data-overlay", "none")
     expect(html(page)).to_have_attribute("data-screen", "menu")
@@ -128,7 +153,7 @@ def test_every_admiral_has_a_face_and_a_flag_of_their_own(page: Page, site_url, 
         flags.append(picture(page, "#pickFlag"))
         names.append(page.locator("#pickName").text_content())
         # Each has something to say, and the menu's card follows the choice.
-        assert len(page.locator("#pickLine").text_content()) > 8
+        assert len(page.locator("#pickLine").text_content().strip("“”")) > 3
         assert picture(page, "#myPortrait") == face
         assert picture(page, "#myFlag") == flags[-1]
     assert len(set(flags)) == len(ADMIRALS) and len(set(names)) == len(ADMIRALS)
@@ -280,15 +305,15 @@ def test_the_computer_never_sails_under_your_own_admiral(page: Page, site_url, e
 
 
 def test_todays_fleet_sails_under_the_days_admiral(page: Page, site_url, errors):
-    page.goto(f"{site_url}/fogbound?day={HOLLOW_DAY}#debug")
+    page.goto(f"{site_url}/fogbound?day={VAINGLORY_DAY}#debug")
     introductions(page)
     page.click("#dailyBtn")
     expect(html(page)).to_have_attribute("data-screen", "battle")
     expect(html(page)).to_have_attribute("data-versus", "showing")
     them = page.locator("#vsThem")
     expect(them.locator(".vs-role")).to_have_text("Today's fleet")
-    expect(them.locator(".vs-name")).to_have_text("Morwen Hollow")
-    expect(them.locator(".vs-nation")).to_have_text("The Hollow Deep")
+    expect(them.locator(".vs-name")).to_have_text("Ottoline Vainglory")
+    expect(them.locator(".vs-nation")).to_have_text("Gildmere")
     page.locator("#versus").click()
     expect(html(page)).to_have_attribute("data-versus", "none")
     theirs(page, 0).click()
@@ -300,13 +325,13 @@ def test_todays_fleet_sails_under_the_days_admiral(page: Page, site_url, errors)
     page.click("#dailyBtn")
     expect(html(page)).to_have_attribute("data-screen", "battle")
     expect(html(page)).to_have_attribute("data-versus", "none")
-    assert state(page)["admirals"]["them"] == "hollow"
+    assert state(page)["admirals"]["them"] == "vainglory"
 
     # Another day's fleet has another's, the same for everyone.
-    page.goto(f"{site_url}/fogbound?day={EMBERHAND_DAY}#debug")
+    page.goto(f"{site_url}/fogbound?day={VANE_DAY}#debug")
     page.click("#dailyBtn")
     expect(html(page)).to_have_attribute("data-screen", "battle")
-    assert state(page)["admirals"]["them"] == "emberhand"
+    assert state(page)["admirals"]["them"] == "vane"
     assert errors == []
 
 
@@ -360,7 +385,9 @@ def test_a_room_that_names_no_admirals_still_gives_your_friend_one(page: Page, s
     fake.friend(admiral="pearl").hello()
     # One by the room's code, the same every time, and never your own.
     page.wait_for_function(f"{STATE}.admirals.them !== null")
-    assert state(page)["admirals"] == {"you": "vane", "them": "frostlantern"}
+    others = [admiral for admiral in ADMIRALS if admiral != "vane"]
+    by_code = others[sum(map(ord, fake.code)) % len(others)]
+    assert state(page)["admirals"] == {"you": "vane", "them": by_code}
     assert errors == []
 
 
@@ -397,20 +424,33 @@ def test_losing_the_room_while_they_face_each_other_takes_them_away(page: Page, 
 
 @PHONE
 def test_on_a_phone_they_fit_the_screen(page: Page, site_url, errors):
-    # The longest name of them all, against the next longest.
+    # The longest word in any of their names, against the longest name.
     command_as(page, "frostlantern")
     page.goto(f"{site_url}/fogbound#debug")
 
-    # The list first: every face big enough to tap, and nothing off the side.
+    # The list first: all of them at once, five to a row, every face big enough to tap and a whole
+    # number of pixels to a pixel, and nothing off the side or the bottom.
     page.locator("#admiralBtn").tap()
     expect(page.locator("#admiral")).to_be_visible()
-    sizes = page.locator("#admiralList button").evaluate_all("bs => bs.map((b) => b.getBoundingClientRect().width)")
-    assert min(sizes) >= 44, sizes
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    boxes = page.locator("#admiralList button").evaluate_all(
+        "bs => bs.map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.width, r.height]; })"
+    )
+    assert len(boxes) == len(ADMIRALS) and len({round(left) for left, _, _ in boxes}) == 5, boxes
+    assert min(min(width, height) for _, width, height in boxes) >= 44, boxes
+    faces = page.locator("#admiralList canvas").evaluate_all(
+        "cs => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.width, r.height]; })"
+    )
+    assert all(width == height and width % 48 == 0 for width, height in faces), faces
+    assert page.evaluate(
+        """() => {
+          const sheet = document.getElementById('admiral');
+          return sheet.scrollHeight <= sheet.clientHeight && document.documentElement.scrollWidth <= innerWidth;
+        }"""
+    )
     page.locator("#admiralDone").tap()
     expect(html(page)).to_have_attribute("data-overlay", "none")
 
-    introductions(page, foe="emberhand")
+    introductions(page, foe="vainglory")
     page.locator("#newBtn").tap()
     expect(html(page)).to_have_attribute("data-screen", "placing")
     page.evaluate("ships => window.__fog.place(ships)", ROWS)

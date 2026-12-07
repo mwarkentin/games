@@ -38,7 +38,7 @@ const squares = (ships) => fogFleetCells(ships).flat();
 
 describe('the admirals', () => {
   test('each has an id, a name and a nation that nobody else has', () => {
-    assert.ok(FOG_ADMIRALS.length >= 8);
+    assert.ok(FOG_ADMIRALS.length >= 20);
     for (const key of ['id', 'name', 'title', 'nation', 'tint', 'line']) {
       const values = FOG_ADMIRALS.map((admiral) => admiral[key]);
       assert.ok(values.every((value) => typeof value === 'string' && value.length > 0), key);
@@ -53,8 +53,10 @@ describe('the admirals', () => {
   });
 
   test('ids stay as they are, and new admirals go at the end', () => {
-    assert.deepEqual(FOG_ADMIRALS.slice(0, 8).map((admiral) => admiral.id),
-      ['vane', 'pomfret', 'ironjaw', 'pearl', 'emberhand', 'frostlantern', 'barnacle', 'hollow']);
+    assert.deepEqual(FOG_ADMIRALS.slice(0, 20).map((admiral) => admiral.id), [
+      'vane', 'pomfret', 'ironjaw', 'pearl', 'emberhand', 'frostlantern', 'barnacle', 'hollow',
+      'gullwright', 'plumduff', 'gup', 'gloam', 'kettle', 'mackerel', 'vainglory', 'rustbeard', 'driftwood', 'seaglass', 'brackish', 'maelstrom',
+    ]);
   });
 
   test('a portrait and a flag are whole pictures, in inks the admiral has', () => {
@@ -87,10 +89,16 @@ describe('the admirals', () => {
 
   test("a day's fleet has one admiral, the same for everyone", () => {
     assert.equal(fogDailyAdmiral('2026-12-07'), fogDailyAdmiral('2026-12-07'));
-    assert.equal(fogDailyAdmiral('2026-12-07').id, 'hollow', 'who it is never changes for a day gone by');
-    const year = new Set();
-    for (let i = 0; i < 365; i++) year.add(fogDailyAdmiral(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)).id);
-    assert.equal(year.size, FOG_ADMIRALS.length, 'and everyone gets their days');
+    assert.equal(fogDailyAdmiral('2026-12-07').id, 'vainglory', "who it is doesn't change for a day gone by");
+    assert.equal(fogDailyAdmiral('2026-12-06').id, 'vane');
+    const days = new Map();
+    for (let i = 0; i < 365; i++) {
+      const { id } = fogDailyAdmiral(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+      days.set(id, (days.get(id) || 0) + 1);
+    }
+    assert.equal(days.size, FOG_ADMIRALS.length, 'and everyone gets their days');
+    const fair = 365 / FOG_ADMIRALS.length;
+    for (const [id, count] of days) assert.ok(count > fair / 2 && count < fair * 2, `${id} has ${count} days of the year`);
   });
 
   test('an admiral picked at random is never the one across the water', () => {

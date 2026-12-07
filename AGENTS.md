@@ -857,27 +857,32 @@ of its own, the same codes and `?room=<code>` invite links, and a token in
 - Game tests fake a room with `tests/fake_fogbound_room.py`, which plays the
   friend from the test (`friend()`); see `tests/test_fogbound_rooms.py`.
 
-Every Fogbound fleet sails under an admiral, one of the eight in
+Every Fogbound fleet sails under an admiral, one of the twenty in
 `js/fogbound/admirals.js`: a name, a title, a nation, a line to say, a flag
 and a portrait, each picture rows of letters that the page paints a pixel
 apiece (`portray()`), so there are no image files and they work offline.
 
 - Yours is chosen on the menu (the `admiral` sheet) and kept in
   `fogbound.prefs`. The computer's is drawn for each battle, never yours, and
-  kept with the battle; a day's fleet has the day's (`fogDailyAdmiral`); a
-  friend's is their own, sent in `hello` and handed back in the state's
-  `seats`, where the room keeps only an id it knows (`fogAdmiral`). A friend
-  whose room says nothing of it gets one by the room's code.
+  kept with the battle; a day's fleet has the day's (`fogDailyAdmiral`: each
+  draws a number for the day and the highest sails, so a new admiral takes
+  only the days they win); a friend's is their own, sent in `hello` and
+  handed back in the state's `seats`, where the room keeps only an id it
+  knows (`fogAdmiral`). A friend whose room says nothing of it gets one by
+  the room's code.
 - The two face each other as a battle begins (`versus`): on setting sail,
   and on a hunt not yet begun, never on a battle picked up again. Whatever
   the room says meanwhile waits behind them, as it does behind a shot in the
   air, the computer holds its fire, and a tap or any key sends them on their
   way. It's all show: with reduced motion they don't slide in or out.
 - They're original characters. Don't model a new one, or redraw one, on
-  somebody else's character, and keep flags clear of real countries'.
+  somebody else's character, and keep flags clear of real countries'. A new
+  one goes at the end of the list, and an id never changes: saved games,
+  rooms and players' choices name them by it.
 - A portrait is 48 by 48 and looks to its right; the page turns the other
   side's to face yours. Show one at a whole number of screen pixels to each
-  of its own (multiples of 48 CSS pixels are safe on every screen).
+  of its own (multiples of 48 CSS pixels are safe on every screen), as the
+  list they're chosen from does, five to a row.
   `worker/test/fogbound.test.js` checks every picture is whole, uses only its
   own inks and is nobody else's.
 - In `#debug` they don't stop to face each other unless a test asks:

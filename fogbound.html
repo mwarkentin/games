@@ -522,22 +522,44 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
   flex: none; font: 700 16px/1 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase;
   text-decoration: underline; color: var(--ink-soft);
 }
-/* The sheet they're chosen from. */
-#admiral .card { max-width: 480px; }
+/* The sheet they're chosen from: five to a row, each face at a whole number of screen pixels to its own. */
+#admiral .card { --thumb: 48px; max-width: calc(5 * (var(--thumb) + 6px) + 91px); }
 .pick { display: flex; align-items: center; gap: 14px; }
 .pick .portrait { width: 120px; height: 120px; border-radius: 14px; background: var(--tint, var(--fog)); }
 .pick-who { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .pick-who b { font: 700 27px/0.95 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
 .pick-who i { font: 600 16px/1.1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .pick-line { min-height: 2.8em; font-size: 15px; }
-.admiral-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.admiral-list button { padding: 0; overflow: hidden; border-radius: 12px; border: 3px solid transparent; background: var(--tint, var(--fog)); }
+.admiral-list {
+  display: grid; grid-template-columns: repeat(5, calc(var(--thumb) + 6px)); justify-content: space-between; gap: 8px 2px;
+}
+.admiral-list button {
+  display: block; padding: 0; overflow: hidden; border-radius: 10px; border: 3px solid transparent; background: var(--tint, var(--fog));
+}
 .admiral-list button[aria-pressed="true"] { border-color: var(--lamp); box-shadow: 0 0 0 2px var(--lamp-edge); }
-.admiral-list .portrait { width: 100%; height: auto; aspect-ratio: 1; }
+.admiral-list .portrait { width: var(--thumb); height: var(--thumb); }
+/* The narrowest phones give the list more of the sheet, and four to a row. */
+@media (max-width: 374px) {
+  #admiral .card { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 344px) {
+  .admiral-list { grid-template-columns: repeat(4, calc(var(--thumb) + 6px)); }
+}
+/* Room for bigger faces: half as big again where two screen pixels make one of ours, twice as big wherever it fits. */
+@media (min-width: 500px) and (min-height: 760px) and (min-resolution: 1.5dppx) {
+  #admiral .card { --thumb: 72px; }
+}
+@media (min-width: 640px) and (min-height: 880px) {
+  #admiral .card { --thumb: 96px; }
+}
 /* A screen with a pixel to a pixel shows them at a whole number of its own. */
 @media (max-resolution: 1.4dppx) {
   .admiral-card .portrait { width: 96px; height: 96px; }
   .pick .portrait { width: 144px; height: 144px; }
+}
+/* A short screen shows yours smaller, and keeps the whole list on it. */
+@media (max-height: 700px) {
+  .pick .portrait { width: 96px; height: 96px; }
 }
 
 /* ---------- versus: the two admirals, face to face as a battle begins ---------- */
@@ -3491,6 +3513,18 @@ $('admiralList').addEventListener('click', (event) => {
   savePrefs();
   renderPicker();
   renderMenu();
+});
+// Twenty is a long way to Tab: the arrows walk the list by row and column, and Home and End go to its ends.
+$('admiralList').addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const faces = [...$('admiralList').children];
+  const at = faces.indexOf(document.activeElement);
+  if (at < 0) return;
+  const across = faces.filter((b) => b.offsetTop === faces[0].offsetTop).length;
+  const to = { ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - across, ArrowDown: at + across, Home: 0, End: faces.length - 1 }[event.key];
+  if (to === undefined) return;
+  event.preventDefault();
+  if (faces[to]) faces[to].focus();
 });
 $('versus').addEventListener('click', () => endVersus());
 $('newBtn').addEventListener('click', () => startSolo());
