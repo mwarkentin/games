@@ -1,8 +1,9 @@
 name: Deploy share worker
 
-# games-share (share/): link-preview cards for Letterfield finds. It imports
-# the leaderboard Worker's survey code and the game's map and achievements
-# (js/letterfield/), so a change to either redeploys it too.
+# games-share (share/): link-preview cards for Letterfield finds and Fogbound
+# hunts. It imports the leaderboard Worker's survey code, Letterfield's map
+# and achievements (js/letterfield/) and Fogbound's rules (js/fogbound/), so a
+# change to any of them redeploys it too.
 on:
   push:
     branches: [main]
@@ -10,6 +11,7 @@ on:
       - 'share/**'
       - 'worker/src/**'
       - 'js/letterfield/**'
+      - 'js/fogbound/**'
       - '.github/workflows/share.yml'
   workflow_dispatch:
 

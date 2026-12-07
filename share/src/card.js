@@ -36,6 +36,9 @@ const FONTS = {
   mono5: ['Martian Mono', 500, 'MartianMono-500'],
   ui5: ['Schibsted Grotesk', 500, 'SchibstedGrotesk-500'],
   ui6: ['Schibsted Grotesk', 600, 'SchibstedGrotesk-600'],
+  // Fogbound's own face, for its cards (hunt.js).
+  sea6: ['Barlow Condensed', 600, 'BarlowCondensed-600'],
+  sea7: ['Barlow Condensed', 700, 'BarlowCondensed-700'],
 };
 export function measure(text, font, px, spacing = 0) {
   const m = METRICS[FONTS[font][2]];

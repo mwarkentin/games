@@ -10,7 +10,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 
 import { FOG_ADMIRALS, FOG_FLAG, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogRandomAdmiral } from '../../js/fogbound/admirals.js';
-import { fogCellName, fogRandomFleet, fogShipCells } from '../../js/fogbound/core.js';
+import {
+  fogCellName, fogCodeShotList, fogRandomFleet, fogShipCells, fogShotList, fogShotListCode, fogShotListOk,
+} from '../../js/fogbound/core.js';
 import {
   EMOTE_MS, EXPIRE_MS, FOG, FogboundRoom, MAX_SOCKETS, ROOM_MESSAGES, ROOM_MOVES, fogBoard, fogFire, fogFleetCells,
   fogSeen, handleFogbound,
@@ -284,6 +286,133 @@ async function pound(room, players, seat, leave = 0) {
   }
   return target.slice(target.length - leave);
 }
+
+// Shots at a fleet that would make a shot list, or null if none could: open
+// water for a 0, the ship's last square for its sinking, and for a plain hit a
+// square of whichever ship goes down soonest and still has one to spare,
+// which finds a way whenever there is one. A hunt ends with its last sinking.
+function shotsFor(ships, list) {
+  if (!(list.at(-1) >= 2)) return null;
+  const left = fogFleetCells(ships).map((cells) => [...cells]);
+  const water = Array.from({ length: FOG.CELLS }, (_, cell) => cell).filter((cell) => !left.flat().includes(cell));
+  const sinks = left.map((_, n) => list.indexOf(2 + n));
+  const shots = [];
+  for (const [at, mark] of list.entries()) {
+    let from = water;
+    if (mark === 1) {
+      const n = left.map((_, i) => i).filter((i) => left[i].length > 1 && sinks[i] > at).sort((a, b) => sinks[a] - sinks[b])[0];
+      from = left[n];
+    } else if (mark !== 0) {
+      from = left[mark - 2]?.length === 1 ? left[mark - 2] : null;
+    }
+    if (!from?.length) return null;
+    shots.push(from.pop());
+  }
+  return left.every((cells) => cells.length === 0) ? shots : null;
+}
+
+describe('a hunt\'s shot list', () => {
+  // The same hunt of two fleets that share no square: a miss, the Cutter, two
+  // hits, a miss, the rest of the Flagship, then the others in turn.
+  const HUNT = [99, 40, 41, 0, 1, 98, 2, 3, 4, 10, 11, 12, 13, 20, 21, 22, 30, 31, 32];
+  const SAME = [0, 5, 15, 9, 19, 1, 29, 39, 49, 8, 18, 28, 38, 7, 17, 27, 6, 16, 26];
+  const LIST = [0, 1, 6, 1, 1, 0, 1, 1, 2, 1, 1, 1, 3, 1, 1, 4, 1, 1, 5];
+
+  test('says what each shot found, in order, and nothing of where', () => {
+    assert.deepEqual(fogShotList(ROWS, HUNT), LIST);
+    assert.deepEqual(fogShotList(COLUMNS, SAME), LIST, 'another fleet, other squares, the same list');
+    assert.equal(fogShotListOk(LIST), true);
+  });
+
+  test('only a finished hunt has one', () => {
+    assert.equal(fogShotList(ROWS, HUNT.slice(0, -1)), null, 'a ship still afloat');
+    assert.equal(fogShotList(ROWS, [...HUNT, 50]), null, 'a shot after the last ship went down');
+    assert.equal(fogShotList(ROWS, [99, 99, ...HUNT.slice(1)]), null, 'a square fired at twice');
+    assert.equal(fogShotList(ROWS, [100, ...HUNT]), null, 'a square off the grid');
+    assert.equal(fogShotList(ROWS, 'A1'), null);
+    assert.equal(fogShotList([[0, 0, 1]], HUNT), null, 'not a fleet');
+  });
+
+  test('a list is one a hunt could have made, whatever the fleet', () => {
+    const perfect = [1, 1, 1, 1, 2, 1, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 6];
+    assert.equal(fogShotListOk(perfect), true, 'seventeen shots, seventeen hits');
+    assert.equal(fogShotListOk([...Array(83).fill(0), ...perfect]), true, 'every square of the grid');
+    const refused = {
+      'not a list': 'AAAA',
+      'no shots': [],
+      'a ship still afloat': perfect.slice(0, -1),
+      'more shots than squares': [...Array(84).fill(0), ...perfect],
+      'a shot after the last ship went down': [...perfect, 0],
+      'a ship sunk twice': [1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 4, 1, 1, 5, 1, 6],
+      'a ship that isn\'t in the fleet': [1, 1, 1, 1, 7, 1, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 6],
+      'the Flagship down on the second shot': [1, 2, 1, 1, 1, 1, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 6],
+      'more hits than the fleet has squares': [1, ...perfect],
+      'too few hits': perfect.slice(1),
+      'half a mark': [1.5, ...perfect.slice(1)],
+    };
+    for (const [why, list] of Object.entries(refused)) assert.equal(fogShotListOk(list), false, why);
+  });
+
+  test('every list it takes can be shot at any fleet, and no other can', () => {
+    const random = seeded(77);
+    const pick = (n) => Math.floor(random() * n);
+    const shuffled = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = pick(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const marks = [...Array(12).fill(1), 2, 3, 4, 5, 6];
+    let taken = 0, refused = 0;
+    for (let round = 0; round < 3000; round++) {
+      // Half are real hunts with two marks swapped, which often still hold; half are any order at all.
+      let list;
+      if (round % 2) {
+        const fleet = fogRandomFleet(random), ships = fogFleetCells(fleet).flat();
+        const water = shuffled(Array.from({ length: 100 }, (_, cell) => cell).filter((cell) => !ships.includes(cell))).slice(0, pick(20));
+        const last = ships.splice(pick(ships.length), 1);
+        list = fogShotList(fleet, [...shuffled([...ships, ...water]), ...last]);
+        assert.ok(list && fogShotListOk(list), 'a real hunt\'s list always holds');
+        const a = pick(list.length), b = pick(list.length);
+        [list[a], list[b]] = [list[b], list[a]];
+      } else {
+        list = shuffled([...marks, ...Array(pick(6)).fill(0)]);
+        if (pick(2)) list.push(list.splice(list.findIndex((mark) => mark >= 2), 1)[0]);   // more of them end on a sinking
+      }
+      const ok = fogShotListOk(list);
+      for (const fleet of [ROWS, fogRandomFleet(random)]) {
+        const shots = shotsFor(fleet, list);
+        assert.equal(shots !== null, ok, JSON.stringify(list));
+        if (shots) assert.deepEqual(fogShotList(fleet, shots), list);
+      }
+      if (ok) taken += 1; else refused += 1;
+    }
+    assert.ok(taken > 500 && refused > 500, `${taken} taken, ${refused} refused`);
+  });
+
+  test('goes into a link as a short code, and comes back out the same', () => {
+    assert.equal(fogShotListCode(LIST), 'BxIJRJZMJv');
+    assert.deepEqual(fogCodeShotList('BxIJRJZMJv'), LIST);
+    assert.equal(fogShotListCode([1, 1, 1, 1, 2, 1, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 6]), 'JJRJZMJp3', 'an odd shot out is padded');
+    const random = seeded(5);
+    for (let round = 0; round < 200; round++) {
+      const fleet = fogRandomFleet(random), ships = fogFleetCells(fleet).flat();
+      const water = Array.from({ length: 100 }, (_, cell) => cell).filter((cell) => !ships.includes(cell)).slice(0, round % 84);
+      const list = fogShotList(fleet, [...water, ...ships]);
+      const code = fogShotListCode(list);
+      assert.match(code, /^[A-Za-z0-9]{9,50}$/);
+      assert.equal(code.length, Math.ceil(list.length / 2));
+      assert.deepEqual(fogCodeShotList(code), list);
+    }
+  });
+
+  test('a code that no hunt could have made is refused', () => {
+    const refused = {
+      'not text': 12, 'nothing': '', 'a ship still afloat': 'BxIJRJZMJ', 'a letter the code doesn\'t use': 'BxIJRJZMJ-',
+      'a mark past the last': 'BxIJRJZMJ4', 'padded in the middle': 'BHIJRJZMJv', 'padded twice': 'BxIJRJZMJv3',
+      'far too long': 'A'.repeat(51), 'no hits': 'A'.repeat(50),
+    };
+    for (const [why, code] of Object.entries(refused)) assert.equal(fogCodeShotList(code), null, why);
+    // Each list has one code: the same shots can't be written two ways.
+    assert.equal(fogCodeShotList('BxIJRJZMJv').length, 19);
+    assert.equal(fogCodeShotList('BxIJRJZMJu'), null, 'an odd list ends in the pad, nothing else');
+  });
+});
 
 describe('rooms', () => {
   let room, errors;

@@ -363,12 +363,12 @@ def test_point_text_points_shares_at_the_share_workers_preview():
     assert point_text(text, site, share=share) == f"const SHARE_URL = '{share}';\nconst SHARE_URLS = 1;"
 
 
-def test_point_preview_points_letterfield_at_a_share_preview_only_when_given_one(site_dir, tmp_path):
-    """As the workflow runs it, with and without a share Preview."""
+def test_point_preview_points_shares_at_a_share_preview_only_when_given_one(site_dir, tmp_path):
+    """As the workflow runs it, with and without a share Preview: Letterfield's finds and Fogbound's hunts."""
     site, share = "https://pr-7-games-preview.example.workers.dev", "https://pr-7-games-share.example.workers.dev"
-    assert "const SHARE_URL = 'https://share.michaelwarkentin.com';" in (site_dir / "letterfield.html").read_text(
-        "utf-8"
-    )
+    pages = ("letterfield.html", "fogbound.html")
+    for page in pages:
+        assert "const SHARE_URL = 'https://share.michaelwarkentin.com';" in (site_dir / page).read_text("utf-8"), page
     for extra, expected in [([], ""), (["--share", share + "/"], share)]:
         preview = tmp_path / f"site{len(extra)}"
         shutil.copytree(site_dir, preview)
@@ -376,9 +376,10 @@ def test_point_preview_points_letterfield_at_a_share_preview_only_when_given_one
             [sys.executable, str(ROOT / "scripts" / "point_preview.py"), str(preview), "--site", site, *extra],
             check=True,
         )
-        text = (preview / "letterfield.html").read_text("utf-8")
-        assert f"const SHARE_URL = '{expected}';" in text
-        assert "share.michaelwarkentin.com" not in text
+        for page in pages:
+            text = (preview / page).read_text("utf-8")
+            assert f"const SHARE_URL = '{expected}';" in text, page
+            assert "share.michaelwarkentin.com" not in text, page
 
 
 def test_point_site_leaves_no_production_url_in_the_preview(site_dir, tmp_path):
