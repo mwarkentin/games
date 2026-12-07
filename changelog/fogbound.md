@@ -2,7 +2,8 @@
 
 - The admirals are in the battle with you. Yours stands by the Fire button
   and theirs by their waters, and each moves in a way of their own: a blink,
-  a flicker of flame, steam off a cup of tea, a butterfly's wings.
+  a flicker of flame, steam off a cup of tea, a butterfly's wings. They
+  stand the same way on the menu and in the list you choose yours from.
 - They talk, too. A hit, a ship going down and a fleet lost each get a word
   from one side or the other, in a speech bubble by the buttons, and every
   admiral has lines of their own. They say them in a voice of their own, a

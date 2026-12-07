@@ -13,6 +13,11 @@ the beat before it and how long faces wait between moves; __fog.say(side,
 moment, index) has one say a line now; __fog.lines(id) is all an admiral can
 say; __fog.cast(mine, theirs) changes who commands each fleet; __fog.spoke()
 is the last line voiced and __fog.voices() how loud each voice is.
+
+They stand the same way on the menu and in the list they're chosen from. In
+#debug those are still, as their art, until banter({ gallery: true }) asks,
+so tests that compare portraits needn't mind them; faces().gallery says how
+they stand: whether the menu's (mine) and the sheet's (pick, list) are moving.
 """
 
 from __future__ import annotations
@@ -251,6 +256,109 @@ def test_each_stands_in_a_way_of_their_own_and_stills_when_nobodys_watching(page
     assert faces(page) == before
     hide_tab(page, False)
     page.wait_for_function("art => document.getElementById('youFace').toDataURL() !== art", arg=still["you"])
+    assert errors == []
+
+
+def test_they_stand_on_the_menu_and_in_the_list_theyre_chosen_from(page: Page, site_url, errors):
+    command_as(page, "emberhand")
+    page.goto(f"{site_url}/fogbound#debug")
+
+    def gallery() -> dict:
+        return faces(page)["gallery"]
+
+    def in_the_list() -> list[str]:
+        return page.locator("#admiralList canvas").evaluate_all("canvases => canvases.map((c) => c.toDataURL())")
+
+    moving = "art => document.getElementById('myPortrait').toDataURL() !== art"
+    # Until a test asks, in #debug, they're their portraits.
+    art = picture(page, "#myPortrait")
+    assert not gallery()["menu"] and gallery()["mine"]["moves"] == []
+    page.click("#admiralBtn")
+    drawn = in_the_list()  # every one of the twenty, as drawn
+    assert len(set(drawn)) == len(ADMIRALS) and picture(page, "#pickPortrait") == art
+    page.click("#admiralDone")
+
+    # On the menu, yours stands as they do in a battle.
+    banter(page, gallery=True, pace=0.05)
+    assert gallery()["menu"] and not gallery()["picker"]
+    page.wait_for_function(moving, arg=art)
+    page.wait_for_function("() => window.__fog.faces().gallery.mine.painted > 3")
+
+    # Open the list: every face in it stands, and the one that's picked, each to a clock of its own.
+    page.click("#admiralBtn")
+    expect(html(page)).to_have_attribute("data-overlay", "admiral")
+    assert gallery()["picker"] and not gallery()["menu"]
+    assert [face["id"] for face in gallery()["list"]] == list(ADMIRALS) and gallery()["pick"]["id"] == "emberhand"
+    page.wait_for_function(
+        "() => { const g = window.__fog.faces().gallery; return g.pick.painted > 3 && g.list.every((face) => face.painted > 3); }"
+    )
+    page.wait_for_function(
+        "drawn => [...document.querySelectorAll('#admiralList canvas')].some((c, i) => c.toDataURL() !== drawn[i])",
+        arg=drawn,
+    )
+    # Not in step: at some moment some of them are mid-move while others stand as they're drawn.
+    page.wait_for_function(
+        """() => {
+          const on = window.__fog.faces().gallery.list.map((face) => face.moves.some(Boolean));
+          return on.some(Boolean) && on.some((moving) => !moving);
+        }"""
+    )
+    assert all(not face["talking"] and face["mouth"] == 0 for face in gallery()["list"])  # nobody talks here
+    # The menu's own, behind the sheet, has gone back to its portrait and stays it.
+    assert picture(page, "#myPortrait") == art
+    # Twenty faces moving write nothing to the page that was there already.
+    assert repeated_no_op_writes(page, seconds=1) == {}
+
+    # The list works as it did while they move: a tap picks, the arrows walk it, Enter picks.
+    kettle = page.get_by_role("button", name="Odalys Kettle of Kettlecombe")
+    kettle.click()
+    expect(kettle).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#admiral [aria-pressed='true']")).to_have_count(1)
+    expect(page.locator("#pickName")).to_have_text("Odalys Kettle")
+    expect(page.locator("#pickPortrait")).to_have_attribute("data-shows", "kettle art")
+    page.wait_for_function(
+        "() => { const pick = window.__fog.faces().gallery.pick; return pick.id === 'kettle' && pick.moves.some(Boolean); }"
+    )
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate("document.activeElement.dataset.admiral") == ADMIRALS[ADMIRALS.index("kettle") + 1]
+    page.keyboard.press("Enter")
+    expect(page.locator("#pickName")).to_have_text("Tibbs Mackerel")
+    kettle.click()
+
+    # Shut, nothing ticks behind it: each is its portrait again, and none is painted while it's shut.
+    page.click("#admiralDone")
+    expect(html(page)).to_have_attribute("data-overlay", "none")
+    assert not gallery()["picker"] and gallery()["menu"]
+    assert in_the_list() == drawn
+    shut = gallery()
+    assert all(face["moves"] == [] for face in shut["list"]) and shut["pick"]["moves"] == []
+    page.wait_for_function(
+        "art => document.getElementById('myPortrait').toDataURL() !== art", arg=drawn[ADMIRALS.index("kettle")]
+    )
+    after = gallery()  # the menu's has moved meanwhile; the sheet's haven't been touched
+    assert [face["painted"] for face in after["list"]] == [face["painted"] for face in shut["list"]]
+    assert after["pick"]["painted"] == shut["pick"]["painted"]
+
+    # With motion reduced nobody moves, on the menu or in the list; nor in a tab nobody's looking at.
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_function(
+        "art => document.getElementById('myPortrait').toDataURL() === art", arg=drawn[ADMIRALS.index("kettle")]
+    )
+    assert not gallery()["menu"]
+    page.click("#admiralBtn")
+    assert not gallery()["picker"] and in_the_list() == drawn
+    still = gallery()
+    assert repeated_no_op_writes(page, seconds=1) == {}
+    assert gallery() == still and in_the_list() == drawn
+    page.emulate_media(reduced_motion="no-preference")
+    page.wait_for_function(
+        "drawn => [...document.querySelectorAll('#admiralList canvas')].some((c, i) => c.toDataURL() !== drawn[i])",
+        arg=drawn,
+    )
+    hide_tab(page, True)
+    assert not gallery()["picker"] and in_the_list() == drawn
+    hide_tab(page, False)
+    assert gallery()["picker"]
     assert errors == []
 
 

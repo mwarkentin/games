@@ -959,6 +959,14 @@ arranged. `tests/test_fogbound_banter.py` checks all of this.
 - **A voice** is `voice`: a pitch, a wave and milliseconds a letter.
   `Sound.speak` plays a line as a blip a letter, with the gaps between words
   left silent, under the Sound switch and quieter than any shot.
+- **Where they're chosen** they stand the same way (`stand` only, nobody
+  talks there): yours on the menu, and in the `admiral` sheet the one picked
+  and all twenty of the list, each to a clock of its own on the one timer.
+  Only where they can be seen: the list's stop when the sheet shuts, and the
+  menu's under any sheet, so nothing ticks behind one. In `#debug` these are
+  still, as their art, so tests that compare portraits needn't mind them,
+  until `__fog.banter({ gallery: true })` asks; `__fog.faces().gallery` says
+  how they stand.
 - In `#debug`, `__fog.faces()` is how each stands, `__fog.says()` the line
   that's up, `__fog.banter({ chat, speech, lead, pace })` the chance a hit
   gets a line, how long one stays up, the beat before it and how long faces

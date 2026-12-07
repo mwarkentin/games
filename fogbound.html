@@ -1044,8 +1044,9 @@ const finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)').mat
 // admirals say in a battle is as it really is, but for the beat before a line
 // (lead): chat is the chance a hit gets one, speech how long one stays up
 // (both null: as they really are), and pace how long their faces wait between
-// moves, beside how long they really do.
-const debug = location.hash === '#debug' ? { think: null, flight: 40, versus: 0, leave: 0, foe: null, chat: null, speech: null, lead: 0, pace: 1 } : null;
+// moves, beside how long they really do. On the menu and in the list
+// they're chosen from they stand still, as their art, unless a test asks (gallery).
+const debug = location.hash === '#debug' ? { think: null, flight: 40, versus: 0, leave: 0, foe: null, chat: null, speech: null, lead: 0, pace: 1, gallery: false } : null;
 
 // Only write what changed (see tests/page_changes.py).
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -2021,6 +2022,7 @@ function layout() {
   $('app').inert = Screen.is('menu') || over || versus;
   $('menu').inert = over;
   if (S.conn && S.conn.hold) S.conn.hold(over || versus || document.hidden || Screen.is('menu'));
+  followFaces();   // the admirals stand only where they can be seen
 }
 
 /* ---------- A game against the computer: the rules, run right here ---------- */
@@ -3746,7 +3748,7 @@ function renderMenu() {
   setText($('levelNote'), `${level.blurb} ${played ? `Won ${record.won}, lost ${record.lost}${record.best ? `, best win ${record.best} shots` : ''}.` : ''}`.trim());
   const mine = myAdmiral();
   setAttr($('admiralBtn'), 'style', `--tint: ${mine.tint}`);
-  portray($('myPortrait'), mine, 'art');
+  if (faceShows(GALLERY.menu, mine)) followFaces();
   portray($('myFlag'), mine, 'flag');
   setText($('myAdmiralName'), mine.name);
   setText($('myNation'), capital(mine.nation));
@@ -3805,18 +3807,20 @@ function renderPicker() {
       const face = b.appendChild(document.createElement('canvas'));
       face.className = 'portrait';
       face.width = face.height = FOG_PORTRAIT;
-      portray(face, admiral, 'art');
+      GALLERY.list.push(newFace(face, 'picker'));
+      faceShows(GALLERY.list.at(-1), admiral);
     }
   }
   const mine = myAdmiral();
   for (const b of list.children) setAttr(b, 'aria-pressed', String(b.dataset.admiral === mine.id));
   setAttr($('pick'), 'style', `--tint: ${mine.tint}`);
-  portray($('pickPortrait'), mine, 'art');
+  faceShows(GALLERY.pick, mine);
   portray($('pickFlag'), mine, 'flag');
   setText($('pickName'), mine.name);
   setText($('pickTitle'), mine.title);
   setText($('pickNation'), capital(mine.nation));
   setText($('pickLine'), `\u201c${mine.line}\u201d`);
+  followFaces();   // the list's faces, and whoever's picked, start to stand
 }
 
 // Both admirals, for the moment before a battle.
@@ -3853,13 +3857,39 @@ function renderAll() {
 // changes and at no other time, and a timer waits for the next change, so
 // nothing runs while they're still. And they are still, as their art, with
 // motion reduced or nobody looking. In #debug, __fog.faces() says how they stand.
+//
+// A face is a canvas and who it shows: which of their standing moves are
+// showing, and when each next changes; the mouth's shape; what's painted.
+const newFace = (canvas, where, more = {}) => ({ canvas, where, who: null, moves: [], mouth: 0, next: 0, shows: '', painted: 0, ...more });
 const FACES = {
-  you: { box: $('youOfficer'), canvas: $('youFace'), who: null, moves: [], mouth: 0, next: 0, shows: '', painted: 0 },
-  them: { box: $('themOfficer'), canvas: $('themFace'), who: null, moves: [], mouth: 0, next: 0, shows: '', painted: 0 },
+  you: newFace($('youFace'), 'battle', { box: $('youOfficer'), side: 'you' }),
+  them: newFace($('themFace'), 'battle', { box: $('themOfficer'), side: 'them' }),
 };
+// They stand the same way where they're chosen, by the same clock: yours on
+// the menu, and in the sheet the one picked and every one of the list
+// (renderPicker makes those). There's no talking there.
+const GALLERY = { menu: newFace($('myPortrait'), 'menu'), pick: newFace($('pickPortrait'), 'picker'), list: [] };
+const everyFace = () => [FACES.you, FACES.them, GALLERY.menu, GALLERY.pick, ...GALLERY.list];
 const MOUTH_MS = 120;
 let faceTimer = 0;
-const facesMove = () => !reduceMotion.matches && !document.hidden && Screen.is('battle', 'ending', 'over');
+// Where faces are moving just now: only where they can be seen. Not behind a
+// sheet, so nothing ticks in a list that's shut, nor on the menu under one.
+function standing() {
+  const awake = !reduceMotion.matches && !document.hidden;
+  const chosen = awake && (!debug || debug.gallery);
+  return {
+    battle: awake && Screen.is('battle', 'ending', 'over'),
+    menu: chosen && Screen.is('menu') && Overlay.is('none') && Board.is('closed'),
+    picker: chosen && Overlay.is('admiral'),
+  };
+}
+// Has a face show an admiral, as their art until the clock moves them. Says whether that's a change.
+function faceShows(face, admiral) {
+  if (face.who === admiral) return false;
+  Object.assign(face, { who: admiral, moves: [], mouth: 0, shows: '' });
+  if (admiral) setAttr(face.canvas, 'data-shows', `${admiral.id} art`);
+  return true;
+}
 // How long a move stays away this time.
 function awayMs(move) {
   const [least, most] = Array.isArray(move.off) ? move.off : [move.off, move.off];
@@ -3873,12 +3903,9 @@ function renderFaces() {
   for (const [side, face] of Object.entries(FACES)) {
     const admiral = who[side];
     setHidden(face.box, !admiral);
-    if (face.who === admiral) continue;
-    Object.assign(face, { who: admiral, moves: [], mouth: 0, shows: '' });
-    if (!admiral) continue;
+    if (!faceShows(face, admiral) || !admiral) continue;
     setAttr(face.box, 'style', `--tint: ${admiral.tint}`);
     setAttr(face.canvas, 'aria-label', side === 'you' ? `Your admiral, ${admiral.name}` : `Their admiral, ${hails(admiral)}`);
-    setAttr(face.canvas, 'data-shows', `${admiral.id} art`);
   }
   if (!Speech.is('none') && !who[Speech.state]) hush();   // nobody talks from an empty deck
   followFaces();
@@ -3886,15 +3913,16 @@ function renderFaces() {
 
 // Moves each face on to where the clock says it is, paints what changed, and
 // waits for whatever changes next. Anything that might start or stop them
-// calls it: a screen, a line begun or done, the tab hidden, motion reduced.
+// calls it: a screen or a sheet (layout), a line begun or done, someone else
+// chosen, the tab hidden, motion reduced.
 function followFaces() {
   clearTimeout(faceTimer);
-  const moving = facesMove(), now = performance.now();
+  const moving = standing(), now = performance.now();
   let wake = Infinity;
-  for (const [side, face] of Object.entries(FACES)) {
+  for (const face of everyFace()) {
     const admiral = face.who;
-    if (!admiral || !moving) {
-      Object.assign(face, { moves: [], mouth: 0 });
+    if (!admiral || !moving[face.where]) {
+      if (face.moves.length || face.mouth) Object.assign(face, { moves: [], mouth: 0 });
       paintFace(face);
       continue;
     }
@@ -3907,7 +3935,7 @@ function followFaces() {
       }
       wake = Math.min(wake, move.until);
     });
-    if (!Speech.is(side)) Object.assign(face, { mouth: 0, next: 0 });
+    if (!face.side || !Speech.is(face.side)) Object.assign(face, { mouth: 0, next: 0 });
     else {
       // The mouth goes round its shapes, the art's own among them, a little unevenly.
       if (now >= face.next) {
@@ -4369,7 +4397,6 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
 }
 // A game against the computer waits while nobody's looking, and the admirals stand still.
 document.addEventListener('visibilitychange', layout);
-document.addEventListener('visibilitychange', followFaces);
 if (reduceMotion.addEventListener) reduceMotion.addEventListener('change', followFaces);
 document.addEventListener('visibilitychange', () => Sea.follow());   // nobody's listening to a hidden tab
 Sea.follow();
@@ -4416,20 +4443,31 @@ if (debug) {
     // The admirals in a battle. faces() is how each stands: who, which of their standing moves are showing,
     // their mouth's shape (0: the art's), how many times they've been painted, and whether they move at all.
     // says() is the line that's up ({ by, admiral, moment, text, then: the moment whoever's next will speak to })
-    // or null. banter({ chat, speech, lead, pace }) sets the chance a hit gets a line, how long a line stays up,
-    // the beat before one and how long faces wait between moves beside how long they really do. say(side, moment,
+    // or null. banter({ chat, speech, lead, pace, gallery }) sets the chance a hit gets a line, how long a line stays up,
+    // the beat before one, how long faces wait between moves beside how long they really do, and whether they
+    // stand on the menu and in the list they're chosen from. say(side, moment,
     // index) has one of them say a line of theirs now, and lines(id) is everything an admiral can say.
     // spoke() is the last line that was voiced, and voices() how loud each admiral's voice is, rendered offline.
-    faces: () => ({
-      moving: facesMove(),
-      ...Object.fromEntries(Object.entries(FACES).map(([side, face]) => [side, face.who && {
-        id: face.who.id, moves: face.moves.map((move) => move.on), mouth: face.mouth, painted: face.painted, talking: Speech.is(side),
-      }])),
-    }),
+    // faces().gallery is the same for where they're chosen: whether the menu's and the sheet's are moving, the
+    // menu's own (mine), the one picked (pick) and the list's, in order. They only move there once
+    // banter({ gallery: true }) asks.
+    faces: () => {
+      const how = (face) => face.who && {
+        id: face.who.id, moves: face.moves.map((move) => move.on), mouth: face.mouth, painted: face.painted, talking: Boolean(face.side) && Speech.is(face.side),
+      };
+      const moving = standing();
+      return {
+        moving: moving.battle, you: how(FACES.you), them: how(FACES.them),
+        gallery: { menu: moving.menu, picker: moving.picker, mine: how(GALLERY.menu), pick: how(GALLERY.pick), list: GALLERY.list.map(how) },
+      };
+    },
     says: () => (Banter.line ? {
       by: Banter.line.side, admiral: Banter.line.admiral.id, moment: Banter.line.moment, text: Banter.line.text, then: Banter.next ? Banter.next.moment : null,
     } : null),
-    banter: (how) => { for (const key of ['chat', 'speech', 'lead', 'pace']) if (key in how) debug[key] = how[key]; },
+    banter: (how) => {
+      for (const key of ['chat', 'speech', 'lead', 'pace', 'gallery']) if (key in how) debug[key] = how[key];
+      followFaces();
+    },
     // cast(mine, theirs) changes who commands each fleet in the game under way, for tests of how any of them looks there.
     cast: (mine, theirs) => {
       if (fogAdmiral(mine)) prefs.admiral = mine;
