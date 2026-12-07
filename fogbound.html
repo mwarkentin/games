@@ -2367,21 +2367,23 @@ function shareUrl() {
 // A phone shares through its share sheet, anything else by copying.
 const sharesBySheet = () => Boolean(navigator.share) && !finePointer;
 const shareWord = () => (sharesBySheet() ? 'Share' : 'Copy to share');
-// What Share hands out for a finished hunt: a line of what it took, its shot
-// list as rows of ten, and a link. The link is the share Worker's page for
-// this day and this list (a dark page asks for a dark card), whose preview is
-// the card and which sends people on to the game; with no share Worker it's
-// the game's own address.
+// What Share hands out for a finished hunt: a line of what it took, and a
+// link. The link is the share Worker's page for this day and this list (a
+// dark page asks for a dark card), whose preview is the card, with the list
+// drawn on it, and which sends people on to the game. With no share Worker
+// the link is the game's own address, which has no card, so the list goes
+// in the words instead, as rows of ten.
 function huntShare(hunt) {
   const list = shotList(hunt), base = shareUrl();
   const date = new Date(dayStart(hunt.day)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const line = `Fogbound, ${date}: fleet sunk in ${shotCount(list.length)}`;
+  if (base) {
+    const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return { text: line, url: `${base}/fogbound/${dark ? 'd/' : ''}${hunt.day}/${fogShotListCode(list)}` };
+  }
   const rows = [];
   for (let at = 0; at < list.length; at += 10) rows.push(list.slice(at, at + 10).map((mark) => SHOT_PICTURE[Math.min(mark, 2)]).join(''));
-  const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  return {
-    text: `Fogbound, ${date}: fleet sunk in ${shotCount(list.length)}\n${rows.join('\n')}`,
-    url: base ? `${base}/fogbound/${dark ? 'd/' : ''}${hunt.day}/${fogShotListCode(list)}` : new URL(location.pathname, location.origin).href,
-  };
+  return { text: `${line}\n${rows.join('\n')}`, url: new URL(location.pathname, location.origin).href };
 }
 function shareNote(el, text) {
   setText(el, text);

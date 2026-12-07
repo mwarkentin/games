@@ -200,8 +200,10 @@ shared as a picture of its chart: that would show the next player where the
 ships are. What it shares is its shot list: what each shot found, in the
 order they were fired (open water, a hit, or the hit that sank a ship), and
 nothing of where. With `SHARE_URL` set in `fogbound.html`, Share on a sunk
-daily fleet hands out a line of what it took, the list as rows of pictures,
-and this Worker's page for the hunt:
+daily fleet hands out a line of what it took and this Worker's page for the
+hunt, whose card is the only place the list goes (without `SHARE_URL` the
+game sends the list itself, as rows of pictures, since its own link has no
+card):
 
 ```
 GET /fogbound/<day>/<code>       a page whose og:image is the hunt's card;

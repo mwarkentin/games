@@ -2,9 +2,11 @@
 
 A finished hunt shows its shot list, what each shot found in the order they
 were fired and nothing of where, on the menu and on the leaderboard. Share
-sends a line of what it took, the list as rows of pictures and a link to the
-share Worker's page for that day and that list (share/src/hunt.js), whose
-link preview is a card of it.
+sends a line of what it took and a link to the share Worker's page for that
+day and that list (share/src/hunt.js), whose link preview is a card of it:
+the card carries the list, so the words don't. Only with no share Worker,
+where the link is the game's own and has no card, does the list go in the
+words, as rows of pictures.
 
 ?share=<url> stands in for SHARE_URL, as it does for Letterfield. #debug's
 window.__fog has two hooks for this: shotList() is the finished hunt's list,
@@ -42,7 +44,7 @@ def code_of(found: list[int]) -> str:
 
 
 def rows(found: list[int]) -> str:
-    """The list as Share's words draw it: a picture a shot, ten to a row."""
+    """The list as Share's words draw it where no card can: a picture a shot, ten to a row."""
     pictures = [PICTURES[min(mark, 2)] for mark in found]
     return "\n".join("".join(pictures[at : at + 10]) for at in range(0, len(pictures), 10))
 
@@ -108,14 +110,15 @@ def test_a_sunk_fleets_shot_list_is_on_the_leaderboard_and_the_menu(page: Page, 
     assert errors == []
 
 
-def test_share_copies_what_the_hunt_took_its_shot_list_and_a_link(page: Page, site_url, errors):
+def test_share_copies_what_the_hunt_took_and_a_link_to_its_card(page: Page, site_url, errors):
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     open_game(page, site_url, FakeLeaderboard(), query=f"&share={SHARE}/")
     found = marks(fleet(page), sunk(page, misses=6))
     link = f"{SHARE}/fogbound/{DAY}/{code_of(found)}"
-    text = f"Fogbound, Jan 14: fleet sunk in 23 shots\n{rows(found)}"
-    assert rows(found) == "🌊🌊🌊🌊🌊🌊💥💥💥💥\n⚓💥💥💥⚓💥💥⚓💥💥\n⚓💥⚓"
+    # One line and the link: the link's card draws the list, so the words don't repeat it.
+    text = "Fogbound, Jan 14: fleet sunk in 23 shots"
     assert shared(page) == {"text": text, "url": link}
+    assert not any(picture in shared(page)["text"] for picture in PICTURES)
 
     # With a mouse there's no share sheet to open, so the button says what it does.
     expect(page.locator("#dailyShareBtn")).to_have_text("Copy to share")
@@ -158,12 +161,17 @@ def test_the_link_is_the_share_workers_or_the_games_own_without_one(page: Page, 
     # As the site is built, shares go to the share Worker.
     open_game(page, site_url, FakeLeaderboard())
     found = marks(fleet(page), sunk(page))
-    assert shared(page)["url"] == f"https://share.michaelwarkentin.com/fogbound/{DAY}/{code_of(found)}"
+    assert shared(page) == {
+        "text": "Fogbound, Jan 14: fleet sunk in 20 shots",
+        "url": f"https://share.michaelwarkentin.com/fogbound/{DAY}/{code_of(found)}",
+    }
 
-    # With none (a preview that has no share Worker of its own), the link is the game.
+    # With none (a preview that has no share Worker of its own), the link is the game, which has no
+    # card to draw the list: so it goes in the words, ten shots to a row.
     page.unroute_all()
     open_game(page, site_url)
     assert page.evaluate("window.__fog.shotList()") == found  # the hunt was kept
+    assert rows(found) == "🌊🌊🌊💥💥💥💥⚓💥💥\n💥⚓💥💥⚓💥💥⚓💥⚓"
     assert shared(page) == {
         "text": f"Fogbound, Jan 14: fleet sunk in 20 shots\n{rows(found)}",
         "url": f"{site_url}/fogbound",
@@ -171,7 +179,10 @@ def test_the_link_is_the_share_workers_or_the_games_own_without_one(page: Page, 
     # ?share= is a web address or nothing.
     page.goto(f"{site_url}/fogbound?day={DAY}&share=javascript:alert(1)#debug")
     expect(html(page)).to_have_attribute("data-screen", "menu")
-    assert shared(page)["url"] == f"{site_url}/fogbound"
+    assert shared(page) == {
+        "text": f"Fogbound, Jan 14: fleet sunk in 20 shots\n{rows(found)}",
+        "url": f"{site_url}/fogbound",
+    }
     assert errors == []
 
 
@@ -193,7 +204,7 @@ def test_a_phone_shares_through_its_share_sheet(page: Page, site_url, errors):
     found = marks(fleet(page), sunk(page, misses=6))
     handed = {
         "title": "Fogbound",
-        "text": f"Fogbound, Jan 14: fleet sunk in 23 shots\n{rows(found)}",
+        "text": "Fogbound, Jan 14: fleet sunk in 23 shots",
         "url": f"{SHARE}/fogbound/{DAY}/{code_of(found)}",
     }
 
