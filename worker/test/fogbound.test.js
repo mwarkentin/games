@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 
+import { FOG_ADMIRALS, FOG_FLAG, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogRandomAdmiral } from '../../js/fogbound/admirals.js';
 import { fogCellName, fogRandomFleet, fogShipCells } from '../../js/fogbound/core.js';
 import {
   EMOTE_MS, EXPIRE_MS, FOG, FogboundRoom, MAX_SOCKETS, ROOM_MESSAGES, ROOM_MOVES, fogBoard, fogFire, fogFleetCells,
@@ -34,6 +35,85 @@ const ROWS = [[0, 0, 1], [1, 0, 1], [2, 0, 1], [3, 0, 1], [4, 0, 1]];
 // COLUMNS stands down the right: J1-J5, I1-I4, H1-H3, G1-G3, F1-F2.
 const COLUMNS = [[0, 9, 0], [0, 8, 0], [0, 7, 0], [0, 6, 0], [0, 5, 0]];
 const squares = (ships) => fogFleetCells(ships).flat();
+
+describe('the admirals', () => {
+  test('each has an id, a name and a nation that nobody else has', () => {
+    assert.ok(FOG_ADMIRALS.length >= 20);
+    for (const key of ['id', 'name', 'title', 'nation', 'tint', 'line']) {
+      const values = FOG_ADMIRALS.map((admiral) => admiral[key]);
+      assert.ok(values.every((value) => typeof value === 'string' && value.length > 0), key);
+      assert.equal(new Set(values).size, values.length, `${key}: no two the same`);
+    }
+    for (const admiral of FOG_ADMIRALS) {
+      assert.match(admiral.id, /^[a-z]{3,16}$/, admiral.id);
+      assert.match(admiral.tint, /^#[0-9a-f]{6}$/, admiral.id);
+      assert.equal(fogAdmiral(admiral.id), admiral);
+    }
+    for (const unknown of ['nobody', '', null, undefined, 3, 'constructor', '__proto__']) assert.equal(fogAdmiral(unknown), null);
+  });
+
+  test('ids stay as they are, and new admirals go at the end', () => {
+    assert.deepEqual(FOG_ADMIRALS.slice(0, 20).map((admiral) => admiral.id), [
+      'vane', 'pomfret', 'ironjaw', 'pearl', 'emberhand', 'frostlantern', 'barnacle', 'hollow',
+      'gullwright', 'plumduff', 'gup', 'gloam', 'kettle', 'mackerel', 'vainglory', 'rustbeard', 'driftwood', 'seaglass', 'brackish', 'maelstrom',
+    ]);
+  });
+
+  test('a portrait and a flag are whole pictures, in inks the admiral has', () => {
+    const [flagWidth, flagHeight] = FOG_FLAG;
+    const pictures = new Set();
+    for (const { id, inks, art, flag } of FOG_ADMIRALS) {
+      for (const [letter, ink] of Object.entries(inks)) {
+        assert.match(letter, /^[A-Za-z]$/, `${id}: ${letter}`);
+        assert.match(ink, /^#[0-9a-f]{6}$/, `${id}: ${letter}`);
+      }
+      const whole = (rows, width, height, what) => {
+        assert.equal(rows.length, height, `${id}'s ${what} is ${height} rows`);
+        for (const row of rows) {
+          assert.equal(row.length, width, `${id}'s ${what} is ${width} wide`);
+          for (const letter of row) assert.ok(letter === '.' || Object.hasOwn(inks, letter), `${id}'s ${what} uses ${letter}`);
+        }
+      };
+      whole(art, FOG_PORTRAIT, FOG_PORTRAIT, 'portrait');
+      whole(flag, flagWidth, flagHeight, 'flag');
+      const used = new Set([...art, ...flag].join(''));
+      for (const letter of Object.keys(inks)) assert.ok(used.has(letter), `${id} uses ink ${letter}`);
+      // A portrait is a face, not a smudge: most of the square, in a good few colours.
+      const painted = art.join('').replaceAll('.', '').length;
+      assert.ok(painted > FOG_PORTRAIT * FOG_PORTRAIT * 0.4, `${id}'s portrait fills ${painted} pixels`);
+      assert.ok(new Set(art.join('')).size >= 12, `${id}'s portrait has colours`);
+      pictures.add(art.join('')).add(flag.join(''));
+    }
+    assert.equal(pictures.size, FOG_ADMIRALS.length * 2, 'and no two pictures are the same');
+  });
+
+  test("a day's fleet has one admiral, the same for everyone", () => {
+    assert.equal(fogDailyAdmiral('2026-12-07'), fogDailyAdmiral('2026-12-07'));
+    assert.equal(fogDailyAdmiral('2026-12-07').id, 'vainglory', "who it is doesn't change for a day gone by");
+    assert.equal(fogDailyAdmiral('2026-12-06').id, 'vane');
+    const days = new Map();
+    for (let i = 0; i < 365; i++) {
+      const { id } = fogDailyAdmiral(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+      days.set(id, (days.get(id) || 0) + 1);
+    }
+    assert.equal(days.size, FOG_ADMIRALS.length, 'and everyone gets their days');
+    const fair = 365 / FOG_ADMIRALS.length;
+    for (const [id, count] of days) assert.ok(count > fair / 2 && count < fair * 2, `${id} has ${count} days of the year`);
+  });
+
+  test('an admiral picked at random is never the one across the water', () => {
+    const random = seeded(7);
+    const seen = new Set();
+    for (let i = 0; i < 400; i++) {
+      const admiral = fogRandomAdmiral('pearl', random);
+      assert.notEqual(admiral.id, 'pearl');
+      seen.add(admiral.id);
+    }
+    assert.equal(seen.size, FOG_ADMIRALS.length - 1, 'and it can be any of the others');
+    assert.ok(fogRandomAdmiral(null, () => 0.999999));
+    assert.ok(fogRandomAdmiral('nobody', () => 0));
+  });
+});
 
 describe('the rules', () => {
   test('a fleet is five ships covering seventeen squares', () => {
@@ -163,10 +243,10 @@ function newRoom(state = fakeState()) {
 const token = (name) => `token-${name}-0123456789`;
 const say = (room, ws, message) => room.webSocketMessage(ws, JSON.stringify(message));
 
-async function join(room, name) {
+async function join(room, name, admiral = undefined) {
   const ws = new FakeSocket();
   room.connect(ws);
-  await say(room, ws, { t: 'hello', token: token(name) });
+  await say(room, ws, { t: 'hello', token: token(name), admiral });
   return ws;
 }
 
@@ -227,7 +307,7 @@ describe('rooms', () => {
   test('two players take the two seats, and each hears about the other', async () => {
     const dana = await join(room, 'dana');
     assert.deepEqual(dana.last('state').seats, [
-      { taken: true, online: true, ready: false }, { taken: false, online: false, ready: false },
+      { taken: true, online: true, ready: false, admiral: null }, { taken: false, online: false, ready: false, admiral: null },
     ]);
     const bob = await join(room, 'bob');
     const state = bob.last('state');
@@ -259,6 +339,44 @@ describe('rooms', () => {
     assert.equal(room.info().players, 1);
     await say(room, new FakeSocket(), { t: 'hello', token: 'short' });
     assert.equal(room.info().players, 1, 'and a token must look like one');
+  });
+
+  test('each player is told the admiral the other commands as', async () => {
+    const admirals = (ws) => ws.last('state').seats.map((seat) => seat.admiral);
+    const dana = await join(room, 'dana', 'pearl');
+    assert.deepEqual(admirals(dana), ['pearl', null], 'an empty seat has none');
+    const bob = await join(room, 'bob', 'ironjaw');
+    assert.deepEqual(admirals(dana), ['pearl', 'ironjaw']);
+    assert.deepEqual(admirals(bob), ['pearl', 'ironjaw']);
+
+    // Coming back says it again, and it can have changed; saying nothing keeps it.
+    await join(room, 'bob', 'hollow');
+    assert.deepEqual(admirals(dana), ['pearl', 'hollow']);
+    await join(room, 'bob');
+    assert.deepEqual(admirals(dana), ['pearl', 'hollow']);
+
+    // It's kept from one game to the next, and by a room woken from hibernation.
+    await say(room, dana, { t: 'place', ships: ROWS });
+    await say(room, bob, { t: 'place', ships: COLUMNS });
+    await say(room, dana, { t: 'leave' });
+    await say(room, bob, { t: 'again' });
+    assert.deepEqual(admirals(bob), [null, 'hollow'], "and a seat that's left takes its admiral with it");
+    const woken = newRoom(room.state);
+    const eve = await join(woken, 'eve', 'vane');
+    assert.deepEqual(admirals(eve), ['vane', 'hollow']);
+  });
+
+  test("an admiral the room doesn't know counts as none", async () => {
+    for (const bad of ['nobody', 'Pearl', '', 7, null, ['pearl'], { id: 'pearl' }, 'constructor', '__proto__', 'x'.repeat(300)]) {
+      const fresh = await openRoom();
+      const ws = await join(fresh, 'dana', bad);
+      assert.equal(ws.last('state').you, 0, `${JSON.stringify(bad)} still takes a seat`);
+      assert.equal(ws.last('state').seats[0].admiral, null, JSON.stringify(bad));
+    }
+    // A seat saved before rooms knew of admirals has none either.
+    room.room.seats[0] = { token: token('old'), fleet: null };
+    const old = await join(room, 'old');
+    assert.deepEqual(old.last('state').seats.map((seat) => seat.admiral), [null, null]);
   });
 
   test('a fleet is set, taken back and set again, and only a real fleet counts', async () => {
@@ -442,7 +560,7 @@ describe('rooms', () => {
     await say(room, bob, { t: 'place', ships: COLUMNS });
     await say(room, bob, { t: 'leave' });
     assert.deepEqual(dana.last('state').seats, [
-      { taken: true, online: true, ready: false }, { taken: false, online: false, ready: false },
+      { taken: true, online: true, ready: false, admiral: null }, { taken: false, online: false, ready: false, admiral: null },
     ]);
     const carol = await join(room, 'carol');
     assert.equal(carol.last('state').you, 1);

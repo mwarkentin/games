@@ -503,6 +503,174 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
 .rules { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
 .fleet-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; font-size: 15px; }
 .fleet-list i { display: block; height: 10px; border-radius: 6px 3px 3px 6px; background: var(--hull); }
+
+/* ---------- admirals: who commands each fleet, in pixels ---------- */
+.portrait, .flag { display: block; flex: none; image-rendering: crisp-edges; image-rendering: pixelated; }
+.flag { width: 22px; height: 15px; }
+.whose { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.nation { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-soft); }
+/* On the menu: yours, and the way to choose another. */
+.admiral-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 14px 8px 8px; border-radius: 16px;
+  background: var(--panel); border: 1.5px solid var(--panel-edge); text-align: left;
+}
+.admiral-card .portrait { width: 72px; height: 72px; border-radius: 10px; background: var(--tint, var(--fog)); }
+.admiral-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.admiral-who small { font-size: 13px; color: var(--ink-soft); }
+.admiral-who b { font: 700 24px/1 var(--font-display); letter-spacing: 0.03em; text-transform: uppercase; }
+.admiral-change {
+  flex: none; font: 700 16px/1 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase;
+  text-decoration: underline; color: var(--ink-soft);
+}
+/* The sheet they're chosen from: five to a row, each face at a whole number of screen pixels to its own. */
+#admiral .card { --thumb: 48px; max-width: calc(5 * (var(--thumb) + 6px) + 91px); }
+.pick { display: flex; align-items: center; gap: 14px; }
+.pick .portrait { width: 120px; height: 120px; border-radius: 14px; background: var(--tint, var(--fog)); }
+.pick-who { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.pick-who b { font: 700 27px/0.95 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.pick-who i { font: 600 16px/1.1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.pick-line { min-height: 2.8em; font-size: 15px; }
+.admiral-list {
+  display: grid; grid-template-columns: repeat(5, calc(var(--thumb) + 6px)); justify-content: space-between; gap: 8px 2px;
+}
+.admiral-list button {
+  display: block; padding: 0; overflow: hidden; border-radius: 10px; border: 3px solid transparent; background: var(--tint, var(--fog));
+}
+.admiral-list button[aria-pressed="true"] { border-color: var(--lamp); box-shadow: 0 0 0 2px var(--lamp-edge); }
+.admiral-list .portrait { width: var(--thumb); height: var(--thumb); }
+/* The narrowest phones give the list more of the sheet, and four to a row. */
+@media (max-width: 374px) {
+  #admiral .card { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 344px) {
+  .admiral-list { grid-template-columns: repeat(4, calc(var(--thumb) + 6px)); }
+}
+/* Room for bigger faces: half as big again where two screen pixels make one of ours, twice as big wherever it fits. */
+@media (min-width: 500px) and (min-height: 760px) and (min-resolution: 1.5dppx) {
+  #admiral .card { --thumb: 72px; }
+}
+@media (min-width: 640px) and (min-height: 880px) {
+  #admiral .card { --thumb: 96px; }
+}
+/* A screen with a pixel to a pixel shows them at a whole number of its own. */
+@media (max-resolution: 1.4dppx) {
+  .admiral-card .portrait { width: 96px; height: 96px; }
+  .pick .portrait { width: 144px; height: 144px; }
+}
+/* A short screen shows yours smaller, and keeps the whole list on it. */
+@media (max-height: 700px) {
+  .pick .portrait { width: 96px; height: 96px; }
+}
+
+/* ---------- versus: the two admirals, face to face as a battle begins ---------- */
+.versus {
+  position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #0a1014; color: #fff; cursor: pointer;
+  user-select: none; -webkit-user-select: none;
+}
+.versus:focus { outline: none; }
+.vs-side {
+  position: absolute; inset: 0; display: grid; gap: 10px 14px; background-color: var(--tint, #26404c);
+  background-image: linear-gradient(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.14)), repeating-linear-gradient(-23deg, rgba(255, 255, 255, 0.1) 0 5px, transparent 5px 26px);
+}
+.vs-side .portrait { grid-area: face; }
+.vs-plate { grid-area: plate; }
+.vs-line { grid-area: line; }
+.vs-you {
+  clip-path: polygon(0 0, 100% 0, 100% 41%, 0 57%);
+  grid-template: "face plate" auto "line line" auto / auto 1fr; align-content: start;
+  padding: max(28px, calc(env(safe-area-inset-top, 0px) + 12px), 5vh) 16px 0 max(16px, env(safe-area-inset-left, 0px));
+}
+.vs-them {
+  clip-path: polygon(100% 43%, 100% 100%, 0 100%, 0 59%);
+  grid-template: "line line" auto "plate face" auto / 1fr auto; align-content: end; text-align: right;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) max(28px, calc(env(safe-area-inset-bottom, 0px) + 12px), 5vh) 16px;
+}
+.versus .portrait { width: 144px; height: 144px; filter: drop-shadow(5px 5px 0 rgba(0, 0, 0, 0.3)); }
+/* Theirs is turned to face yours, and its shadow with it. */
+.vs-them .portrait { scale: -1 1; filter: drop-shadow(-5px 5px 0 rgba(0, 0, 0, 0.3)); }
+/* The plate is as wide as the room beside the portrait, and the name is set to fit the longest of them in it. */
+.vs-plate {
+  container-type: inline-size; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding-top: 6px;
+}
+.vs-them .vs-plate { align-items: flex-end; justify-content: flex-end; padding: 0 0 6px; }
+.vs-role {
+  padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.38);
+  font: 700 14px/1 var(--font-display); letter-spacing: 0.12em; text-transform: uppercase;
+}
+.vs-name {
+  font: 700 28px/0.92 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase;
+  font-size: min(34px, calc(100cqw / 6.1));
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); overflow-wrap: anywhere;
+}
+.vs-title { font: 600 17px/1.1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.vs-nation { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.vs-line { margin: 0; max-width: 30ch; font-size: 16px; line-height: 1.3; font-style: italic; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3); }
+.vs-them .vs-line { justify-self: end; }
+.vs-mark {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -9deg; pointer-events: none;
+  font: italic 700 104px/1 var(--font-display); color: var(--lamp);
+  text-shadow: 3px 3px 0 #0a1014, -3px 3px 0 #0a1014, 3px -3px 0 #0a1014, -3px -3px 0 #0a1014, 0 7px 0 #0a1014;
+}
+/* A short screen keeps the faces and lets the talk go. */
+@media (orientation: portrait) and (max-height: 600px) {
+  .vs-line { display: none; }
+  .vs-mark { font-size: 84px; }
+}
+/* A tall one has room for bigger faces. */
+@media (orientation: portrait) and (min-height: 760px) and (max-width: 759px) {
+  .versus .portrait { width: 192px; height: 192px; }
+  .vs-you { padding-top: max(calc(env(safe-area-inset-top, 0px) + 12px), 7vh); }
+  .vs-them { padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) + 12px), 7vh); }
+  .vs-line { font-size: 17px; }
+}
+/* Side by side where there's the width for it. */
+@media (min-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  .vs-you, .vs-them {
+    grid-template: "face" auto "plate" auto "line" auto / 100%; align-content: center; justify-items: center; text-align: center;
+  }
+  .vs-you { clip-path: polygon(0 0, 56% 0, 44% 100%, 0 100%); padding: 0 56% 0 max(12px, env(safe-area-inset-left, 0px)); }
+  .vs-them { clip-path: polygon(57% 0, 100% 0, 100% 100%, 45% 100%); padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 56%; }
+  .vs-plate, .vs-them .vs-plate { width: 100%; align-items: center; padding: 0; }
+  .vs-them .vs-line { justify-self: center; }
+  .versus .portrait { width: 192px; height: 192px; }
+  .vs-name { font-size: min(44px, calc(100cqw / 8.2)); }
+  .vs-mark { font-size: 150px; }
+}
+@media (min-width: 1000px) and (min-height: 700px) {
+  .vs-you, .vs-them { row-gap: 14px; }
+  .versus .portrait { width: 288px; height: 288px; filter: drop-shadow(8px 8px 0 rgba(0, 0, 0, 0.3)); }
+  .vs-them .portrait { filter: drop-shadow(-8px 8px 0 rgba(0, 0, 0, 0.3)); }
+  .versus .flag { width: 44px; height: 30px; }
+  .vs-plate { gap: 8px; }
+  .vs-role { font-size: 18px; }
+  .vs-name { font-size: min(64px, calc(100cqw / 8.2)); }
+  .vs-title { font-size: 26px; }
+  .vs-nation { gap: 10px; font-size: 19px; }
+  .vs-line { font-size: 21px; }
+  .vs-mark { font-size: 200px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .versus .portrait { width: 144px; height: 144px; }
+  .vs-name { font-size: min(30px, calc(100cqw / 8.2)); }
+  .vs-line { display: none; }
+  .vs-mark { font-size: 96px; }
+}
+@keyframes vs-in-you { from { transform: translate(-100%, -12%); } }
+@keyframes vs-in-them { from { transform: translate(100%, 12%); } }
+@keyframes vs-out-you { to { transform: translate(-100%, -12%); } }
+@keyframes vs-out-them { to { transform: translate(100%, 12%); } }
+@keyframes vs-slam { 0% { scale: 3.4; opacity: 0; } 55% { scale: 0.84; opacity: 1; } 78% { scale: 1.1; } 100% { scale: 1; } }
+@keyframes vs-out-mark { to { scale: 2.2; opacity: 0; } }
+html[data-versus="showing"] .vs-you { animation: vs-in-you 0.36s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+html[data-versus="showing"] .vs-them { animation: vs-in-them 0.36s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+html[data-versus="showing"] .vs-mark { animation: vs-slam 0.42s 0.26s ease-out backwards; }
+html[data-versus="leaving"] .versus { background: transparent; pointer-events: none; }
+html[data-versus="leaving"] .vs-you { animation: vs-out-you 0.28s ease-in forwards; }
+html[data-versus="leaving"] .vs-them { animation: vs-out-them 0.28s ease-in forwards; }
+html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .versus .vs-side, .versus .vs-mark { animation: none !important; }
+}
 </style>
 </head>
 <body>
@@ -528,7 +696,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
   <div class="conn-note" id="connNote" hidden></div>
   <main class="sea" id="sea">
     <section class="waters theirs" aria-labelledby="theirTitle">
-      <h2><span id="theirTitle">Their waters</span><span class="tally" id="theirTally" role="img"></span></h2>
+      <h2><span class="whose"><canvas class="flag" id="theirFlag" width="22" height="15" role="img" hidden></canvas><span id="theirTitle">Their waters</span></span><span class="tally" id="theirTally" role="img"></span></h2>
       <div class="board target" id="targetBoard"></div>
     </section>
     <div class="lower">
@@ -538,7 +706,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
         <p class="fine" id="huntSunk"></p>
       </section>
       <section class="waters mine" aria-labelledby="myTitle">
-        <h2><span id="myTitle">Your waters</span><span class="tally" id="myTally" role="img"></span></h2>
+        <h2><span class="whose"><canvas class="flag" id="mineFlag" width="22" height="15" aria-hidden="true"></canvas><span id="myTitle">Your waters</span></span><span class="tally" id="myTally" role="img"></span></h2>
         <div class="board fleet" id="fleetBoard"></div>
       </section>
       <div class="actions" id="actions">
@@ -557,12 +725,45 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
 </div>
 <div class="fx" id="fx" aria-hidden="true"></div>
 
+<div class="versus" id="versus" hidden tabindex="-1" role="dialog" aria-modal="true" aria-label="">
+  <div class="vs-side vs-you" id="vsYou">
+    <canvas class="portrait" width="48" height="48" aria-hidden="true"></canvas>
+    <div class="vs-plate">
+      <span class="vs-role"></span>
+      <b class="vs-name"></b>
+      <span class="vs-title"></span>
+      <span class="vs-nation"><canvas class="flag" width="22" height="15" aria-hidden="true"></canvas><span></span></span>
+    </div>
+    <p class="vs-line"></p>
+  </div>
+  <div class="vs-side vs-them" id="vsThem">
+    <canvas class="portrait" width="48" height="48" aria-hidden="true"></canvas>
+    <div class="vs-plate">
+      <span class="vs-role"></span>
+      <b class="vs-name"></b>
+      <span class="vs-title"></span>
+      <span class="vs-nation"><canvas class="flag" width="22" height="15" aria-hidden="true"></canvas><span></span></span>
+    </div>
+    <p class="vs-line"></p>
+  </div>
+  <div class="vs-mark" aria-hidden="true">VS</div>
+</div>
+
 <div class="layer" id="menu">
   <div class="card">
     <div>
       <div class="title">Fog<span>bound</span></div>
       <p class="tagline">Two fleets, lost in the fog. Call a square and see what's out there.</p>
     </div>
+    <button class="admiral-card" id="admiralBtn" type="button" aria-haspopup="dialog">
+      <canvas class="portrait" id="myPortrait" width="48" height="48" aria-hidden="true"></canvas>
+      <span class="admiral-who">
+        <small>Your admiral</small>
+        <b id="myAdmiralName"></b>
+        <span class="nation"><canvas class="flag" id="myFlag" width="22" height="15" aria-hidden="true"></canvas><span id="myNation"></span></span>
+      </span>
+      <span class="admiral-change">Change</span>
+    </button>
     <button class="btn primary" id="continueBtn" type="button" hidden>Continue</button>
     <div class="group">
       <h2>Play the computer</h2>
@@ -612,6 +813,24 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
     <button class="btn" id="inviteBtn" type="button" hidden>Invite a friend</button>
     <button class="btn" id="leaveBtn" type="button">Leave game</button>
     <p class="fine" id="leaveNote"></p>
+  </div>
+</div>
+
+<div class="layer sheet" id="admiral" hidden role="dialog" aria-modal="true" aria-labelledby="admiralTitle">
+  <div class="card">
+    <h2 id="admiralTitle">Choose your admiral</h2>
+    <div class="pick" id="pick">
+      <canvas class="portrait" id="pickPortrait" width="48" height="48" aria-hidden="true"></canvas>
+      <div class="pick-who" aria-live="polite">
+        <b id="pickName"></b>
+        <i id="pickTitle"></i>
+        <span class="nation"><canvas class="flag" id="pickFlag" width="22" height="15" aria-hidden="true"></canvas><span id="pickNation"></span></span>
+      </div>
+    </div>
+    <p class="pick-line" id="pickLine"></p>
+    <div class="admiral-list" id="admiralList" role="group" aria-label="Admirals"></div>
+    <p class="fine">Your admiral commands your fleet in every battle. Who you'll face is up to the fog.</p>
+    <button class="btn primary" id="admiralDone" type="button">Done</button>
   </div>
 </div>
 
@@ -690,6 +909,7 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
 <p class="emote-says" id="emoteSays" role="status" aria-live="polite"></p>
 
 <script type="module">
+import { FOG_ADMIRALS, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogRandomAdmiral } from './js/fogbound/admirals.js';
 import { FOG, fogBoard, fogCellName, fogFire, fogFleetCells, fogRandomFleet, fogSeen, fogShipCells } from './js/fogbound/core.js';
 
 // The leaderboard Worker, which runs the rooms friends play in (worker/src/fogbound.js).
@@ -710,8 +930,10 @@ const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-mot
 const fx = $('fx');   // where shots fly and land (see "A shot in the air")
 const finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)').matches : false;
 // #debug gives tests their hooks (window.__fog, at the end). There a shot is in
-// the air for a blink, unless a test says how long.
-const debug = location.hash === '#debug' ? { think: null, flight: 40 } : null;
+// the air for a blink, unless a test says how long, and a battle begins
+// without its admirals coming face to face (versus), unless a test says for
+// how long they do. foe: who commands the computer's next fleet.
+const debug = location.hash === '#debug' ? { think: null, flight: 40, versus: 0, leave: 0, foe: null } : null;
 
 // Only write what changed (see tests/page_changes.py).
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -775,7 +997,7 @@ const LEVELS = [
 ];
 const levelOf = (id) => LEVELS.find((l) => l.id === id) || LEVELS[1];
 
-const prefs = Object.assign({ level: 'captain', sound: true, quick: null }, store.get(PREFS_KEY, {}));
+const prefs = Object.assign({ level: 'captain', sound: true, quick: null, admiral: null }, store.get(PREFS_KEY, {}));
 if (!LEVELS.some((l) => l.id === prefs.level)) prefs.level = 'captain';
 // One tap fires with a mouse, where a click lands where it's meant to. On a
 // touch screen a tap aims, and a second tap or the Fire button fires.
@@ -1135,6 +1357,43 @@ const shotsFired = () => S.outgoing.filter(Boolean).length;
 const hitsMade = () => S.outgoing.filter((v) => v === 2).length;
 const foe = () => (solo() ? 'The computer' : 'Your friend');
 
+/* ---------- Admirals: who commands each fleet ---------- */
+// Yours is the one you chose on the menu (the first of them, until you
+// choose). Theirs is whoever the room says: a friend's own choice, the one a
+// game against the computer drew, or a day's fleet's. A friend whose page or
+// room says nothing gets one by the room's code, the same every time.
+const myAdmiral = () => fogAdmiral(prefs.admiral) || FOG_ADMIRALS[0];
+function theirAdmiral() {
+  const seat = S.seats[them()];
+  if (!seat || !seat.taken) return null;
+  const named = fogAdmiral(seat.admiral);
+  if (named) return named;
+  const others = FOG_ADMIRALS.filter((admiral) => admiral !== myAdmiral());
+  let sum = 0;
+  for (const letter of S.code || '') sum += letter.codePointAt(0);
+  return others[sum % others.length];
+}
+// Who the computer's next fleet sails under: anyone but your own.
+const drawAdmiral = () => (debug && fogAdmiral(debug.foe) ? debug.foe : fogRandomAdmiral(myAdmiral().id).id);
+const hails = (admiral) => `${admiral.name} of ${admiral.nation}`;
+// Paints one of an admiral's pictures (its art or its flag) a pixel a
+// letter, unless that's what the canvas shows already.
+function portray(canvas, admiral, what) {
+  const shows = admiral ? `${admiral.id} ${what}` : '';
+  if (canvas.dataset.shows === shows) return;
+  canvas.dataset.shows = shows;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!admiral) return;
+  admiral[what].forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === '.') continue;
+      ctx.fillStyle = admiral.inks[row[x]];
+      ctx.fillRect(x, y, 1, 1);
+    }
+  });
+}
+
 /* ---------- Screens, and what's open over them ---------- */
 // menu, then placing (arranging your fleet), battle, ending (the last shot
 // has landed, and has its moment) and over, where both fleets show. A room
@@ -1147,13 +1406,52 @@ const Screen = machine('screen', {
   over: ['placing', 'menu'],
 }, 'menu', { onMove: showScreen });
 
-// One sheet at a time over the game: the in-game menu, the rules, or a room's invite.
+// One sheet at a time over the game: the in-game menu, the rules, a room's
+// invite, or, from the menu, the admirals to choose from.
 const Overlay = machine('overlay', {
-  none: ['pause', 'help', 'invite'],
+  none: ['pause', 'help', 'invite', 'admiral'],
   pause: ['none', 'help', 'invite'],
   help: ['none'],
   invite: ['none'],
+  admiral: ['none'],
 }, 'none', { onMove: showOverlay });
+
+// The two admirals face to face as a battle begins: showing until its time
+// is up or it's tapped away, then leaving, as the two sides part over the
+// charts. Whatever the room says meanwhile waits behind it, as it does
+// behind a shot in the air (deliver), and the computer holds its fire (layout).
+const Versus = machine('versus', {
+  none: ['showing'],
+  showing: ['leaving', 'none'],
+  leaving: ['none'],
+}, 'none', { onMove: showVersus });
+const VERSUS_MS = 3200, VERSUS_LEAVE_MS = 280, VERSUS_MIN_MS = 450;
+let versusAt = 0;
+function startVersus() {
+  const ms = debug ? debug.versus : VERSUS_MS;
+  // Not under a sheet, nor with nobody watching, nor in #debug unless a test asks.
+  if (!ms || !Versus.is('none') || !Overlay.is('none') || Board.is('open') || document.hidden || !theirAdmiral()) return;
+  Versus.go('showing');
+  const at = Versus.seq;
+  setTimeout(() => { if (Versus.seq === at) endVersus(true); }, ms);
+}
+// Its time is up, or a tap or a key sends it on its way: though not in its
+// first moment, when the tap that set sail may still be landing.
+function endVersus(timeUp = false) {
+  if (!Versus.is('showing')) return;
+  if (!timeUp && performance.now() - versusAt < (debug ? 0 : VERSUS_MIN_MS)) return;
+  const ms = debug ? debug.leave : reduceMotion.matches || document.hidden ? 0 : VERSUS_LEAVE_MS;
+  if (!ms) { Versus.go('none'); return; }
+  Versus.go('leaving');
+  const at = Versus.seq;
+  setTimeout(() => { if (Versus.seq === at) Versus.go('none'); }, ms);
+}
+function showVersus(to) {
+  if (to === 'showing') { versusAt = performance.now(); renderVersus(); }
+  layout();
+  if (to === 'showing') $('versus').focus({ preventScroll: true });
+  if (to === 'none') deliver();   // what the room said while they stared each other down
+}
 
 // Whose move it is in a battle. sent: your shot is on its way, and nothing
 // more can be fired until the room answers.
@@ -1217,6 +1515,9 @@ function showScreen(to, from) {
   if (to === 'battle' || to === 'placing' || to === 'menu') { S.aim = null; S.event = ''; S.result = null; }
   if (to === 'placing' || to === 'menu') fx.replaceChildren();   // nothing of the last battle hangs over this
   if (to === 'battle' && from === 'placing') Sound.horn();
+  // A battle begins with its admirals face to face, and so does a hunt not
+  // yet begun. One picked up where it was left just carries on.
+  if (to === 'battle' && (from === 'placing' || (hunting() && !shotsFired()))) startVersus();
   layout();
   renderAll();
   dailyScreen(to, from);
@@ -1224,13 +1525,14 @@ function showScreen(to, from) {
 function showOverlay(to, from) {
   layout();
   if (to === 'none') {
-    const back = Screen.is('menu') ? $('helpBtn') : $('menuBtn');
+    const back = from === 'admiral' ? $('admiralBtn') : Screen.is('menu') ? $('helpBtn') : $('menuBtn');
     if (from !== 'invite' || !Screen.is('menu')) back.focus({ preventScroll: true });
     return;
   }
   if (to === 'pause') { $('leaveBtn').dataset.sure = ''; renderPause(); }
   if (to === 'invite') renderInvite();
-  $(to).querySelector('.btn.primary').focus({ preventScroll: true });
+  if (to === 'admiral') renderPicker();
+  $(to).querySelector(to === 'admiral' ? '[aria-pressed="true"]' : '.btn.primary').focus({ preventScroll: true });
 }
 
 // Both sides' waters as a game begins: nothing fired, nothing found.
@@ -1246,12 +1548,14 @@ function clearWaters() {
 // the computer waits: all from the machines, here and nowhere else.
 function layout() {
   const over = !Overlay.is('none') || Board.is('open');
+  const versus = !Versus.is('none');
   setHidden($('menu'), !Screen.is('menu'));
-  for (const id of ['pause', 'help', 'invite']) setHidden($(id), !Overlay.is(id));
+  for (const id of ['pause', 'help', 'invite', 'admiral']) setHidden($(id), !Overlay.is(id));
   setHidden($('lb'), !Board.is('open'));
-  $('app').inert = Screen.is('menu') || over;
+  setHidden($('versus'), !versus);
+  $('app').inert = Screen.is('menu') || over || versus;
   $('menu').inert = over;
-  if (S.conn && S.conn.hold) S.conn.hold(over || document.hidden || Screen.is('menu'));
+  if (S.conn && S.conn.hold) S.conn.hold(over || versus || document.hidden || Screen.is('menu'));
 }
 
 /* ---------- A game against the computer: the rules, run right here ---------- */
@@ -1259,11 +1563,16 @@ function layout() {
 // page plays both the same way. You're seat 0 and fire first. Given a day to
 // `hunt`, it's that day's fleet instead (see Today's fleet): nobody fires
 // back, so every turn is yours, and it isn't played again once it's over.
+//
+// The other fleet has an admiral, as a friend's would: a day's fleet has the
+// day's, a battle picked up again the one it had, and each new battle draws
+// one, never yours.
 class SoloRoom {
   constructor(level, saved = null, random = Math.random, hunt = null) {
     this.level = level;
     this.random = random;
     this.hunt = hunt;
+    this.admiral = hunt ? fogDailyAdmiral(hunt).id : saved && fogAdmiral(saved.admiral) ? saved.admiral : drawAdmiral();
     this.phase = saved ? 'playing' : 'placing';
     this.boards = saved ? saved.boards : null;
     this.turn = saved ? saved.turn : null;
@@ -1285,7 +1594,10 @@ class SoloRoom {
     const b = this.boards;
     return {
       t: 'state', code: null, phase: this.phase, you: 0,
-      seats: [{ taken: true, online: true, ready: Boolean(b) }, { taken: true, online: true, ready: true }],
+      seats: [
+        { taken: true, online: true, ready: Boolean(b), admiral: myAdmiral().id },
+        { taken: true, online: true, ready: true, admiral: this.admiral },
+      ],
       turn: this.turn, first: 0, winner: this.winner, left: null,
       fleet: b ? b[0].ships : null,
       incoming: b ? b[0].shots.slice() : [],
@@ -1304,7 +1616,7 @@ class SoloRoom {
     } else if (message.t === 'fire' && this.phase === 'playing' && this.turn === 0) {
       this.shoot(0, message.cell);
     } else if (message.t === 'again' && this.phase === 'over' && !this.hunt) {
-      Object.assign(this, { phase: 'placing', boards: null, turn: null, winner: null });
+      Object.assign(this, { phase: 'placing', boards: null, turn: null, winner: null, admiral: drawAdmiral() });
       this.emit(this.snapshot());
     }
   }
@@ -1348,7 +1660,7 @@ class SoloRoom {
   // hunt is kept apart, finished or not, and leaves a kept battle alone.
   keep() {
     if (this.hunt) keepHunt({ day: this.hunt, shots: this.boards[1].shots.slice(), done: this.phase === 'over', entry: null, initials: '' });
-    else if (this.phase === 'playing') store.set(SAVE_KEY, { v: 1, level: this.level, boards: this.boards, turn: this.turn });
+    else if (this.phase === 'playing') store.set(SAVE_KEY, { v: 1, level: this.level, boards: this.boards, turn: this.turn, admiral: this.admiral });
     else store.del(SAVE_KEY);
   }
   close() { clearTimeout(this.timer); }
@@ -1386,7 +1698,7 @@ class NetRoom {
       Conn.go('open');
       let token = store.get(TOKEN_KEY, '');
       if (typeof token !== 'string' || token.length < 16) { token = randomToken(); store.set(TOKEN_KEY, token); }
-      ws.send(JSON.stringify({ t: 'hello', token }));
+      ws.send(JSON.stringify({ t: 'hello', token, admiral: myAdmiral().id }));
     };
     ws.onmessage = (event) => {
       if (!current()) return;
@@ -1538,7 +1850,7 @@ function receive(m) {
   deliver();
 }
 function deliver() {
-  while (inbox.length && Flight.is('none')) {
+  while (inbox.length && Flight.is('none') && Versus.is('none')) {
     const m = inbox.shift();
     const ms = m.t === 'shot' && news(m) ? flightMs() : 0;
     if (!ms) { handle(m); continue; }
@@ -1562,6 +1874,7 @@ function news(m) {
 function dropInbox() {
   inbox.length = 0;
   if (!Flight.is('none')) Flight.go('none');
+  if (!Versus.is('none')) Versus.go('none');   // and its admirals, if they were still face to face
   fx.replaceChildren();
 }
 
@@ -2805,6 +3118,12 @@ function renderStatus() {
   renderEmotes();
   if (room) { setText($('roomBtn'), S.code || ''); setAttr($('roomBtn'), 'aria-label', `Room ${S.code}: invite a friend`); }
   setText($('theirTitle'), hunting() ? 'Their waters' : solo() ? "The computer's waters" : room ? "Your friend's waters" : 'Their waters');
+  // Each chart flies its admiral's flag.
+  const theirs = Screen.is('menu') ? null : theirAdmiral();
+  portray($('theirFlag'), theirs, 'flag');
+  setHidden($('theirFlag'), !theirs);
+  setAttr($('theirFlag'), 'aria-label', theirs ? `The flag of ${theirs.nation}, under ${theirs.name}` : '');
+  portray($('mineFlag'), myAdmiral(), 'flag');
 }
 
 function renderActions() {
@@ -2851,6 +3170,12 @@ function renderMenu() {
   const level = levelOf(prefs.level), record = stats[level.id];
   const played = record.won + record.lost;
   setText($('levelNote'), `${level.blurb} ${played ? `Won ${record.won}, lost ${record.lost}${record.best ? `, best win ${record.best} shots` : ''}.` : ''}`.trim());
+  const mine = myAdmiral();
+  setAttr($('admiralBtn'), 'style', `--tint: ${mine.tint}`);
+  portray($('myPortrait'), mine, 'art');
+  portray($('myFlag'), mine, 'flag');
+  setText($('myAdmiralName'), mine.name);
+  setText($('myNation'), capital(mine.nation));
   const saved = savedGame();
   setHidden($('continueBtn'), !saved);
   if (saved) setText($('continueBtn'), `Continue against ${levelOf(saved.level).the}`);
@@ -2889,6 +3214,51 @@ function renderInvite() {
   setText($('inviteCode'), S.code || '');
   setText($('shareNote'), '');
   setText($('shareBtn'), finePointer || !navigator.share ? 'Copy the link' : 'Share the link');
+}
+
+// The admirals to choose from: yours large, with what they have to say, over all of them.
+function renderPicker() {
+  const list = $('admiralList');
+  if (!list.children.length) {
+    for (const admiral of FOG_ADMIRALS) {
+      const b = list.appendChild(document.createElement('button'));
+      b.type = 'button';
+      b.dataset.admiral = admiral.id;
+      setAttr(b, 'style', `--tint: ${admiral.tint}`);
+      b.setAttribute('aria-label', hails(admiral));
+      const face = b.appendChild(document.createElement('canvas'));
+      face.className = 'portrait';
+      face.width = face.height = FOG_PORTRAIT;
+      portray(face, admiral, 'art');
+    }
+  }
+  const mine = myAdmiral();
+  for (const b of list.children) setAttr(b, 'aria-pressed', String(b.dataset.admiral === mine.id));
+  setAttr($('pick'), 'style', `--tint: ${mine.tint}`);
+  portray($('pickPortrait'), mine, 'art');
+  portray($('pickFlag'), mine, 'flag');
+  setText($('pickName'), mine.name);
+  setText($('pickTitle'), mine.title);
+  setText($('pickNation'), capital(mine.nation));
+  setText($('pickLine'), `\u201c${mine.line}\u201d`);
+}
+
+// Both admirals, for the moment before a battle.
+function renderVersus() {
+  const mine = myAdmiral(), theirs = theirAdmiral();
+  const role = hunting() ? `${capital(fleetName(S.conn.hunt))} fleet` : foe();
+  for (const [id, admiral, who] of [['vsYou', mine, 'You'], ['vsThem', theirs, role]]) {
+    const side = $(id);
+    setAttr(side, 'style', `--tint: ${admiral.tint}`);
+    portray(side.querySelector('.portrait'), admiral, 'art');
+    portray(side.querySelector('.flag'), admiral, 'flag');
+    setText(side.querySelector('.vs-role'), who);
+    setText(side.querySelector('.vs-name'), admiral.name);
+    setText(side.querySelector('.vs-title'), admiral.title);
+    setText(side.querySelector('.vs-nation span'), capital(admiral.nation));
+    setText(side.querySelector('.vs-line'), `\u201c${admiral.line}\u201d`);
+  }
+  setAttr($('versus'), 'aria-label', `${hails(mine)}, against ${hails(theirs)}. Tap to begin.`);
 }
 
 function renderAll() {
@@ -3134,6 +3504,29 @@ $('levels').addEventListener('click', (event) => {
   savePrefs();
   renderMenu();
 });
+$('admiralBtn').addEventListener('click', () => { if (Screen.is('menu') && Overlay.is('none')) Overlay.go('admiral'); });
+$('admiralDone').addEventListener('click', () => { if (Overlay.is('admiral')) Overlay.go('none'); });
+$('admiralList').addEventListener('click', (event) => {
+  const b = event.target instanceof Element && event.target.closest('button[data-admiral]');
+  if (!b || !Overlay.is('admiral') || !fogAdmiral(b.dataset.admiral)) return;
+  prefs.admiral = b.dataset.admiral;
+  savePrefs();
+  renderPicker();
+  renderMenu();
+});
+// Twenty is a long way to Tab: the arrows walk the list by row and column, and Home and End go to its ends.
+$('admiralList').addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const faces = [...$('admiralList').children];
+  const at = faces.indexOf(document.activeElement);
+  if (at < 0) return;
+  const across = faces.filter((b) => b.offsetTop === faces[0].offsetTop).length;
+  const to = { ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - across, ArrowDown: at + across, Home: 0, End: faces.length - 1 }[event.key];
+  if (to === undefined) return;
+  event.preventDefault();
+  if (faces[to]) faces[to].focus();
+});
+$('versus').addEventListener('click', () => endVersus());
 $('newBtn').addEventListener('click', () => startSolo());
 $('continueBtn').addEventListener('click', () => { const saved = savedGame(); if (saved) startSolo(saved); else renderMenu(); });
 $('newRoomBtn').addEventListener('click', newRoom);
@@ -3159,6 +3552,12 @@ $('shareBtn').addEventListener('click', async () => {
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 document.addEventListener('keydown', (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+  // Any key sends the admirals on their way, and does nothing else.
+  if (!Versus.is('none')) {
+    if (event.key === ' ' || event.key === 'Enter' || ARROWS[event.key]) event.preventDefault();
+    if (!event.repeat) endVersus();
+    return;
+  }
   const typing = event.target instanceof HTMLInputElement;
   if (event.key === 'Escape') {
     if (!Overlay.is('none')) Overlay.go('none');
@@ -3216,12 +3615,16 @@ renderAll();
 // the computer's ships' squares, in a game against it; think(ms) how long the
 // computer takes; flight(ms) how long a shot is in the air (null: as long as
 // it really is); script(cells) its next shots; pick() a shot it would fire;
-// sounds() how loud each sound is, rendered offline.
+// sounds() how loud each sound is, rendered offline. versus(ms, leave) is how
+// long the admirals face each other as a battle begins, and how long they
+// take to part (0, as it starts: they don't); foe(id) is who commands the
+// computer's next fleet.
 if (debug) {
   window.__fog = {
     state: () => ({
       screen: Screen.state, turn: Turn.state, session: Session.state, conn: Conn.state, overlay: Overlay.state,
-      flight: Flight.state, queued: inbox.length,
+      flight: Flight.state, queued: inbox.length, versus: Versus.state,
+      admirals: { you: myAdmiral().id, them: theirAdmiral() ? theirAdmiral().id : null },
       phase: S.phase, you: S.you, code: S.code, fleet: S.fleet.map((ship) => ship.slice()), ready: S.ready, sel: S.sel,
       incoming: S.incoming.slice(), outgoing: S.outgoing.slice(), sunk: S.sunk.map((ship) => ship.slice()),
       aim: S.aim, winner: S.winner, shots: shotsFired(), level: S.level, quick: quickFire(), stats,
@@ -3231,6 +3634,8 @@ if (debug) {
     emotes: () => emoteState(),
     think: (ms) => { debug.think = ms; },
     flight: (ms) => { debug.flight = ms; },
+    versus: (ms, leave = 0) => { debug.versus = ms; debug.leave = leave; },
+    foe: (id) => { debug.foe = id; },
     script: (cells) => { if (S.conn instanceof SoloRoom) S.conn.script.push(...cells); },
     sounds: () => Sound.levels(),
     place: (ships) => { if (arranging() && fogFleetCells(ships)) { S.fleet = ships.map((ship) => ship.slice()); renderAll(); } },

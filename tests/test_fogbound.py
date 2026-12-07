@@ -231,7 +231,7 @@ def test_one_tap_fires_and_sound_are_remembered(page: Page, site_url, errors):
     expect(page.locator("#quickSwitch")).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#soundSwitch")).to_have_attribute("aria-pressed", "false")
     page.click("#levels button[data-level=admiral]")
-    assert stored(page, "fogbound.prefs") == {"level": "admiral", "sound": False, "quick": False}
+    assert stored(page, "fogbound.prefs") == {"level": "admiral", "sound": False, "quick": False, "admiral": None}
 
     page.reload()
     expect(page.locator("#quickSwitch")).to_have_attribute("aria-pressed", "false")
