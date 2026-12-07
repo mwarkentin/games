@@ -1396,14 +1396,14 @@ const Sea = (() => {
   // fill(until) adds everything that begins before `until` seconds in.
   function sounds(c, to, seed) {
     const stream = (n) => seeded((seed ^ Math.imul(n, 0x9e3779b1)) >>> 0);
-    const from = { hiss: stream(1), wave: stream(2), gust: stream(3), lap: stream(4), bell: stream(5), horn: stream(6), fizz: stream(8), bed: stream(9) };
+    const from = { hiss: stream(1), wave: stream(2), gust: stream(3), lap: stream(4), bell: stream(5), horn: stream(6), bed: stream(9) };
     // Four seconds of each noise the water's made of, which every wash plays from a place of its own: long
-    // enough that it's never heard coming round. `hiss` is every pitch alike, for spray and wind; `deep` has
-    // more of itself the lower it goes, for the weight of water; `fizz` is hiss that flickers, as foam does.
-    const span = c.sampleRate * 4, join = Math.round(c.sampleRate / 4), grain = Math.round(c.sampleRate / 55);
-    const [hiss, deep, fizz] = [0, 1, 2].map(() => c.createBuffer(1, span, c.sampleRate));
+    // enough that it's never heard coming round. `hiss` is every pitch alike, for spray, foam and wind;
+    // `deep` has more of itself the lower it goes, for the weight of water.
+    const span = c.sampleRate * 4, join = Math.round(c.sampleRate / 4);
+    const [hiss, deep] = [0, 1].map(() => c.createBuffer(1, span, c.sampleRate));
     {
-      const white = hiss.getChannelData(0), low = deep.getChannelData(0), foam = fizz.getChannelData(0);
+      const white = hiss.getChannelData(0), low = deep.getChannelData(0);
       // The deep noise is the hiss with its top turned down, three decibels for every doubling of pitch. It
       // carries on past its end and into its beginning, so it comes round without a bump.
       let a = 0, b = 0, d = 0;
@@ -1415,15 +1415,6 @@ const Sea = (() => {
         const lower = (a + b + d + w * 0.1848) * 0.2;
         if (i < span) { white[i] = w; low[i] = lower; }
         else { const x = (i - span) / join; low[i - span] = low[i - span] * Math.sqrt(x) + lower * Math.sqrt(1 - x); }
-      }
-      // Foam is the hiss from half the way round, with a new loudness to drift to 55 times a second.
-      for (let i = 0, j = span / 2, toward = 1; i < span;) {
-        const was = toward;
-        toward = 0.35 + 1.5 * from.fizz() ** 2;
-        for (let n = 0; n < grain && i < span; n++, i++, j++) {
-          if (j === span) j = 0;
-          foam[i] = white[j] * (was + ((toward - was) * n) / grain);
-        }
       }
     }
     const start = c.currentTime + 0.05;
@@ -1471,7 +1462,7 @@ const Sea = (() => {
       const surge = rise * 0.55, spent = surge + 1.5 + 1.3 * size;
       wash(hiss, crest - surge, spent, shape(0.132 * size ** 1.2, surge / spent, 3.2, 2.6), 'bandpass', 0.55, [[0, 480], [surge / spent, 900 + 600 * size], [1, 520]], r());
       const run = 3 + 2.5 * size + r();
-      wash(fizz, crest - 0.1, run, shape(0.04 * size, 0.5 / run, 1.5, 2.2), 'bandpass', 0.6, [[0, 3800], [1, 1900]], r());
+      wash(hiss, crest - 0.1, run, shape(0.037 * size, 0.5 / run, 1.5, 2.2), 'bandpass', 0.6, [[0, 3800], [1, 1900]], r());
       for (let n = Math.floor(size * 7 * r()); n > 0; n--) plink(crest + 0.2 + r() * (1.5 + 2 * size), 0.012 * (0.4 + r() * 0.6), r);
     };
     // Far water: a low roar that's always there, under everything, a little more or less of it from moment to moment.
