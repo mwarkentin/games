@@ -245,7 +245,7 @@ def map_drawn(page: Page) -> None:
 MODULE_PAGES = {
     "letterfield": ({"/js/letterfield/world.js", "/js/letterfield/achievements.js"}, "intro"),
     "war": ({"/js/war/core.js", "/js/war/names.js"}, "screen"),
-    "fogbound": ({"/js/fogbound/core.js"}, "screen"),
+    "fogbound": ({"/js/fogbound/core.js", "/js/fogbound/admirals.js"}, "screen"),
 }
 
 
