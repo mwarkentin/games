@@ -1,4 +1,4 @@
-"""Fogbound's sea: the swell, wind and bell buoy heard between shots, made in the page.
+"""Fogbound's sea: the waves, wind and bell buoy heard between shots, made in the page.
 
 It has a switch of its own, under Sound, and a state of its own on <html>
 (data-sea): off, waiting (wanted, but there's no audio yet or nobody's
@@ -11,6 +11,7 @@ says how loud it is second by second.
 from __future__ import annotations
 
 import json
+from itertools import groupby
 
 import pytest
 from playwright.sync_api import Locator, Page, expect
@@ -141,9 +142,26 @@ def test_the_sea_sits_under_every_shot_and_carries_on_a_phone_speaker(page: Page
         # ...and it never drops away to nothing once it has come up, on a small speaker either.
         assert level["quiet"] > 0.008 and level["smallQuiet"] > 0.006, level
         assert level["small"] > level["loud"] / 2, level
-        # It moves: swells come and go, so the seconds aren't all alike.
-        assert max(seconds[4:]) > 1.6 * min(seconds[4:]), seconds
+        # It moves: waves come and go, so the seconds aren't all alike.
+        assert max(seconds[4:]) > 2 * min(seconds[4:]), seconds
         assert seconds[0] < seconds[3]  # it comes up out of nothing
+    assert errors == []
+
+
+def test_waves_come_a_few_at_a_time_with_the_water_nearly_still_between(page: Page, site_url, errors):
+    page.goto(f"{site_url}/fogbound#debug")
+    for seed in (1, 20261206, 4000000000):
+        seconds = page.evaluate("seed => window.__fog.seaLevels(seed, 60)", seed)["seconds"][4:]
+        # Each stretch of seconds that's within half of the loudest one, or isn't, and how long it lasts.
+        stretches = [(loud, len(list(run))) for loud, run in groupby(second > max(seconds) / 2 for second in seconds)]
+        waves = [length for loud, length in stretches if loud]
+        lulls = [length for loud, length in stretches if not loud]
+        # A wave is a moment, not a wash that never stops: most of the time the sea is well under its loudest...
+        assert sum(waves) < len(seconds) / 2, seconds
+        # ...with a lull between two sets of waves that lasts a while...
+        assert max(lulls) >= 6, seconds
+        # ...and they keep coming.
+        assert len(waves) >= 5, seconds
     assert errors == []
 
 

@@ -116,7 +116,7 @@ utilities; games live here so they get their own origin and their own rules.
   no audio files, and so can a piece composed for the game itself, like
   Letterfield's Lantern, whose notes are written into the page, or
   Hinterland, the one piece Letterfield plays in the wilds (Dripstone's cave
-  drips replace the music in the void), and Fogbound's sea (swell, wind, a
+  drips replace the music in the void), and Fogbound's sea (waves, wind, a
   bell buoy), with a "Sea sounds" switch of its own that Sound off silences
   too. A generated
   piece takes a seed for every choice it makes (a new one each time it
