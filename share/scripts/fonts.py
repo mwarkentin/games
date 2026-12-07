@@ -18,10 +18,13 @@ from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).resolve().parent.parent
 CSS = (
-    "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800"
+    "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Big+Shoulders+Display:wght@800"
     "&family=Martian+Mono:wght@400;500&family=Schibsted+Grotesk:wght@500;600"
 )
+# In the order Google's CSS lists them: by family, as asked for, then by weight.
 NAMES = [
+    "BarlowCondensed-600",
+    "BarlowCondensed-700",
     "BigShouldersDisplay-800",
     "MartianMono-400",
     "MartianMono-500",
@@ -29,6 +32,7 @@ NAMES = [
     "SchibstedGrotesk-600",
 ]
 LICENCES = {
+    "BarlowCondensed": "barlowcondensed",
     "BigShouldersDisplay": "bigshouldersdisplay",
     "MartianMono": "martianmono",
     "SchibstedGrotesk": "schibstedgrotesk",

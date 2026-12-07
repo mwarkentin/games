@@ -1,3 +1,10 @@
+## 2026-12-07
+
+- Share a sunk daily fleet. Its shot list shows what every shot found, in
+  the order you fired them, and nothing of where, so it gives the fleet away
+  to nobody still hunting it. Share sends it with how many shots you took,
+  and its link shows the list as a picture wherever you paste it.
+
 ## 2026-12-06
 
 - Fogbound is here. Hide five ships on a foggy chart, then take turns calling

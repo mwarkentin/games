@@ -7,6 +7,8 @@ import { DIRS, THEMES, chunk, keyOf, letterAt, regionName, regionTheme } from '.
 import { ASK_MS, PAGE_MS, claimOf, forgetTotals, handle, novaOf, stateToken, totalsOf } from '../src/app.js';
 import { parseFind } from '../src/card.js';
 import { FAR, PLACED, slugOf } from './card.test.js';
+import { FIRST_DAY } from '../src/hunt.js';
+import { codeOf } from './hunt.test.js';
 
 const SHARE = 'https://share.test';
 const SITE = 'https://games.test';
@@ -467,6 +469,90 @@ describe('an achievement', () => {
     const over = await get('/a/seven-seas.png', env);
     assert.equal(over.status, 302);
     assert.equal(over.headers.get('Location'), `${SITE}/previews/letterfield.jpg`);
+    assert.equal(renders.length, 0);
+  });
+});
+
+describe('a hunt of Fogbound\'s daily fleet', () => {
+  // 23 shots at the first daily fleet, 6 of them in open water.
+  const CODE = codeOf(6, FIRST_DAY), HUNT = `/fogbound/${FIRST_DAY}/${CODE}`;
+
+  test('has a page that carries its card and sends people on to Fogbound', async () => {
+    const { env } = fakeEnv();
+    const response = await get(HUNT, env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=60');
+    const html = await response.text();
+    assert.equal(meta(html, 'og:title'), 'Fleet sunk in 23 shots · Fogbound');
+    assert.equal(meta(html, 'og:description'), 'Fogbound\'s fleet of 6 Dec 2026, sunk in 23 shots: 6 in open water. A new fleet hides in the fog every day.');
+    assert.equal(meta(html, 'og:url'), `${SHARE}${HUNT}`);
+    assert.match(meta(html, 'og:image'), new RegExp(`^${SHARE}${HUNT}\\.png\\?s=[0-9a-f]{12}$`));
+    assert.equal(meta(html, 'og:image:type'), 'image/png');
+    assert.match(meta(html, 'og:image:alt'), /23 shots, 6 in open water$/);
+    assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
+    assert.ok(html.includes(`location.replace(${JSON.stringify(`${SITE}/fogbound`)})`));
+    assert.equal(renders.length, 0);
+    // A dark page's share points at the dark card, whose token differs, and goes to the same place.
+    const dark = await (await get(`/fogbound/d/${FIRST_DAY}/${CODE}`, env)).text();
+    assert.match(meta(dark, 'og:image'), new RegExp(`^${SHARE}/fogbound/d/${FIRST_DAY}/${CODE}\\.png\\?s=[0-9a-f]{12}$`));
+    assert.notEqual(meta(dark, 'og:image').split('s=')[1], meta(html, 'og:image').split('s=')[1]);
+    assert.ok(dark.includes(`location.replace(${JSON.stringify(`${SITE}/fogbound`)})`));
+  });
+
+  test('a link no hunt could have made gets Fogbound\'s own card, and the game; its card isn\'t drawn', async () => {
+    const { env } = fakeEnv();
+    for (const path of [`/fogbound/${FIRST_DAY}/${CODE.slice(0, -1)}`, `/fogbound/2099-01-01/${CODE}`, `/fogbound/2026-12-05/${CODE}`]) {
+      const response = await get(path, env);
+      assert.equal(response.status, 200, path);
+      const html = await response.text();
+      assert.equal(meta(html, 'og:title'), 'Fogbound');
+      assert.equal(meta(html, 'og:image'), `${SITE}/previews/fogbound.jpg`);
+      assert.equal(meta(html, 'og:image:type'), 'image/jpeg');
+      assert.ok(html.includes(`location.replace(${JSON.stringify(`${SITE}/fogbound`)})`));
+      assert.equal((await get(`${path}.png`, env)).status, 404, path);
+    }
+    for (const path of ['/fogbound', `/fogbound/${FIRST_DAY}`, `/fogbound/${FIRST_DAY}/${CODE}/x`, `/fogbound/${FIRST_DAY}/${CODE}.jpg`]) assert.equal((await get(path, env)).status, 404, path);
+    assert.equal(renders.length, 0);
+  });
+
+  test('its card is drawn from the link alone, kept for good by what it shows, and never stored', async () => {
+    const { env, stored, asked } = fakeEnv();
+    const image = meta(await (await get(HUNT, env)).text(), 'og:image').slice(SHARE.length);
+    const first = await get(image, env);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('Content-Type'), 'image/png');
+    assert.equal(first.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
+    assert.equal(renders.length, 1);
+    assert.ok(renders[0].includes('>23<') && renders[0].includes('THE FLEET OF 6 DEC 2026') && renders[0].includes('>games.test/fogbound<'));
+    // Nothing is asked of the survey or put in R2: there's a card for every way a hunt can go.
+    assert.equal(stored.size, 0);
+    assert.deepEqual([asked.sectors.length, asked.atlas], [0, 0]);
+    const old = await get(`${HUNT}.png?s=000000000000`, env);
+    assert.equal(old.headers.get('Cache-Control'), 'public, max-age=300');
+    await get(`/fogbound/d/${FIRST_DAY}/${CODE}.png`, env);
+    assert.ok(renders.at(-1).includes('#0d171c'));
+    assert.equal(stored.size, 0);
+  });
+
+  test('its card and page are kept at the edge, so each is made once there', async () => {
+    const cache = fakeCache();
+    globalThis.caches = cache;
+    const { env } = fakeEnv();
+    const image = meta(await (await get(HUNT, env)).text(), 'og:image').slice(SHARE.length);
+    await get(image, env);
+    await get(image, env);
+    await get(HUNT, env);
+    assert.equal(renders.length, 1);
+    assert.deepEqual([...cache.kept.keys()].sort(), [`${SHARE}${HUNT}`, `${SHARE}${image}`].sort());
+  });
+
+  test('new cards share the render limit, and Fogbound\'s own preview stands in', async () => {
+    const { env, asked } = fakeEnv({ limited: true });
+    const over = await get(`${HUNT}.png`, env);
+    assert.equal(over.status, 302);
+    assert.equal(over.headers.get('Location'), `${SITE}/previews/fogbound.jpg`);
+    assert.equal(over.headers.get('Cache-Control'), 'no-store');
+    assert.equal(asked.limits.length, 1);
     assert.equal(renders.length, 0);
   });
 });

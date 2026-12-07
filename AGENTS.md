@@ -74,7 +74,7 @@ utilities; games live here so they get their own origin and their own rules.
   Preview of it, built from its branch (see Previews below, and in
   `worker/README.md`).
 - `share/`: the `games-share` Worker, which draws link-preview cards for
-  shared Letterfield finds (see Share cards). It deploys through its own
+  shared Letterfield finds and Fogbound hunts (see Share cards). It deploys through its own
   workflow, has the repo's one npm dependency, and is never part of the site.
 - `preview/`: the `games-preview` Worker, which has no code and serves each
   pull request's build of the site as a Worker Preview (see Previews). It's
@@ -545,6 +545,13 @@ behind it, and `share/README.md` how it works.
   and shows the latest ones' last words. A guild's name rides along as
   `?name=<a>-<b>-<c>` on its `/v/` address and on the link to its page, so a
   guild with no words yet, which the log has no name for, is still named.
+- A sunk daily fleet in Fogbound shares its shot list (see Fogbound's daily
+  fleet, under Leaderboards), with a link to `/fogbound/<day>/<code>`
+  (`/fogbound/d/…` dark): a card of how many shots it took and the list,
+  drawn from the address alone (`share/src/hunt.js`), which sends people on
+  to `/fogbound`. `fogbound.html` has a `SHARE_URL` of its own, and while
+  it's empty Share links to the game. There's a card for every way a hunt
+  can go, so none is kept in R2: only at the edge, by a hash of its drawing.
 - The Worker checks the word is on the map with `worker/src/`'s own code,
   asks the word's sector who charted it and the Atlas how much of the shared
   map is charted (internal paths on the leaderboard Worker's Durable
@@ -597,18 +604,18 @@ kept up to date), and deletes it when the pull request closes.
   migrations, which go on the Previews' shared databases (see Previews in
   `worker/README.md`); every other pull request's is made at once.
 - **The share Worker:** a pull request whose branch changes `share/`,
-  `worker/src/` or `js/letterfield/` (whose code it bundles), or `preview.yml`, from `main`'s, or
+  `worker/src/`, `js/letterfield/` or `js/fogbound/` (whose code it bundles), or `preview.yml`, from `main`'s, or
   that's labelled `worker-preview`, gets a Worker Preview of `games-share`
   too, at `https://pr-<number>-games-share.mwarkentin.workers.dev`, made
   alongside the leaderboard's, and `point_preview.py --share` points
-  Letterfield's `SHARE_URL` at it. It's `main` it compares against, not the
+  Letterfield's and Fogbound's `SHARE_URL` at it. It's `main` it compares against, not the
   pull request's base, so one stacked on another pull request's branch gets
   one when that branch changes the share Worker. Adding the label makes the
   previews again, with a share Preview. Its `SITE_URL` is the site preview, passed with
   `--var`, so its pages send people back there; its other bindings are
   `[previews]` in `share/wrangler.toml` (the previews' R2 bucket and rate
   limit, no survey, so its cards leave their charting lines off). The
-  comment links to it with an example card. Without one, the preview blanks
+  comment links to it with an example card of a find and of a hunt. Without one, the preview blanks
   `SHARE_URL`, so Share hands out the game's own link.
 - **Apart from the live site:** each preview is its own origin, so its
   `localStorage`, service worker and offline copy are its own. Telemetry and
@@ -776,6 +783,17 @@ same for everyone, hunted with nobody firing back: the fewest shots wins.
   stays off the next day's board.
 - Its two machines are `save` and `board`. The leaderboard asks the Worker
   nothing until it's opened or a fleet is sunk, so the menu loads nothing.
+- A sunk fleet shows its shot list, on the menu and on the leaderboard: what
+  each shot found in the order they were fired (open water, a hit, or the
+  hit that sank a ship) and never where, so it can be shared while everyone
+  else is still after the same fleet. Never share the chart, or anything
+  else that says where a shot fell. `fogShotList()` in
+  `js/fogbound/core.js` makes the list and `fogShotListCode()` packs it into
+  a link, which the share Worker reads back with `fogCodeShotList()` (see
+  Share cards). Share hands out a line of what the hunt took, the list as
+  rows of pictures, and the link: through the share sheet on a phone, and
+  by copying anywhere else. `__fog.shotList()` and `__fog.share()` say what
+  it would hand out; `tests/test_fogbound_share.py` uses both.
 - `#debug` honours `?day=<YYYY-MM-DD>`, and `__fog.day(d)` changes the day
   as a test goes; `tests/test_fogbound_daily.py` uses both, with
   `__fog.dailyFleet(d)` for where a day's ships are.

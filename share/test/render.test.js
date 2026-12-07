@@ -12,9 +12,11 @@ import { findSvg, parseFind } from '../src/card.js';
 import { parseView, summarize, viewSvg } from '../src/view.js';
 import { renderer } from '../src/render.js';
 import { FAR, PLACED, slugOf } from './card.test.js';
+import { huntSvg, parseHunt } from '../src/hunt.js';
+import { DAY, codeOf } from './hunt.test.js';
 
 const wasm = readFileSync(createRequire(import.meta.url).resolve('@resvg/resvg-wasm/index_bg.wasm'));
-const fonts = ['BigShouldersDisplay-800', 'MartianMono-400', 'MartianMono-500', 'SchibstedGrotesk-500', 'SchibstedGrotesk-600']
+const fonts = ['BigShouldersDisplay-800', 'MartianMono-400', 'MartianMono-500', 'SchibstedGrotesk-500', 'SchibstedGrotesk-600', 'BarlowCondensed-600', 'BarlowCondensed-700']
   .map((name) => readFileSync(new URL(`../fonts/${name}.ttf`, import.meta.url)));
 const render = renderer(() => initWasm(wasm), Resvg, fonts);
 
@@ -94,5 +96,30 @@ describe('achievement cards', () => {
       assert.deepEqual(size(png), [1200, 630], id);
       assert.ok(png.length < 300_000, `${id}: ${png.length} bytes`);
     }
+  });
+});
+
+describe('a Fogbound hunt\'s card', () => {
+  const NOW = Date.UTC(2026, 11, 7, 12);
+  // From the fewest shots there can be to the most: 17, 23, 47 and 100.
+  for (const [misses, dark] of [[0, false], [6, true], [30, false], [83, true]]) {
+    test(`draws a 1200×630 PNG small enough for WhatsApp, quickly: ${17 + misses} shots, ${dark ? 'dark' : 'light'}`, async () => {
+      const svg = huntSvg(parseHunt(`/fogbound/${dark ? 'd/' : ''}${DAY}/${codeOf(misses)}`, NOW), { dark });
+      await render(svg);  // the wasm starts on the first
+      const start = performance.now();
+      const png = await render(svg);
+      const ms = performance.now() - start;
+      assert.deepEqual([...png.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+      assert.deepEqual(size(png), [1200, 630]);
+      assert.ok(png.length < 300_000, `${png.length} bytes`);
+      assert.ok(ms < 600, `${ms.toFixed(0)} ms`);
+      if (process.env.SHARE_CARD_OUT) (await import('node:fs')).writeFileSync(`${process.env.SHARE_CARD_OUT}/hunt-${17 + misses}-${dark ? 'dark' : 'light'}.png`, png);
+    });
+  }
+
+  test('is set in Fogbound\'s own face, which the Worker carries', () => {
+    const svg = huntSvg(parseHunt(`/fogbound/${DAY}/${codeOf(6)}`, NOW));
+    assert.deepEqual([...new Set([...svg.matchAll(/font-family="([^"]+)"/g)].map((m) => m[1]))], ['Barlow Condensed']);
+    assert.ok(readFileSync(new URL('../src/index.js', import.meta.url), 'utf8').includes('BarlowCondensed-700.ttf'));
   });
 });
