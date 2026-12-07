@@ -4261,6 +4261,7 @@ for (const id of ['soundSwitch', 'soundSwitch2', 'soundBtn']) {
     Sound.wake();
     Sound.tick();
     Sea.follow();
+    if (!prefs.sound) Banter.quiet();   // an admiral mid-sentence talks on in silence
   });
 }
 for (const id of ['seaSwitch', 'seaSwitch2']) {

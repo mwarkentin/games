@@ -1,5 +1,13 @@
 ## 2026-12-07
 
+- The admirals are in the battle with you. Yours stands by the Fire button
+  and theirs by their waters, and each moves in a way of their own: a blink,
+  a flicker of flame, steam off a cup of tea, a butterfly's wings.
+- They talk, too. A hit, a ship going down and a fleet lost each get a word
+  from one side or the other, in a speech bubble by the buttons, and every
+  admiral has lines of their own. They say them in a voice of their own, a
+  blip a letter, which Sound switches off. With reduced motion on they stand
+  still, and the bubbles simply appear.
 - The sea sounds around the battle: waves that come a few at a time and break
   against the hull, with the water nearly still between them, wind that gets
   up and drops, a bell buoy off in the fog and, now and then, a far-off horn.

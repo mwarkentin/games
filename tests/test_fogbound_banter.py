@@ -643,10 +643,11 @@ def test_a_line_is_voiced_in_blips_under_the_sound_switch(page: Page, site_url, 
     page.evaluate("window.__fog.say('you', 'hit', 1)")
     assert page.evaluate("window.__fog.spoke()") == {"voice": [480, "sine", 90], "text": "Blub blub!", "blips": 8}
 
-    # With Sound off, the bubble comes without a sound.
+    # With Sound off, the bubble comes without a sound, and one that's up carries on in silence.
     page.keyboard.press("Escape")
     page.click("#soundSwitch2")
     page.click("#resumeBtn")
+    expect(html(page)).to_have_attribute("data-speech", "you")
     page.evaluate("window.__fog.say('them', 'sink', 0)")
     expect(page.locator("#themSpeech")).to_have_text("SCRAP! GOOD SCRAP!")
     assert page.evaluate("window.__fog.spoke()")["text"] == "Blub blub!"

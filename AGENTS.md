@@ -239,6 +239,7 @@ The machines each page keeps:
 | | `board` (the leaderboard's sheet) | closed, open |
 | | `overlay` (the sheet over the game) | none, pause, help, invite, admiral |
 | | `versus` (the two admirals, face to face as a battle begins) | none, showing, leaving |
+| | `speech` (which admiral is talking, in a battle) | none, you, them |
 | | `sea` (the sea's sounds between shots) | off, waiting, playing |
 | | `turn` (whose shot it is; sent is yours, on its way) | none, mine, sent, theirs |
 | | `session` (what the page plays through) | none, joining, solo, room |
@@ -886,6 +887,8 @@ Every Fogbound fleet sails under an admiral, one of the twenty in
 `js/fogbound/admirals.js`: a name, a title, a nation, a line to say, a flag
 and a portrait, each picture rows of letters that the page paints a pixel
 apiece (`portray()`), so there are no image files and they work offline.
+Each also has how they move, how they sound and what they say in a battle
+(below), all in that file.
 
 - Yours is chosen on the menu (the `admiral` sheet) and kept in
   `fogbound.prefs`. The computer's is drawn for each battle, never yours, and
@@ -914,6 +917,53 @@ apiece (`portray()`), so there are no image files and they work offline.
   `__fog.versus(ms, leave)` is how long they do and how long they take to
   part, and `__fog.foe(id)` who commands the computer's next fleet; see
   `tests/test_fogbound_admirals.py`.
+
+Both admirals stand by the buttons for the whole of a battle (`.deck`),
+against the computer, a day's fleet or a friend, and not while a fleet is
+arranged. `tests/test_fogbound_banter.py` checks all of this.
+
+- **Where they stand.** On a phone held upright, yours is beside the Fire
+  button and theirs up by their waters, in room the button had to spare: the
+  charts are where and as big as they were, so a change here mustn't cost
+  them a pixel. With both charts side by side they face each other across
+  the buttons, at 96 pixels once the window is tall enough that the charts
+  are already as big as they get (`min-height: 760px`), and 48 otherwise.
+- **How they move** is data: `stand` and `talk`, lists of patches over the
+  art (`[x, y, ...rows]`, in the admiral's own inks; a dot clears a pixel and
+  a space leaves it), which `fogPortrait()` lays over the portrait. `stand`
+  is what they do by themselves (a blink, a flame, steam off the tea), each
+  move on for `on` milliseconds and away for `off`; `talk` is the mouth's
+  shapes, which play while their bubble is up. Every face is drawn
+  differently, so each has its own: there's no shared overlay. A standing
+  move keeps off the mouth's pixels. A face is painted only when what it
+  shows changes, and a timer waits for the next change, so nothing is
+  written while it's still (`repeated_no_op_writes`). With reduced motion,
+  or the tab hidden, each is its art and nothing runs.
+- **What they say** is `says`: at least three lines each for `FOG_MOMENTS`
+  (hit, struck, sink, lost, win, lose), 40 characters at most, so one fits a
+  bubble on a phone. A miss says nothing. A hit gets a line some of the time
+  and never over someone talking, a ship sunk always does, and the last
+  ship has them both speak, whoever sank it first. Otherwise they take
+  turns. Write every line fresh, in that admiral's voice, friendly enough
+  for a child: nothing from, or winking at, anybody else's character.
+- **A bubble** shows a beat after the shot lands, never ahead of the shell,
+  and holds nothing up: what the room says next waits behind the flight, not
+  the talk. It takes no taps, sits by the buttons over nothing that's played
+  on, and goes by itself. The `speech` machine is who's talking, and a
+  line's timer checks `Speech.seq`, so one cut in on can't end the line that
+  cut in. Screen readers hear a line once, from a polite status
+  (`#banterSays`) set after the shot's own; the bubbles are hidden from them.
+- **With a friend** each page picks the lines itself from what it already
+  knows (both admirals, and what the shot did), so the two pages may show
+  different ones: no line, and nothing new, goes to the room.
+- **A voice** is `voice`: a pitch, a wave and milliseconds a letter.
+  `Sound.speak` plays a line as a blip a letter, with the gaps between words
+  left silent, under the Sound switch and quieter than any shot.
+- In `#debug`, `__fog.faces()` is how each stands, `__fog.says()` the line
+  that's up, `__fog.banter({ chat, speech, lead, pace })` the chance a hit
+  gets a line, how long one stays up, the beat before it and how long faces
+  wait between moves, `__fog.say(side, moment, index)` has one of them speak,
+  and `__fog.cast(mine, theirs)` changes who commands each fleet.
 
 ## Letterfield's shared survey
 
