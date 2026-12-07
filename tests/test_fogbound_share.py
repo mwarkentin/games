@@ -2,8 +2,8 @@
 
 A finished hunt shows its shot list, what each shot found in the order they
 were fired and nothing of where, on the menu and on the leaderboard. Share
-sends a line of what it took and a link to the share Worker's page for that
-day and that list (share/src/hunt.js), whose link preview is a card of it:
+sends a line of whose fleet it was (the day's admiral) and what it took, and a
+link to the share Worker's page for that day and that list (share/src/hunt.js), whose link preview is a card of it:
 the card carries the list, so the words don't. Only with no share Worker,
 where the link is the game's own and has no card, does the list go in the
 words, as rows of pictures.
@@ -115,8 +115,9 @@ def test_share_copies_what_the_hunt_took_and_a_link_to_its_card(page: Page, site
     open_game(page, site_url, FakeLeaderboard(), query=f"&share={SHARE}/")
     found = marks(fleet(page), sunk(page, misses=6))
     link = f"{SHARE}/fogbound/{DAY}/{code_of(found)}"
-    # One line and the link: the link's card draws the list, so the words don't repeat it.
-    text = "Fogbound, Jan 14: fleet sunk in 23 shots"
+    # One line and the link: the link's card draws the list, so the words don't repeat it. The line
+    # names the day's admiral, whose fleet it was: January 14th's is Osric Pomfret's.
+    text = "Fogbound, Jan 14: Pomfret's fleet sunk in 23 shots"
     assert shared(page) == {"text": text, "url": link}
     assert not any(picture in shared(page)["text"] for picture in PICTURES)
 
@@ -144,6 +145,20 @@ def test_share_copies_what_the_hunt_took_and_a_link_to_its_card(page: Page, site
     assert errors == []
 
 
+def test_the_words_name_the_admiral_of_the_hunts_own_day(page: Page, site_url, errors):
+    """Another day's fleet sails under another admiral: February 28th's under Imara Seaglass."""
+    day = "2026-02-28"
+    open_game(page, site_url, query=f"&share={SHARE}", day=day)
+    shots = water(page, 2) + hull(page)
+    keep(page, shots, day)
+    found = marks(fleet(page), shots)
+    assert shared(page) == {
+        "text": "Fogbound, Feb 28: Seaglass's fleet sunk in 19 shots",
+        "url": f"{SHARE}/fogbound/{day}/{code_of(found)}",
+    }
+    assert errors == []
+
+
 def test_a_dark_page_shares_a_dark_card(page: Page, site_url, errors):
     page.emulate_media(color_scheme="dark")
     open_game(page, site_url, query=f"&share={SHARE}")
@@ -162,7 +177,7 @@ def test_the_link_is_the_share_workers_or_the_games_own_without_one(page: Page, 
     open_game(page, site_url, FakeLeaderboard())
     found = marks(fleet(page), sunk(page))
     assert shared(page) == {
-        "text": "Fogbound, Jan 14: fleet sunk in 20 shots",
+        "text": "Fogbound, Jan 14: Pomfret's fleet sunk in 20 shots",
         "url": f"https://share.michaelwarkentin.com/fogbound/{DAY}/{code_of(found)}",
     }
 
@@ -173,14 +188,14 @@ def test_the_link_is_the_share_workers_or_the_games_own_without_one(page: Page, 
     assert page.evaluate("window.__fog.shotList()") == found  # the hunt was kept
     assert rows(found) == "🌊🌊🌊💥💥💥💥⚓💥💥\n💥⚓💥💥⚓💥💥⚓💥⚓"
     assert shared(page) == {
-        "text": f"Fogbound, Jan 14: fleet sunk in 20 shots\n{rows(found)}",
+        "text": f"Fogbound, Jan 14: Pomfret's fleet sunk in 20 shots\n{rows(found)}",
         "url": f"{site_url}/fogbound",
     }
     # ?share= is a web address or nothing.
     page.goto(f"{site_url}/fogbound?day={DAY}&share=javascript:alert(1)#debug")
     expect(html(page)).to_have_attribute("data-screen", "menu")
     assert shared(page) == {
-        "text": f"Fogbound, Jan 14: fleet sunk in 20 shots\n{rows(found)}",
+        "text": f"Fogbound, Jan 14: Pomfret's fleet sunk in 20 shots\n{rows(found)}",
         "url": f"{site_url}/fogbound",
     }
     assert errors == []
@@ -204,7 +219,7 @@ def test_a_phone_shares_through_its_share_sheet(page: Page, site_url, errors):
     found = marks(fleet(page), sunk(page, misses=6))
     handed = {
         "title": "Fogbound",
-        "text": "Fogbound, Jan 14: fleet sunk in 23 shots",
+        "text": "Fogbound, Jan 14: Pomfret's fleet sunk in 23 shots",
         "url": f"{SHARE}/fogbound/{DAY}/{code_of(found)}",
     }
 

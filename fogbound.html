@@ -2367,16 +2367,18 @@ function shareUrl() {
 // A phone shares through its share sheet, anything else by copying.
 const sharesBySheet = () => Boolean(navigator.share) && !finePointer;
 const shareWord = () => (sharesBySheet() ? 'Share' : 'Copy to share');
-// What Share hands out for a finished hunt: a line of what it took, and a
-// link. The link is the share Worker's page for this day and this list (a
-// dark page asks for a dark card), whose preview is the card, with the list
-// drawn on it, and which sends people on to the game. With no share Worker
-// the link is the game's own address, which has no card, so the list goes
-// in the words instead, as rows of ten.
+// What Share hands out for a finished hunt: a line of whose fleet it was (the
+// day's admiral, by their last name) and what it took, and a link. The link
+// is the share Worker's page for this day and this list (a dark page asks
+// for a dark card), whose preview is the card, with the list drawn on it,
+// and which sends people on to the game. With no share Worker the link is
+// the game's own address, which has no card, so the list goes in the words
+// instead, as rows of ten.
 function huntShare(hunt) {
   const list = shotList(hunt), base = shareUrl();
   const date = new Date(dayStart(hunt.day)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const line = `Fogbound, ${date}: fleet sunk in ${shotCount(list.length)}`;
+  const whose = fogDailyAdmiral(hunt.day).name.split(' ').at(-1);
+  const line = `Fogbound, ${date}: ${whose}'s fleet sunk in ${shotCount(list.length)}`;
   if (base) {
     const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     return { text: line, url: `${base}/fogbound/${dark ? 'd/' : ''}${hunt.day}/${fogShotListCode(list)}` };
