@@ -1782,6 +1782,13 @@ export const FOG_ADMIRALS = [
         [14, 23, ' hhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'aaaaaaaa', 'hhhhhhhh', ' hhhhhh', '  hhhh'],
         [26, 23, ' hhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'hhhhhhhh', 'aaaaaaaa', 'hhhhhhhh', ' hhhhhh', '  hhhh'],
       ] },
+      // the wave of his hair runs: its highlights two pixels on, and a sheen across its crest
+      { on: 440, off: [380, 560], at: [
+        [17, 2, '     ddee', '   ddee', '  d e', '  d e', ' d e  d e', ' d e  d e', 'd e  d e', 'd e  d e', ' d ed e', ' d ed e', '  d   e', '  d ed e', '     d e', '     d e'],
+        [29, 2, '   c e', 'dd', '  dd   c e', '     dd', '       dd', '         d ce'],
+      ] },
+      // spray flies off its tip
+      { on: 260, off: [240, 900], at: [[46, 10, '.', ' f'], [43, 13, 'fe'], [40, 17, 'e f   .', '      f'], [44, 19, '.', 'f'], [41, 20, '.', 'f']] },
     ],
     talk: [
       [[22, 39, 'krrrk', ' kkk']],
