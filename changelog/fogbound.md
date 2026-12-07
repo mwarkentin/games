@@ -1,5 +1,9 @@
 ## 2026-12-07
 
+- The sea sounds around the battle: waves that come a few at a time and break
+  against the hull, with the water nearly still between them, wind that gets
+  up and drops, a bell buoy off in the fog and, now and then, a far-off horn.
+  It has a switch of its own, "Sea sounds".
 - Share a sunk daily fleet. Its shot list shows what every shot found, in
   the order you fired them, and nothing of where, so it gives the fleet away
   to nobody still hunting it. Share sends how many shots you took and a
