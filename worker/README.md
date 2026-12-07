@@ -294,7 +294,7 @@ WebSocket, pages send JSON messages:
 
 | Message | Means |
 | --- | --- |
-| `{"t":"hello","token"}` | take a seat, or take yours back with the same token (one token a socket) |
+| `{"t":"hello","token","admiral"}` | take a seat, or take yours back with the same token (one token a socket). `admiral` is the id of the admiral you command as, one of `js/fogbound/admirals.js`; any other counts as none |
 | `{"t":"place","ships"}` | set your fleet: five ships as `[row, column, across]`, in the fleet's order. Once both are set, the game begins |
 | `{"t":"lift"}` | take your fleet back to rearrange it, while the other player is still arranging theirs |
 | `{"t":"fire","cell"}` | fire at a square (`row * 10 + column`), on your turn |
@@ -305,7 +305,7 @@ and the room sends:
 
 | Message | Means |
 | --- | --- |
-| `{"t":"state", ...}` | the room as this player may see it: `phase`, `you` (your seat), `seats` (`taken`, `online`, `ready` for each), `turn`, `first`, `winner`, `left` (the seat that gave the game up, if one did), `games`, your `fleet`, `incoming` (squares of yours fired at), `outgoing` (`shots` as `[cell, hit]`, and the ships you've `sunk`) and, once the game is over, `reveal` (the other fleet). Sent on joining and whenever the room changes other than by a shot |
+| `{"t":"state", ...}` | the room as this player may see it: `phase`, `you` (your seat), `seats` (`taken`, `online`, `ready` and `admiral`, an id or null, for each), `turn`, `first`, `winner`, `left` (the seat that gave the game up, if one did), `games`, your `fleet`, `incoming` (squares of yours fired at), `outgoing` (`shots` as `[cell, hit]`, and the ships you've `sunk`) and, once the game is over, `reveal` (the other fleet). Sent on joining and whenever the room changes other than by a shot |
 | `{"t":"shot","by","cell","hit","sunk","turn","winner"}` | a shot and what it did; `sunk` is `[place in the fleet, row, column, across]` when it sank a ship |
 | `{"t":"error","error"}` | a message the room refused; with `"full": true`, there's no seat for you, and the socket closes with 4003 |
 

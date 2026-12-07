@@ -1,3 +1,12 @@
+## 2026-12-07
+
+- Choose your admiral: eight of them, each with a nation, a flag and a pixel
+  portrait of their own. Yours commands your fleet in every battle, and
+  their flag flies over your waters.
+- A battle opens with the two admirals face to face. The computer sails
+  under a different one each time, today's fleet under the day's, and a
+  friend under the one they chose. A tap or any key sends them on their way.
+
 ## 2026-12-06
 
 - Fogbound is here. Hide five ships on a foggy chart, then take turns calling
