@@ -41,3 +41,7 @@ Some useful tools live next door at
 
 - [Air Traffic Controller](https://games.michaelwarkentin.com/air-traffic-controller): keep aircraft separated while you land arrivals and hand off departures, a remake of the 1985 DOS game
 - [Fogbound](https://games.michaelwarkentin.com/fogbound): hide a fleet in the fog and trade shots square by square to sink the other side's first, against the computer or a friend sharing a room code
+
+## Toys
+
+- [Wacky Balloon Guys](https://games.michaelwarkentin.com/wacky-balloon-guys): inflatable tube men dancing outside a car lot in 3D, simulated as real cloth on a real blower, with the wind, rain, snow, lightning and a twister in your hands
