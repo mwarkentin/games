@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import re
+import zlib
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -65,6 +66,16 @@ class FakeSentry:
             for header, payload in envelope_items(body)
             if header.get("type") == kind
         ]
+
+    def replayed(self) -> list[dict]:
+        """Every event of the replays sent so far. Each part comes zipped, after a line that numbers it."""
+        parts = [
+            payload.partition(b"\n")[2]
+            for body in self.bodies
+            for header, payload in envelope_items(body)
+            if header.get("type") == "replay_recording"
+        ]
+        return [event for part in parts for event in json.loads(part if part[:1] == b"[" else zlib.decompress(part))]
 
     def wait_for(self, page: Page, kind: str, count: int = 1) -> list[dict]:
         for _ in range(200):
@@ -137,6 +148,27 @@ def test_errors_reach_sentry_with_a_replay(page: Page, production, sentry, error
     assert any(span.get("is_segment") and span["name"] == "Pageload" for span in spans["items"])
     assert not any(b"{{auto}}" in body for body in sentry.bodies)
     assert errors == ["Uncaught: bucket overflow"], "the SDK shouldn't log errors of its own"
+
+
+def test_a_scene_thats_new_every_frame_hands_replays_a_picture_now_and_then(page: Page, production, sentry, errors):
+    """Copied twice a second, as other games' canvases are, Wacky Balloon Guys' would come to megabytes a minute."""
+    page.add_init_script("Math.random = () => 0")  # inside every sample, so the replay is sent as it goes
+    page.goto(f"{production}/wacky-balloon-guys")
+    expect(page.locator("html")).to_have_attribute("data-screen", "playing", timeout=30_000)
+    page.wait_for_function("window.Sentry?.getReplay()?.getRecordingMode() === 'session'")
+    page.wait_for_timeout(5_000)
+    page.evaluate("Sentry.getReplay().flush()")
+    sentry.wait_for(page, "replay_event")
+
+    drawn = 9  # rrweb's name for a change to a canvas
+    pictures = [
+        json.dumps(event["data"]["commands"])
+        for event in sentry.replayed()
+        if event["type"] == 3 and event["data"]["source"] == drawn
+    ]
+    assert 1 <= len(pictures) <= 4
+    assert all(len(picture) > 2_000 for picture in pictures), "a blank picture"
+    assert errors == []
 
 
 def test_one_page_sends_only_a_few_of_the_same_error(page: Page, production, sentry, errors):

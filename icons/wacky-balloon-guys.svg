@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a73cb"/>
+      <stop offset="1" stop-color="#9bd2f8"/>
+    </linearGradient>
+    <path id="body" d="M258 420 C252 372 312 350 308 296 C304 240 226 244 236 168"/>
+    <path id="left" d="M262 270 C214 296 196 236 160 246 C126 256 134 206 116 172"/>
+    <path id="right" d="M286 288 C330 306 344 254 372 240 C398 226 380 190 396 160"/>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <!-- rays, as on a car lot's flyer -->
+  <path fill="#fff" fill-opacity=".16" d="M256 290 L-60 150 L-60 40 Z M256 290 L90 -40 L200 -40 Z M256 290 L330 -40 L440 -40 Z M256 290 L572 60 L572 170 Z M256 290 L572 290 L572 400 Z M256 290 L-60 280 L-60 390 Z"/>
+  <rect y="432" width="512" height="80" fill="#8b877f"/>
+  <!-- arms and fingers, behind him -->
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#ffc313" stroke-width="10" d="M110 170 C98 152 106 142 94 126 M116 168 C116 148 124 140 120 122 M122 170 C134 156 142 152 144 136 M390 164 C380 146 388 136 380 120 M396 160 C402 142 410 136 408 118 M402 164 C414 154 422 152 428 138"/>
+    <use href="#left" stroke="#d98600" stroke-width="42"/>
+    <use href="#left" stroke="#ffc313" stroke-width="32"/>
+    <use href="#right" stroke="#d98600" stroke-width="42"/>
+    <use href="#right" stroke="#ffc313" stroke-width="32"/>
+  </g>
+  <!-- the blower -->
+  <rect x="186" y="398" width="144" height="54" rx="10" fill="#17130f"/>
+  <rect x="194" y="412" width="128" height="32" rx="5" fill="#ffc313"/>
+  <circle cx="258" cy="428" r="13" fill="#17130f"/>
+  <!-- the tube, lit from the left -->
+  <clipPath id="up"><rect width="512" height="404"/></clipPath>
+  <g fill="none" stroke-linecap="round" clip-path="url(#up)">
+    <use href="#body" stroke="#a80f12" stroke-width="102"/>
+    <use href="#body" stroke="#e2201c" stroke-width="90"/>
+    <use href="#body" stroke="#ff5b4a" stroke-width="16" transform="translate(-24 -4)"/>
+  </g>
+  <!-- hair -->
+  <g fill="none" stroke-width="13" stroke-linecap="round">
+    <path stroke="#ff8a1c" d="M214 130 C196 116 202 98 182 90"/>
+    <path stroke="#ffc313" d="M228 124 C218 104 230 90 216 68"/>
+    <path stroke="#ff8a1c" d="M243 122 C246 100 258 92 254 66"/>
+    <path stroke="#ffc313" d="M257 128 C270 112 284 110 290 88"/>
+  </g>
+  <!-- face -->
+  <circle cx="215" cy="170" r="24" fill="#fff"/>
+  <circle cx="261" cy="168" r="24" fill="#fff"/>
+  <circle cx="222" cy="174" r="11" fill="#17130f"/>
+  <circle cx="254" cy="172" r="11" fill="#17130f"/>
+  <path d="M188 140 C197 129 212 127 223 134 M252 132 C263 125 278 127 287 138" fill="none" stroke="#17130f" stroke-width="9" stroke-linecap="round"/>
+  <path d="M205 203 C224 214 252 214 272 201 C275 233 259 252 242 252 C222 252 207 232 205 203 Z" fill="#3a0608"/>
+  <path d="M208 205 C226 215 252 215 269 204 C268 212 267 216 265 221 C249 228 226 229 211 222 C209 217 208 211 208 205 Z" fill="#fff"/>
+</svg>

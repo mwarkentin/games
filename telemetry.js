@@ -66,6 +66,16 @@
     return event;
   };
 
+  // Some of the games draw on a <canvas>, which replays leave blank without
+  // Sentry's canvas add-on. That copies each canvas twice a second and sends
+  // the copies that changed. For a 3D scene, new every frame, that's
+  // megabytes a minute, so a page with one says
+  // <meta name="games:replay-canvas" content="manual"> and hands over
+  // pictures itself, far fewer of them (see "Telemetry" in AGENTS.md).
+  const canvasOptions = document.querySelector('meta[name="games:replay-canvas"]')?.content === 'manual'
+    ? { enableManualSnapshot: true, maxCanvasSize: [800, 800] }
+    : {};
+
   const init = () => {
     stopKeeping();
     // The add-on can arrive without the bundle it adds to.
@@ -78,8 +88,7 @@
         // Text inputs stay masked. The rest of the screen is the game, which a
         // replay is no use without; .sentry-mask hides anything else.
         Sentry.replayIntegration({ maskAllText: false, blockAllMedia: false }),
-        // Three of the games draw on a <canvas>, which replays leave blank without this.
-        Sentry.replayCanvasIntegration(),
+        Sentry.replayCanvasIntegration(canvasOptions),
       ],
       tracesSampleRate: TRACES,
       replaysSessionSampleRate: REPLAYS,

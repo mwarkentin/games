@@ -250,6 +250,10 @@ The machines each page keeps:
 | | `session` (what the page plays through) | none, joining, solo, room |
 | | `conn` (a room's WebSocket) | off, connecting, open, retrying |
 | | `spoils` (the show for a war won) | none, haul, report, lite, leaving |
+| `wacky-balloon-guys.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
+| | `hand` (what the fingers on the scene are doing) | idle, pulling, looking, pinching |
+| | `tab` (the page of controls that's up, on a phone) | weather, sky, guys |
+| | `sound` | off, waiting, playing |
 
 The Worker keeps its modes the same way, without the page helper: a
 declared table of states and moves, one function that makes every move,
@@ -368,6 +372,14 @@ every frame can't use up the month's quota. To hide something else from replays,
 `sentry-mask` class. IP addresses aren't sent. `tests/test_telemetry.py`
 serves the site under its real hostname to check that it reports errors
 with a replay and never sends anything from elsewhere.
+
+A replay copies each canvas twice a second and sends the copies that changed.
+That suits a board that's mostly still, but a 3D scene is new every frame, and
+Wacky Balloon Guys' came to 4 to 7 MB a minute, with every player's phone
+copying the whole screen to make them. So a page like that has
+`<meta name="games:replay-canvas" content="manual">` in its `<head>`, which
+stops the copying, and hands over a picture itself every couple of seconds,
+straight after drawing it (`showReplay()` there): under 1 MB a minute.
 
 ### Feedback
 
@@ -1117,6 +1129,32 @@ And the names of the tools: Map centre, Last find, the Effects and Music
 sliders. A survey that can't take more people here is "crowded", and a
 period still running is "so far", never "live". Never show internal words
 like sector, Atlas, claim or pass.
+
+## Wacky Balloon Guys
+
+`wacky-balloon-guys.html` is a simulation rather than a game with a score.
+Nothing in it is animated by hand: each guy is a sheet of cloth and the air in
+it, and it's all drawn with WebGL 2 and no library.
+
+- **The physics** runs 960 steps a second whatever the frame rate. The air is
+  a row of chambers up the tube, and where the tube folds it can't get past, so
+  it builds up below and throws him straight again: that's the dance. The
+  constants are tuned to each other, so change one at a time, then watch every
+  weather for a good while. What goes wrong is mostly a buzz, or a guy who
+  flies apart a minute later.
+- **Without graphics hardware** (`Render.soft`: a virtual machine, or the
+  tests' browser, in CI too) the processor draws every pixel, so the picture
+  is about 110,000 of them, ten times a second. Don't judge how it looks by a
+  test's screenshot.
+- **`#debug`** holds the scene still. `__wacky.step(seconds)` moves it on by
+  that much at once and draws it, however slow the machine, and `roll()` lets
+  it run by itself. `state()`, `guys()`, `where()` and `colour()` say how it
+  stands.
+- **The dance is chaotic,** so a test asks for what every dance has (they
+  stand, they sway, the wind bends them), with room to spare, never for where
+  a guy is.
+- **Shaders compile when they're first used,** so a mistake in the snow's only
+  shows in the snow. `test_every_weather_is_drawn` goes through them all.
 
 ## Adding or changing a game
 
