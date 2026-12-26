@@ -20,6 +20,9 @@ import pytest
 from playwright.sync_api import Page, Route, expect
 
 from common import BASE_URL
+from fake_leaderboard import WORKER_URL
+from fake_survey import FakeBadges
+from test_letterfield_survey import open_you
 
 DSN = "https://public@sentry.test/1"
 DSN_LINE = re.compile(r"const SENTRY_DSN = '[^']*';")
@@ -168,6 +171,52 @@ def test_a_scene_thats_new_every_frame_hands_replays_a_picture_now_and_then(page
     ]
     assert 1 <= len(pictures) <= 4
     assert all(len(picture) > 2_000 for picture in pictures), "a blank picture"
+    assert errors == []
+
+
+def test_replays_never_show_a_code_that_plays_as_you(page: Page, production, sentry, errors):
+    """Letterfield's recovery and link codes make whoever has one that surveyor. Replays recorded them
+    as text, as a QR code and in an attribute that kept a copy of the card's HTML."""
+    # With no clipboard, Copy shows the words themselves, and says them to a screen reader.
+    page.add_init_script(
+        "Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject() } })"
+    )
+    page.route(f"{WORKER_URL}/v1/survey/badges", FakeBadges().handle)
+    page.add_init_script("localStorage.setItem('letterfield.coach.v1', '1')")
+    page.goto(f"{production}/letterfield#debug")
+    page.wait_for_function("window.Sentry?.getReplay()?.getRecordingMode()")
+    open_you(page)
+    card, said, aloud = page.locator("#pairCard"), page.locator("#pairSaid"), page.locator("#findSay")
+
+    card.get_by_role("button", name="Recovery code").click()
+    card.get_by_role("button", name="Make one").click()
+    expect(page.locator("html")).to_have_attribute("data-pair", "kept")
+    recovery_code = page.evaluate("window.__lf.recoveryCode()")
+    shown = "-".join(re.findall(".{4}", recovery_code))
+    expect(card.locator("#recoveryCode")).to_have_text(shown)
+    card.get_by_role("button", name="Copy").click()
+    expect(said).to_have_text(shown)
+    expect(aloud).to_have_text(shown)
+    card.get_by_role("button", name="Done").click()
+
+    card.get_by_role("button", name="Link another device").click()
+    qr = card.locator("#pairQr path").get_attribute("d")
+    link_code = page.evaluate("window.__lf.pairCode()")
+    card.get_by_role("button", name="Copy link").click()
+    expect(said).to_contain_text(link_code)
+    expect(aloud).to_contain_text(link_code)
+
+    page.evaluate("Sentry.getReplay().flush()")
+    sentry.wait_for(page, "replay_event")
+    # Snapshots and changes to the page (2 and 3): what a replay shows.
+    seen = json.dumps([event for event in sentry.replayed() if event["type"] in (2, 3)])
+    assert "Scan this with the other device" in seen, "the replay should have the card, all but its codes"
+    leaked = {
+        "recovery code": recovery_code in seen or shown in seen,
+        "link code": link_code in seen or f"{link_code[:4]}-{link_code[4:]}" in seen,
+        "QR code": qr in seen,
+    }
+    assert not any(leaked.values()), leaked
     assert errors == []
 
 

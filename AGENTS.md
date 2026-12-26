@@ -369,7 +369,11 @@ its replay (`TRACES` and `REPLAYS`, which `worker/VIRAL.md` says when to
 turn down), a session with an error always keeps its replay, and one page
 load sends at most 25 errors, 3 of any one message, so a bug that throws
 every frame can't use up the month's quota. To hide something else from replays, give it the
-`sentry-mask` class. IP addresses aren't sent. `tests/test_telemetry.py`
+`sentry-mask` class. Anything that lets someone play as the player (a
+recovery or link code) needs it, wherever it can show, a screen reader's
+status included. That class only hides text: a picture, like a QR code, takes
+`sentry-block`, and an attribute is recorded as it is, so never put a code, or
+HTML that holds one, in a `data-` attribute. IP addresses aren't sent. `tests/test_telemetry.py`
 serves the site under its real hostname to check that it reports errors
 with a replay and never sends anything from elsewhere.
 
