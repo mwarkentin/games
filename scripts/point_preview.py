@@ -18,7 +18,7 @@ rewrites, in every text file:
   whose cards send people to this preview. Without --share it's blanked, so
   a preview's shares link straight to the preview's own game, never to
   production's cards, which send people to the live site;
-- the accounts Worker's address (Letterfield's ACCOUNTS_URL) to its copy for
+- the accounts Worker's address (the games' ACCOUNTS_URL) to its copy for
   previews, whose accounts are test ones.
 
 With --banner, the generated pages (home page, colophon, changelogs) get a strip along the top

@@ -9,6 +9,8 @@ import os
 import subprocess
 import sys
 import threading
+import time
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -96,11 +98,39 @@ try {
 """
 
 
+@functools.cache
+def from_cdn(url: str) -> bytes:
+    """A library from jsDelivr, fetched once per worker and tried again when it's refused:
+    now and then it answers with a bot check (a 403), which failed whichever test was asking.
+    An address that's really wrong is refused every time."""
+    for wait in (0.5, 1, 2, 4, None):
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(request, timeout=10) as reply:
+                return reply.read()
+        except OSError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def answer_for_cdn(route) -> None:
+    """The browser still checks what it gets against the page's integrity hash."""
+    try:
+        body = from_cdn(route.request.url)
+    except OSError:
+        route.abort()
+        return
+    route.fulfill(body=body, content_type="text/javascript", headers={"Access-Control-Allow-Origin": "*"})
+
+
 @pytest.fixture
 def context(context):
     """pytest-playwright's context, with the real Worker faked (see fake_leaderboard.py),
-    Letterfield's achievement notes quietened (see QUIET_ACHIEVEMENTS) and its badges answered."""
+    Letterfield's achievement notes quietened (see QUIET_ACHIEVEMENTS), its badges answered
+    and libraries from jsDelivr fetched once (see from_cdn)."""
     stand_in_for_worker(context)
+    context.route("https://cdn.jsdelivr.net/**", answer_for_cdn)
     context.add_init_script(QUIET_ACHIEVEMENTS)
     # Letterfield asks the fake survey which badges it may show; a test that cares routes its own.
     context.route("https://survey.test/v1/survey/badges", FakeBadges().handle)

@@ -1,3 +1,11 @@
+## 2026-12-27
+
+- Your account, on the menu: sign in with a passkey and your record, your
+  admiral and today's hunt are the same on every device. Battles on your phone
+  and your laptop add up, and a hunt started on one can be finished on the
+  other. There's no name, email or password, it's the same account as
+  Letterfield's and War's, and you never need one to play.
+
 ## 2026-12-07
 
 - The admirals are in the battle with you. Yours stands by the Fire button

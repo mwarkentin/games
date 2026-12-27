@@ -516,6 +516,11 @@ html[data-screen="placing"] .actions .btn { flex: 1; padding-inline: 6px; }
 .switch:disabled { opacity: 0.5; }
 .switch.plain { flex-grow: 0; text-decoration: underline; }
 .switch.plain::before { content: none; }
+.account, .account-acts { display: flex; flex-direction: column; gap: 12px; }
+.account p { font-size: 15px; }
+.account a { color: inherit; }
+.account .account-note, .account .account-error { font-weight: 700; }
+.account-error { color: var(--bad); }
 .link-btn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font-size: 14px; }
 .big-code { font: 700 64px/1 var(--font-display); letter-spacing: 0.18em; text-align: center; padding-left: 0.18em; }
 .rules { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
@@ -894,6 +899,7 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
       <button class="switch" id="seaSwitch" type="button" aria-pressed="true">Sea sounds</button>
       <button class="switch" id="quickSwitch" type="button" aria-pressed="false">One tap fires</button>
       <button class="switch plain" id="helpBtn" type="button">How to play</button>
+      <button class="switch plain" id="accountBtn" type="button" aria-haspopup="dialog" hidden>Your account</button>
     </div>
     <p class="fine">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
   </div>
@@ -931,6 +937,14 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
     <div class="admiral-list" id="admiralList" role="group" aria-label="Admirals"></div>
     <p class="fine">Your admiral commands your fleet in every battle. Who you'll face is up to the fog.</p>
     <button class="btn primary" id="admiralDone" type="button">Done</button>
+  </div>
+</div>
+
+<div class="layer sheet" id="account" hidden role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+  <div class="card">
+    <h2 id="accountTitle">Your account</h2>
+    <div class="account" id="accountCard"></div>
+    <button class="btn" id="accountDone" type="button">Done</button>
   </div>
 </div>
 
@@ -1019,10 +1033,15 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
 <script type="module">
 import { FOG_ADMIRALS, FOG_PORTRAIT, fogAdmiral, fogDailyAdmiral, fogPortrait, fogRandomAdmiral } from './js/fogbound/admirals.js';
 import { FOG, fogBoard, fogCellName, fogFire, fogFleetCells, fogRandomFleet, fogSeen, fogShipCells } from './js/fogbound/core.js';
+import { keepInStep } from './js/account/sync.js';
 
 // The leaderboard Worker, which runs the rooms friends play in (worker/src/fogbound.js).
 // While this is empty, playing a friend stays hidden. ?rooms=<url> overrides it, for tests.
 const ROOMS_URL = 'https://api.games.michaelwarkentin.com';
+// The accounts Worker (accounts/ in mwarkentin/tools), which keeps your record
+// in step on every device you sign in on (see Your account). Empty hides it.
+// No query string overrides it, since a link could then ask for a passkey.
+const ACCOUNTS_URL = 'https://account.michaelwarkentin.com';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -1118,8 +1137,9 @@ const quickFire = () => (prefs.quick === null ? finePointer : Boolean(prefs.quic
 const savePrefs = () => store.set(PREFS_KEY, prefs);
 if (typeof prefs.sea !== 'boolean') prefs.sea = true;   // the sea's sounds, apart from the rest (see The sea)
 
-function loadStats() {
-  const stats = store.get(STATS_KEY, {}) || {};
+const loadStats = () => tidyStats(store.get(STATS_KEY, {}));
+function tidyStats(kept) {
+  const stats = kept || {};
   const tidy = (s) => ({
     won: Number.isInteger(s?.won) && s.won > 0 ? s.won : 0, lost: Number.isInteger(s?.lost) && s.lost > 0 ? s.lost : 0,
     best: Number.isInteger(s?.best) && s.best >= 17 ? s.best : null,
@@ -1873,13 +1893,14 @@ const Screen = machine('screen', {
 }, 'menu', { onMove: showScreen });
 
 // One sheet at a time over the game: the in-game menu, the rules, a room's
-// invite, or, from the menu, the admirals to choose from.
+// invite, or, from the menu, the admirals to choose from or your account.
 const Overlay = machine('overlay', {
-  none: ['pause', 'help', 'invite', 'admiral'],
+  none: ['pause', 'help', 'invite', 'admiral', 'account'],
   pause: ['none', 'help', 'invite'],
   help: ['none'],
   invite: ['none'],
   admiral: ['none'],
+  account: ['none'],
 }, 'none', { onMove: showOverlay });
 
 // The two admirals face to face as a battle begins: showing until its time
@@ -1991,14 +2012,14 @@ function showScreen(to, from) {
 function showOverlay(to, from) {
   layout();
   if (to === 'none') {
-    const back = from === 'admiral' ? $('admiralBtn') : Screen.is('menu') ? $('helpBtn') : $('menuBtn');
+    const back = from === 'admiral' ? $('admiralBtn') : from === 'account' ? $('accountBtn') : Screen.is('menu') ? $('helpBtn') : $('menuBtn');
     if (from !== 'invite' || !Screen.is('menu')) back.focus({ preventScroll: true });
     return;
   }
   if (to === 'pause') { $('leaveBtn').dataset.sure = ''; renderPause(); }
   if (to === 'invite') renderInvite();
   if (to === 'admiral') renderPicker();
-  $(to).querySelector(to === 'admiral' ? '[aria-pressed="true"]' : '.btn.primary').focus({ preventScroll: true });
+  $(to).querySelector(to === 'admiral' ? '[aria-pressed="true"]' : to === 'account' ? '.btn' : '.btn.primary').focus({ preventScroll: true });
 }
 
 // Both sides' waters as a game begins: nothing fired, nothing found.
@@ -2016,7 +2037,7 @@ function layout() {
   const over = !Overlay.is('none') || Board.is('open');
   const versus = !Versus.is('none');
   setHidden($('menu'), !Screen.is('menu'));
-  for (const id of ['pause', 'help', 'invite', 'admiral']) setHidden($(id), !Overlay.is(id));
+  for (const id of ['pause', 'help', 'invite', 'admiral', 'account']) setHidden($(id), !Overlay.is(id));
   setHidden($('lb'), !Board.is('open'));
   setHidden($('versus'), !versus);
   $('app').inert = Screen.is('menu') || over || versus;
@@ -2476,10 +2497,12 @@ function gameEnded(after = 0) {
   const won = S.winner === S.you;
   const shots = shotsFired();
   const record = stats[solo() ? S.level : 'friend'];
-  const best = solo() && won && S.left === null && (record.best === null || shots < record.best);
+  const clean = solo() && won && S.left === null, before = clean ? recordOf(S.level).best : null;
+  const best = clean && (before === null || shots < before);   // on any of your devices
   if (won) record.won += 1; else record.lost += 1;
-  if (best) record.best = shots;
+  if (clean && (record.best === null || shots < record.best)) record.best = shots;
   store.set(STATS_KEY, stats);
+  Step.changed();
   S.result = { won, shots, hits: hitsMade(), best };
   if (won) Sound.win(after); else Sound.lose(after);
 }
@@ -2584,7 +2607,7 @@ function leaveGame() {
     return;
   }
   // A game given up counts as lost, as it counts as won for the friend left with it.
-  if (givingUp) { stats.friend.lost += 1; store.set(STATS_KEY, stats); }
+  if (givingUp) { stats.friend.lost += 1; store.set(STATS_KEY, stats); Step.changed(); }
   backToMenu();
 }
 
@@ -2646,7 +2669,9 @@ function nextFleet(day) {
 // fired at in order, none twice and none after the fleet went down. Whether
 // it's finished is worked out from those, never kept.
 function readHunt() {
-  const kept = store.get(DAILY_KEY, null);
+  return huntOf(store.get(DAILY_KEY, null));
+}
+function huntOf(kept) {
   if (!kept || kept.v !== 1 || !isDay(kept.day) || !Array.isArray(kept.shots) || !kept.shots.length) return null;
   const waters = fogBoard(fogDailyFleet(kept.day));
   let done = false;
@@ -2658,9 +2683,11 @@ function readHunt() {
   const entry = done && typeof kept.entry === 'string' && kept.entry ? kept.entry : null;
   return { day: kept.day, shots: waters.shots, done, entry, initials: entry ? cleanInitials(kept.initials) : '' };
 }
+const keptHunt = (hunt) => ({ v: 1, day: hunt.day, shots: hunt.shots, entry: hunt.entry, initials: hunt.initials });
 function keepHunt(hunt) {
   Daily.hunt = hunt;
-  store.set(DAILY_KEY, { v: 1, day: hunt.day, shots: hunt.shots, entry: hunt.entry, initials: hunt.initials });
+  store.set(DAILY_KEY, keptHunt(hunt));
+  Step.changed();
 }
 // A hunt from an earlier day is dropped once you're at the menu. One still
 // on screen as midnight passes can be finished and saved first: the Worker
@@ -2700,7 +2727,7 @@ function huntEnded(after) {
 // earlier day, a fleet just sunk brings up the leaderboard, and a game that
 // starts under the leaderboard (a room joined while it was open) closes it.
 function dailyScreen(to, from) {
-  if (to === 'menu') dropOldHunt();
+  if (to === 'menu') { dropOldHunt(); adoptHunt(); }
   if (from === 'menu') shareNote($('dailyShareNote'), '');
   if (to === 'over' && from === 'ending' && hunting()) openBoard();
   if (!Screen.is('menu', 'over')) closeBoard();
@@ -2942,7 +2969,7 @@ function lbView() {
 Daily.hunt = readHunt();
 if (Daily.hunt && Daily.hunt.day !== today()) { Daily.hunt = null; store.del(DAILY_KEY); }   // an earlier day's
 const Save = machine('save', {
-  none: ['checking'],
+  none: ['checking', 'saved'],   // saved from another of your devices
   checking: ['offered', 'ineligible', 'none'],
   ineligible: ['offered', 'none'],
   offered: ['saving', 'ineligible', 'none'],
@@ -3743,7 +3770,7 @@ function renderMenu() {
     }
   }
   for (const b of $('levels').children) setAttr(b, 'aria-pressed', String(b.dataset.level === prefs.level));
-  const level = levelOf(prefs.level), record = stats[level.id];
+  const level = levelOf(prefs.level), record = recordOf(level.id);
   const played = record.won + record.lost;
   setText($('levelNote'), `${level.blurb} ${played ? `Won ${record.won}, lost ${record.lost}${record.best ? `, best win ${record.best} shots` : ''}.` : ''}`.trim());
   const mine = myAdmiral();
@@ -3760,7 +3787,7 @@ function renderMenu() {
   setHidden($('friends'), !roomsUrl());
   setDisabled($('newRoomBtn'), busy);
   setDisabled($('joinBtn'), busy);
-  const friend = stats.friend;
+  const friend = recordOf('friend');
   const invited = invitedTo();
   setText($('inviteNote'), invited ? `You've been invited to room ${invited}. Tap Join to play.`
     : friend.won + friend.lost ? `Against friends: won ${friend.won}, lost ${friend.lost}.` : '');
@@ -4217,6 +4244,88 @@ document.addEventListener('keydown', (event) => {
   }
 }, { capture: true });
 
+/* ---------- Your account ---------- */
+// Signed in with a passkey, your record, your admiral and today's hunt are the
+// same on every device (js/account/sync.js). Each device's item is what was
+// done on it: the battles it counted, which are added up to show; the admiral
+// last chosen there, the newest of which commands everywhere; and the hunt as
+// it has it. A hunt is still once a day, so a device that hears of one takes
+// it on from there, or shows it sunk.
+let elsewhere = [];   // what your other devices did: { stats, admiral, admiralAt, daily } each
+
+// Your record against a level, or friends, on all your devices.
+function recordOf(id) {
+  const all = [stats[id], ...elsewhere.map((d) => d.stats[id])], bests = all.map((s) => s.best).filter((n) => n !== null);
+  return { won: all.reduce((n, s) => n + s.won, 0), lost: all.reduce((n, s) => n + s.lost, 0), best: bests.length ? Math.min(...bests) : null };
+}
+
+const tidyDevice = (d) => ({ stats: tidyStats(d.stats), admiral: fogAdmiral(d.admiral) ? d.admiral : null, admiralAt: Number.isFinite(d.admiralAt) ? d.admiralAt : 0, daily: huntOf(d.daily) });
+
+function thisDevice() {
+  const played = Object.values(stats).some((s) => s.won || s.lost);
+  if (!played && !prefs.admiral && !Daily.hunt) return null;
+  return { stats, admiral: prefs.admiral, admiralAt: prefs.admiralAt || 0, daily: Daily.hunt && keptHunt(Daily.hunt) };
+}
+
+// The newest choice, and between two from before they were dated, the same one on every device.
+function adoptAdmiral(devices) {
+  const rank = (d) => `${String(d.admiralAt).padStart(16, '0')} ${d.admiral}`;
+  for (const d of devices) {
+    if (!d.admiral || (prefs.admiral && rank(d) <= rank({ admiral: prefs.admiral, admiralAt: prefs.admiralAt || 0 }))) continue;
+    prefs.admiral = d.admiral;
+    prefs.admiralAt = d.admiralAt;
+    savePrefs();
+  }
+}
+
+// Which of two hunts for one day is the one that counts: one that's on the
+// leaderboard, then one that sank the fleet, then the one with more shots, so
+// starting again on another device gets nobody a better score.
+const furthest = (a, b) => {
+  const rank = (h) => [h.entry ? 1 : 0, h.done ? 1 : 0, h.shots.length], [x, y] = [rank(a), rank(b)];
+  const at = x.findIndex((n, i) => n !== y[i]);
+  return at < 0 ? (String(a.shots) >= String(b.shots) ? a : b) : x[at] > y[at] ? a : b;
+};
+// Takes on the hunt another device has, from the menu alone: one on screen here is left to be played.
+function adoptHunt(devices = elsewhere) {
+  if (!Screen.is('menu') || Save.is('saving')) return;
+  const mine = Daily.hunt, hunts = [mine, ...devices.map((d) => d.daily)].filter((h) => h && h.day === today());
+  if (!hunts.length) return;
+  const hunt = hunts.reduce(furthest);
+  if (mine && JSON.stringify(keptHunt(hunt)) === JSON.stringify(keptHunt(mine))) return;
+  keepHunt(hunt);
+  if (!Save.is('none')) Save.go('none');
+  if (hunt.entry && Leaderboard.api) { Daily.savedNote = ''; Save.go('saved'); } else offerSave();
+  renderMenu();
+}
+
+const Step = keepInStep({
+  url: ACCOUNTS_URL, game: 'fogbound', key: 'fogbound.devices', machine, box: $('accountCard'),
+  brings: 'your record, your admiral and today’s hunt',
+  keepUrl: ROOMS_URL && `${ROOMS_URL}/v1/player/keep`,
+  mine: thisDevice,
+  others(list) {
+    elsewhere = list.map(tidyDevice);
+    adoptAdmiral(elsewhere);
+    adoptHunt();
+    if (Screen.is('menu')) renderMenu();
+    if (Overlay.is('admiral')) renderPicker();
+  },
+  // The account remembers more of this device than it does itself.
+  mend(was) {
+    const d = tidyDevice(was);
+    for (const [id, s] of Object.entries(stats)) {
+      const w = d.stats[id];
+      Object.assign(s, { won: Math.max(s.won, w.won), lost: Math.max(s.lost, w.lost), best: s.best === null || (w.best !== null && w.best < s.best) ? w.best : s.best });
+    }
+    store.set(STATS_KEY, stats);
+    adoptAdmiral([d]);
+    adoptHunt([d]);
+    if (Screen.is('menu')) renderMenu();
+  },
+  soon: debug ? 50 : undefined,
+});
+
 /* ---------- Taps, drags and keys ---------- */
 // Arranging: drag a ship to move it, tap it to turn it. A drag moves the
 // ship only to places it fits, so it's never left lying across another.
@@ -4306,12 +4415,16 @@ $('levels').addEventListener('click', (event) => {
   renderMenu();
 });
 $('admiralBtn').addEventListener('click', () => { if (Screen.is('menu') && Overlay.is('none')) Overlay.go('admiral'); });
+$('accountBtn').addEventListener('click', () => { if (Screen.is('menu') && Overlay.is('none')) { Step.open(); Overlay.go('account'); } });
+$('accountDone').addEventListener('click', () => { if (Overlay.is('account')) Overlay.go('none'); });
 $('admiralDone').addEventListener('click', () => { if (Overlay.is('admiral')) Overlay.go('none'); });
 $('admiralList').addEventListener('click', (event) => {
   const b = event.target instanceof Element && event.target.closest('button[data-admiral]');
   if (!b || !Overlay.is('admiral') || !fogAdmiral(b.dataset.admiral)) return;
   prefs.admiral = b.dataset.admiral;
+  prefs.admiralAt = Date.now();
   savePrefs();
+  Step.changed();
   renderPicker();
   renderMenu();
 });
@@ -4411,9 +4524,11 @@ for (const ship of FOG.FLEET) {
 if (invitedTo()) $('codeInput').value = invitedTo();
 // A group's invite link opens the leaderboard, ready to join.
 groupInvite();
+setHidden($('accountBtn'), !Step.on);
 layout();
 renderMenu();
 renderAll();
+Step.start();
 
 // #debug: hooks for tests. state() is the game as the page knows it; enemy()
 // the computer's ships' squares, in a game against it; think(ms) how long the

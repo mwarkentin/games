@@ -851,6 +851,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .unlock { background: var(--gold); color: var(--gold-ink); padding: 10px 12px; border-radius: 12px; font-weight: 700; margin: 10px 0; }
 .menu-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .menu-tools .btn { padding: 10px 6px; white-space: nowrap; }
+#accountBtn { grid-column: 1 / -1; }
+.account a { color: inherit; }
+.account-note, .account-error { font-weight: 700; }
+.account-error { color: var(--accent); }
+.account-acts { display: grid; gap: 8px; margin-top: 12px; }
 /* The sound switches, in the menu's corner and the top bar. Music off is the
    note, struck through. */
 .corner { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
@@ -1087,6 +1092,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
     <div class="menu-tools">
       <button class="btn" id="stylesBtn">🧤 Power-ups</button>
       <button class="btn" id="historyBtn">📜 History</button>
+      <button class="btn" id="accountBtn" hidden>🔑 Your account</button>
     </div>
     <p class="fine feedback">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
   </div>
@@ -1205,6 +1211,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   </div>
 </div>
 
+<!-- Your account -->
+<div class="overlay" id="accountOv" hidden>
+  <div class="panel">
+    <h2>Your account</h2>
+    <div class="account small" id="accountCard"></div>
+    <button class="btn wide" id="accountDone" style="margin-top:10px">Done</button>
+  </div>
+</div>
+
 <!-- Power-ups -->
 <div class="overlay" id="stylesOv" hidden>
   <div class="panel">
@@ -1221,6 +1236,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 // "Modules" in AGENTS.md); everything else is here.
 import { WAR, warBotNames, warDueAt, warGather, warHeld, warNewGame, warOpenStage, warRank, warResolve, warSlam, warUpCard, warWaitingFor } from './js/war/core.js';
 import { nameIsKind } from './js/war/names.js';
+import { fits, keepInStep } from './js/account/sync.js';
 
 // ---- Settings ----
 
@@ -1228,6 +1244,10 @@ import { nameIsKind } from './js/war/names.js';
 // While it's empty, playing with friends stays hidden and War is solo only.
 // ?rooms=<url> overrides it, for local testing and for tests.
 const ROOMS_URL = 'https://api.games.michaelwarkentin.com';
+// The accounts Worker (accounts/ in mwarkentin/tools), which keeps your record
+// in step on every device you sign in on (see Your account). Empty hides it.
+// No query string overrides it, since a link could then ask for a passkey.
+const ACCOUNTS_URL = 'https://account.michaelwarkentin.com';
 
 const TIERS = [
   [0, 'boop'], [12, 'tap'], [30, 'thwack'], [50, 'SLAM'], [70, 'BIG SLAM'],
@@ -6744,20 +6764,22 @@ function showScreen(to, from) {
 }
 
 // What covers the screen, one at a time: the pause menu (Menu in a room), an
-// invite, the power-ups or your recent games. A paused solo game waits, the
+// invite, the power-ups, your recent games or your account. A paused solo game waits, the
 // page's clock with it (see holdClocks).
 const Overlay = machine('overlay', {
-  none: ['pause', 'invite', 'styles', 'history'],
+  none: ['pause', 'invite', 'styles', 'history', 'account'],
   pause: ['none', 'invite'],
   invite: ['none'],
   styles: ['none', 'pause'],   // the tab hidden mid-game pauses a solo game
   history: ['none'],
+  account: ['none'],
 }, 'none', { onMove: showOverlay });
 function showOverlay(to, from) {
   setHidden($('pause'), to !== 'pause');
   setHidden($('inviteOv'), to !== 'invite');
   setHidden($('stylesOv'), to !== 'styles');
   setHidden($('historyOv'), to !== 'history');
+  setHidden($('accountOv'), to !== 'account');
   if (to === 'pause') {
     const solo = Session.is('solo');
     setText($('pauseTitle'), solo ? 'Paused' : 'Menu');
@@ -6958,6 +6980,7 @@ function showOver() {
       recordGame(o);
     }
     unlocked = unlockStyle();
+    Step.changed();
   }
   setHidden($('unlock'), !unlocked);
   if (unlocked !== null) {
@@ -6991,6 +7014,73 @@ function recordGame(o) {
   store.set('history', games.slice(0, HISTORY_KEEP));
 }
 
+// ---- Your account ----
+//
+// Signed in with a passkey, your record, recent games and power-ups are the
+// same on every device (js/account/sync.js). Each device's item is what was
+// played on it alone, which is what's kept in 'stats' and 'history', and what
+// shows is all of them together. Power-ups are only ever gained, so everyone's
+// go straight into 'styles'.
+
+const NO_STATS = { games: 0, wins: 0, slams: 0, best: 0 };
+let elsewhere = [];  // what your other devices did: { stats, games, styles, cosmic } each
+
+const newestGames = (...lists) => lists.flat().sort((a, b) => b.at - a.at).slice(0, HISTORY_KEEP);
+const number = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
+// A device's item as this page needs it, whatever it says.
+const tidyDevice = (d) => ({
+  stats: Object.fromEntries(Object.keys(NO_STATS).map((k) => [k, number(d.stats?.[k])])),
+  games: (Array.isArray(d.games) ? d.games : []).filter((g) => g && Number.isFinite(g.at) && Array.isArray(g.rivals)),
+  styles: (Array.isArray(d.styles) ? d.styles : []).filter((i) => STYLES[i]),
+  cosmic: d.cosmic === true,
+});
+
+// Every game you've finished, on any of your devices.
+function lifetime() {
+  const all = [store.get('stats', NO_STATS), ...elsewhere.map((d) => d.stats)];
+  const sum = (k) => all.reduce((n, s) => n + number(s[k]), 0);
+  return { games: sum('games'), wins: sum('wins'), slams: sum('slams'), best: Math.max(...all.map((s) => number(s.best))) };
+}
+
+// What this device did, with as many of its newest games as fit.
+function thisDevice() {
+  const stats = store.get('stats', null);
+  if (!stats) return null;
+  const o = { stats, styles: store.get('styles', [0]), cosmic: store.get('cosmic', false), games: store.get('history', []) };
+  while (o.games.length && !fits(o)) o.games = o.games.slice(0, -1);
+  return o;
+}
+
+function takeStyles({ styles, cosmic }) {
+  const have = store.get('styles', [0]), all = [...new Set([...have, ...styles])];
+  if (all.length > have.length) store.set('styles', all);
+  if (cosmic) store.set('cosmic', true);
+}
+
+const Step = keepInStep({
+  url: ACCOUNTS_URL, game: 'war', key: 'war:devices', machine, box: $('accountCard'),
+  brings: 'your record, recent games and power-ups',
+  keepUrl: ROOMS_URL && `${ROOMS_URL}/v1/player/keep`,
+  mine: thisDevice,
+  others(list) {
+    elsewhere = list.map(tidyDevice);
+    elsewhere.forEach(takeStyles);
+    if (Screen.is('menu')) renderMenu();
+    if (Overlay.is('history')) renderHistory();
+    if (Overlay.is('styles')) renderStyles();
+  },
+  // The account remembers more of this device than it does itself.
+  mend(was) {
+    const d = tidyDevice(was), stats = store.get('stats', NO_STATS), games = store.get('history', []);
+    const known = new Set(games.map((g) => g.at));
+    store.set('stats', Object.fromEntries(Object.keys(NO_STATS).map((k) => [k, Math.max(number(stats[k]), d.stats[k])])));
+    store.set('history', newestGames(games, d.games.filter((g) => !known.has(g.at))));
+    takeStyles(d);
+    if (Screen.is('menu')) renderMenu();
+  },
+  soon: DEBUG ? 50 : undefined,
+});
+
 const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 function whenPlayed(at) {
@@ -7004,9 +7094,9 @@ function whenPlayed(at) {
 }
 
 function renderHistory() {
-  const games = store.get('history', []);
+  const games = newestGames(store.get('history', []), ...elsewhere.map((d) => d.games));
   setText($('historyNote'), games.length
-    ? `Your last ${plural(games.length, 'game')} on this device, newest first.`
+    ? `Your last ${plural(games.length, 'game')} on ${elsewhere.length ? 'all your devices' : 'this device'}, newest first.`
     : 'No games yet. Finish one and it shows up here.');
   const list = $('historyList');
   list.replaceChildren();
@@ -7521,6 +7611,7 @@ function unlockStyle() {
 function bump(what) {
   if (what === 'cosmic' && !store.get('cosmic', false)) {
     store.set('cosmic', true);
+    Step.changed();
     if (chatty) toast('Achievement: you broke the slam meter. Nothing happened.');
   }
 }
@@ -7554,8 +7645,8 @@ function renderMenu() {
     });
   }
   for (const b of box.children) setAttr(b, 'aria-pressed', String(Number(b.dataset.i) === avatar));
-  const life = store.get('stats', null);
-  setText($('lifetime'), life && life.games
+  const life = lifetime();
+  setText($('lifetime'), life.games
     ? `${plural(life.games, 'game')} played, ${plural(life.wins, 'win')}, ${fmt(life.slams)} slams. Mightiest: ${tierName(life.best)}.`
     : 'Slam power is cosmetic. The cards decide everything. That is the joke, and also the rules.');
   renderSound();
@@ -7878,6 +7969,7 @@ function init() {
   if (!INPUTS[S.input]) S.input = 'hold';
   deck = DECKS[store.get('deck', 'classic')] ? store.get('deck', 'classic') : 'classic';
   document.documentElement.dataset.deck = deck;
+  Step.start();
   const stored = store.get('styles', [0]);
   if (!stored.includes(S.style)) S.style = 0;
   $('oppRange').value = String(store.get('opponents', 1));
@@ -8029,6 +8121,13 @@ function init() {
     renderHistory();
     Overlay.go('history');
   });
+  setHidden($('accountBtn'), !Step.on);
+  $('accountBtn').addEventListener('click', () => {
+    if (!Overlay.is('none')) return;
+    Step.open();
+    Overlay.go('account');
+  });
+  $('accountDone').addEventListener('click', () => { if (Overlay.is('account')) Overlay.go('none'); });
   $('historyDone').addEventListener('click', () => { if (Overlay.is('history')) Overlay.go('none'); });
   $('stylesDone').addEventListener('click', () => { if (Overlay.is('styles')) Overlay.go('none'); });
   $('styleList').addEventListener('click', (e) => {

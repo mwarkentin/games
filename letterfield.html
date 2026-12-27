@@ -1061,10 +1061,12 @@ html[data-notes-page="marks"] .notes > :not(.marks-page){display:none!important}
 <div class="nova" id="nova" role="status" aria-live="polite" hidden><b>Supernova</b><span id="novaText"></span></div>
 
 <script type="module">
-// The map and the achievements' rules, shared with the Worker (see "Modules"
-// in AGENTS.md); everything else is here.
+// The map and the achievements' rules, shared with the Worker, and signing in
+// with a passkey, shared with the other games (see "Modules" in AGENTS.md);
+// everything else is here.
 import { CH, DIRS, NT, RC, RG, SEED, STRAY_MIN, THEMES, VOCAB, chunk, fdiv, h3, keyOf, letterAt, onMap, regionName, regionTheme, rng, strayTheme, wordEnd } from './js/letterfield/world.js';
 import { MARK_DRAW, MARK_GROUPS, MARK_TEXT, UNIVERSE_EDGE, achievementsCore } from './js/letterfield/achievements.js';
+import { K_ACCOUNT, forgetAccount, openItem, passkeys, passkeysWork, readAccount, retriable, sealItem, writeAccount } from './js/account/passkeys.js';
 
 (() => {
 const $ = s => document.querySelector(s);
@@ -7323,86 +7325,17 @@ async function drawQr(box, url) {
 // mwarkentin/tools), and holds one thing for the games: which player you are,
 // sealed here with a key it never sees. The field notes stay with the games'
 // own Worker, which keeps them in step as it does for linked devices, so
-// being signed in means syncing: stopping one ends the other.
+// being signed in means syncing: stopping one ends the other. The games share
+// one sign-in (js/account/passkeys.js), so War or Fogbound may have signed this
+// device in: then what's left to do here is done as Letterfield next opens
+// (checkAccount).
 const ACCOUNT_ITEM = 'games_player';  // any game can read it: they share the player, as they do initials
-const ACCOUNT_SITE = 'games', K_ACCOUNT = 'games.account', ACCOUNT_CHECK_MS = 20 * 3600000;
-const accountsOn = !!(ACCOUNTS_URL && surveyApi && playerToken && window.PublicKeyCredential && window.crypto && crypto.subtle);
-const Keys = (() => {
-// BEGIN KEYS: a copy of accounts/keys.js in mwarkentin/tools, which says why (worker/test/account-keys.test.js checks what it makes)
-// How the pages encrypt what an account keeps. The Worker never runs this: it
-// only holds what comes out. Each site's page has its own copy, since tools are
-// single files and games are another repo, and test/keys.test.js holds answers
-// that every copy must give. Changing anything here locks people out.
-//
-// An account has one key, which opens nothing by itself but gives each site a key
-// of its own. A page keeps only its site's, and holds the account's in memory for
-// a few minutes after a passkey or the recovery code is used. So what one site
-// keeps on a phone can't open what another has saved.
-
-const bytes = (text) => new TextEncoder().encode(text);
-const CONTEXT = bytes('michaelwarkentin.com account');
-
-// What to ask a passkey for, by WebAuthn's PRF extension:
-// { prf: { eval: { first: PRF_INPUT } } }.
-const PRF_INPUT = CONTEXT;
-
-async function derived(secret, info) {
-  const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
-  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: CONTEXT, info: bytes(info) }, base, 256));
-}
-
-// The key a passkey wraps the account's with, from what it gave.
-const passkeyKey = (secret) => derived(secret, 'passkey');
-
-// A site's own key: tools or games, as the Worker's SITES names them.
-const siteKey = (accountKey, site) => derived(accountKey, `site ${site}`);
-
-// A code's name, to find it by, and its key, which stays on the page. It's slow
-// on purpose, so that trying every code would take far too long.
-async function codeKeys(code) {
-  const base = await crypto.subtle.importKey('raw', bytes(code), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: CONTEXT, iterations: 600000 }, base, 384);
-  return { id: toBase64url(bits.slice(0, 16)), key: new Uint8Array(bits.slice(16)) };
-}
-
-// What each box holds is sealed in with it, so that one can't be passed off as
-// another: the account's key, for a passkey or the recovery code; a site's key,
-// for a code that adds a phone to that site; and what a site has saved.
-const WRAP = 'account key for passkey';
-const RECOVERY = 'account key for recovery';
-const joinFor = (site) => `site key for ${site}`;
-const itemFor = (site, id) => `item ${site} ${id}`;
-
-const aesKey = (key) => crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt', 'decrypt']);
-
-async function seal(key, plain, purpose, iv = crypto.getRandomValues(new Uint8Array(12))) {
-  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: bytes(purpose) }, await aesKey(key), plain);
-  return toBase64url([...iv, ...new Uint8Array(sealed)]);
-}
-
-async function unseal(key, box, purpose) {
-  const all = fromBase64url(box);
-  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12), additionalData: bytes(purpose) }, await aesKey(key), all.slice(12)));
-}
-
-const toBase64url = (value) => btoa(Array.from(new Uint8Array(value), (byte) => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const fromBase64url = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (character) => character.charCodeAt(0));
-// END KEYS
-  return { PRF_INPUT, passkeyKey, siteKey, codeKeys, WRAP, RECOVERY, joinFor, itemFor, seal, unseal, toBase64url, fromBase64url };
-})();
-// What's kept here: {id, token, key, ready, checked}. id is the account's,
-// token this device's session, key the games' own key (never the account's,
-// which opens the tools' things too, and only passes through memory), ready
-// once the account has our player and the notes behind it are kept, and
-// checked when we last heard from it.
-function readAccount() {
-  const o = readStored(K_ACCOUNT, null);
-  return o && [o.id, o.token, o.key].every(v => typeof v === 'string' && v) ? o : null;
-}
-const writeAccount = mine => LS.set(K_ACCOUNT, JSON.stringify(mine));
+const ACCOUNT_CHECK_MS = 20 * 3600000;
+const accountsOn = !!(ACCOUNTS_URL && surveyApi && playerToken && passkeysWork());
+const account = passkeys(ACCOUNTS_URL);
 let accountError = '', accountNote = '';
-// A passkey made here that the account hasn't been told of, since it hasn't
-// given its secret yet: {ceremony, answer, key, rpId}. It goes with the page.
+// A passkey made here that the account hasn't been told of (account.make),
+// since it hasn't given its secret yet, say. It goes with the page.
 let unfinished = null;
 // The account, on <html data-account>: none here (out); one being made, or
 // made but its passkey to be used once more (unfinished, then finishing);
@@ -7415,7 +7348,7 @@ const Account = machine('account', {
   unfinished: ['finishing', 'out'],
   finishing: ['in', 'unfinished', 'out'],
   signing: ['in', 'out', 'done'],
-  in: ['asking', 'out'],
+  in: ['asking', 'out', 'done'],
   asking: ['deleting', 'in', 'out'],
   deleting: ['asking', 'out'],
   done: [],
@@ -7426,63 +7359,19 @@ function accountMoved(to) {
   if (to !== 'unfinished' && to !== 'finishing') unfinished = null;
   renderPair();
 }
-async function accountCall(path, body = {}, token = '', keepalive = false) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
-  let res, data;
-  try {
-    res = await fetch(`${ACCOUNTS_URL}/v1/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body), signal: ctl.signal, keepalive });
-    data = await res.json();
-  } catch (_) {
-    throw new Error('Couldn’t reach your account. Try again in a moment.');
-  } finally {
-    clearTimeout(timer);
-  }
-  if (res.ok) return data;
-  throw Object.assign(new Error(res.status === 429 ? 'That’s a lot of tries for one network: wait a minute, then try again.' : 'Your account couldn’t do that. Try again in a moment.'), { status: res.status });
-}
-const signOutOf = token => accountCall('sign-out', {}, token, true).catch(() => {});  // though the page may be reloading
-function passkeyError(e) {
-  if (e.name === 'NotAllowedError') return new Error('The passkey wasn’t used. If you didn’t cancel it, wait half a minute and try again.');
-  return e instanceof DOMException ? new Error(`The passkey didn’t work (${e.name}).`) : e;
-}
-const PRF = { prf: { eval: { first: Keys.PRF_INPUT } } };
-const passkeySecret = async cred => {
-  const first = cred.getClientExtensionResults().prf?.results?.first;
-  return first ? Keys.passkeyKey(first) : null;
-};
-// What the account is sent of a passkey's answer: never its secret.
-const passkeyAnswer = (cred, parts) => ({
-  id: cred.id, rawId: cred.id, type: cred.type, clientExtensionResults: {},
-  response: Object.fromEntries(parts.flatMap(p => (cred.response[p] ? [[p, Keys.toBase64url(cred.response[p])]] : []))),
-});
-const usePasskey = (options, ids = []) => navigator.credentials.get({
-  publicKey: { ...options, allowCredentials: ids.map(id => ({ type: 'public-key', id: Keys.fromBase64url(id) })), userVerification: 'required', extensions: PRF },
-}).catch(e => { throw passkeyError(e); });
-// Uses a passkey to open a session: {id, token, key}, key the account's own, or null if this passkey can't open it.
-async function provePasskey() {
-  const { ceremony, options } = await accountCall('sign-in/start');
-  const cred = await usePasskey({ ...options, challenge: Keys.fromBase64url(options.challenge) });
-  const secret = await passkeySecret(cred);
-  const got = await accountCall('sign-in', { ceremony, credential: passkeyAnswer(cred, ['clientDataJSON', 'authenticatorData', 'signature', 'userHandle']) })
-    .catch(e => { throw e.status === 404 ? new Error('There’s no account with that passkey. Try another, or create an account.') : e; });
-  const key = got.wrap && secret ? await Keys.unseal(secret, got.wrap, Keys.WRAP).catch(() => null) : null;
-  return { id: got.account, token: got.token, key };
-}
-const accountFor = async (id, token, key) => ({ id, token, key: Keys.toBase64url(await Keys.siteKey(key, ACCOUNT_SITE)), ready: false, checked: 0 });
 // The player an account names. One that names none is given ours: always when
 // signing in (`fresh`), otherwise only if it never had one, not if it was
 // taken out. Null if it was.
 async function playerNamed(mine, fresh) {
-  const key = Keys.fromBase64url(mine.key), purpose = Keys.itemFor(ACCOUNT_SITE, ACCOUNT_ITEM);
-  const ask = async items => (await accountCall('sync', { since: 0, items }, mine.token)).items.find(i => i.id === ACCOUNT_ITEM);
+  const ask = async items => (await account.call('sync', { since: 0, items }, mine.token)).items.find(i => i.id === ACCOUNT_ITEM);
   let item = await ask([]);
   if (!item || (!item.box && fresh)) {
-    const box = await Keys.seal(key, new TextEncoder().encode(JSON.stringify({ token: playerToken })), purpose);
+    const box = await sealItem(mine, ACCOUNT_ITEM, { token: playerToken });
     item = await ask([{ id: ACCOUNT_ITEM, at: Math.max(Date.now(), item ? item.at + 1 : 0), box }]);  // another device's, if it got there first
   }
   if (!item || !item.box) return null;
   let token = '';
-  try { token = JSON.parse(new TextDecoder().decode(await Keys.unseal(key, item.box, purpose))).token; } catch (_) {}
+  try { ({ token } = await openItem(mine, ACCOUNT_ITEM, item.box)); } catch (_) {}
   if (!TOKEN_RE.test(token)) throw new Error('Your account’s surveyor couldn’t be read. Try again in a moment.');
   return token;
 }
@@ -7498,45 +7387,35 @@ async function settleAccount(mine, fresh) {
   return token;
 }
 // Whether a passkey that's made can still be told of: only not reaching the account, or not using it, leaves that open.
-const retriable = e => !!unfinished && !e.final && (!e.status || e.status === 429 || e.status >= 500);
+const canFinish = e => !!unfinished && retriable(e);
 async function createAccount() {
   if (!Account.is('out')) return;
   Account.go('making');
   try {
-    const { ceremony, options } = await accountCall('passkeys/start');
-    const cred = await navigator.credentials.create({
-      publicKey: { ...options, challenge: Keys.fromBase64url(options.challenge), user: { ...options.user, id: Keys.fromBase64url(options.user.id) }, excludeCredentials: [], extensions: PRF },
-    }).catch(e => { throw passkeyError(e); });
-    const answer = passkeyAnswer(cred, ['clientDataJSON', 'attestationObject']);
-    answer.response.transports = cred.response.getTransports ? cred.response.getTransports() : [];
-    unfinished = { ceremony, answer, key: crypto.getRandomValues(new Uint8Array(32)), rpId: options.rp.id };
-    const secret = await passkeySecret(cred);
+    unfinished = await account.make();
     // Not every passkey gives its secret as it's made: using it once more does.
+    const { secret } = unfinished;
     if (secret) await tellAccount(secret); else Account.go('unfinished');
   } catch (e) {
-    accountFailed(e, retriable(e) ? 'unfinished' : 'out');
+    accountFailed(e, canFinish(e) ? 'unfinished' : 'out');
   }
   focusAccount();
 }
 async function finishAccount() {
   if (!Account.is('unfinished')) return;
   Account.go('finishing');
-  const { answer, rpId } = unfinished;
   try {
-    const secret = await passkeySecret(await usePasskey({ rpId, challenge: crypto.getRandomValues(new Uint8Array(32)) }, [answer.id]));
+    const secret = await account.finish(unfinished);
     if (!secret) throw Object.assign(new Error('This passkey can’t keep your surveyor. Delete it, then try again with another app, like Apple’s or Google’s passwords.'), { final: true });
     await tellAccount(secret);
   } catch (e) {
-    accountFailed(e, retriable(e) ? 'unfinished' : 'out');
+    accountFailed(e, canFinish(e) ? 'unfinished' : 'out');
   }
   focusAccount();
 }
 // Tells the account of a passkey just made, which makes the account, then puts our surveyor in it.
 async function tellAccount(secret) {
-  const { ceremony, answer, key } = unfinished;
-  const made = await accountCall('passkeys', { ceremony, credential: answer, wrap: await Keys.seal(secret, key, Keys.WRAP) })
-    .catch(e => { throw e.status === 410 ? Object.assign(new Error('That took too long, so the account wasn’t made. Delete the passkey from your passwords, then try again.'), { status: 410 }) : e; });
-  writeAccount(await accountFor(made.account, made.token, key));
+  writeAccount(await account.keep(await account.tell(unfinished, secret)));
   Account.go('in');
   await checkAccount(true);
 }
@@ -7544,38 +7423,44 @@ function accountFailed(e, to) {
   accountError = e.message;
   Account.go(to);
 }
+// Another surveyor: be them, with this device's notes and guilds beside theirs.
+// The account counts as settled only once that's done, so a page closed halfway
+// does it again.
+async function becomeNamed(named, mine) {
+  Account.go('done');
+  LS.remove(K_LINK_CODE);
+  writeAccount(mine);
+  await takeNamed(named);
+  writeAccount({ ...mine, ready: true, checked: Date.now() });
+  try { sessionStorage.setItem(K_LINKED, 'signed-in'); } catch (_) {}
+  location.reload();
+}
 async function signIn() {
   if (!Account.is('out')) return;
   Account.go('signing');
   let session = '';
   try {
-    const { id, token, key } = await provePasskey();
-    session = token;
-    if (!key) throw new Error('That passkey can’t open your account here. Try another of yours, or link this device instead.');
-    const mine = await accountFor(id, token, key), named = await settleAccount(mine, true);
+    const proved = await account.prove();
+    session = proved.token;
+    if (!proved.key) throw new Error('That passkey can’t open your account here. Try another of yours, or link this device instead.');
+    const mine = await account.keep(proved), named = await settleAccount(mine, true);
     if (!named) throw new Error('Your account couldn’t do that. Try again in a moment.');
+    if (named !== playerToken) return await becomeNamed(named, mine);
     writeAccount({ ...mine, ready: true, checked: Date.now() });
-    if (named === playerToken) {
-      startSync();
-      accountNote = 'Signed in.';
-      Account.go('in');
-    } else {
-      // Another surveyor: be them, with this device's notes and guilds beside theirs.
-      LS.remove(K_LINK_CODE);
-      await takeNamed(named);
-      Account.go('done');
-      try { sessionStorage.setItem(K_LINKED, 'signed-in'); } catch (_) {}
-      return location.reload();
-    }
+    startSync();
+    accountNote = 'Signed in.';
+    Account.go('in');
   } catch (e) {
-    if (session) signOutOf(session);
+    if (session) account.signOut(session);
     accountFailed(e, 'out');
   }
   focusAccount();
 }
 // Hears from the account: when it's just been made, once a day after that, so
 // it isn't deleted as unused while we play, and until it's had our surveyor.
-// One that's gone, or names somebody else by now, is left.
+// One that's gone, or names somebody else by now, is left. But one that War or
+// Fogbound signed in to hasn't been asked who it names yet, so this device
+// becomes them, as it would have by signing in here.
 let accountChecking = false;
 async function checkAccount(now = false) {
   const mine = readAccount();
@@ -7584,9 +7469,10 @@ async function checkAccount(now = false) {
   accountError = '';
   if (!mine.ready) renderPair();  // its card says so
   try {
-    const named = mine.ready ? await playerNamed(mine, false) : await settleAccount(mine, false);
+    const named = mine.ready ? await playerNamed(mine, false) : await settleAccount(mine, true);
     if (readAccount()?.token !== mine.token || LS.get(K_PLAYER) !== playerToken) return;  // signed out meanwhile, or this tab is about to reload as another surveyor
-    if (named !== playerToken) return leftAccount();
+    if (named !== playerToken && (mine.ready || !named)) return leftAccount();
+    if (named !== playerToken) return Account.is('in') ? await becomeNamed(named, mine) : undefined;
     writeAccount({ ...mine, ready: true, checked: Date.now() });
     if (!mine.ready) startSync();
   } catch (e) {
@@ -7606,8 +7492,8 @@ function leftAccount() {
 // takes the surveyor out of the account too, for every device.
 function dropAccount(out = false) {
   const mine = readAccount();
-  LS.remove(K_ACCOUNT);
-  if (mine) (out ? accountCall('sync', { since: 0, items: [{ id: ACCOUNT_ITEM, at: Date.now(), box: null }] }, mine.token).catch(() => {}) : Promise.resolve()).then(() => signOutOf(mine.token));
+  forgetAccount();
+  if (mine) (out ? account.call('sync', { since: 0, items: [{ id: ACCOUNT_ITEM, at: Date.now(), box: null }] }, mine.token).catch(() => {}) : Promise.resolve()).then(() => account.signOut(mine.token));
   if (Account.is('in', 'asking', 'deleting')) Account.go('out');
 }
 // Deleting it needs the passkey, so nobody can with only a phone left open.
@@ -7617,17 +7503,17 @@ async function deleteAccount() {
   const at = Account.seq, mine = readAccount();
   let session = '';
   try {
-    const { id, token } = await provePasskey();
+    const { id, token } = await account.prove();
     session = token;
     if (!mine || id !== mine.id) throw new Error('That passkey is for another account.');
-    await accountCall('forget', { what: 'account' }, token);
+    await account.call('forget', { what: 'account' }, token);
     keepNotes(playerToken, false).catch(() => {});
-    LS.remove(K_ACCOUNT);  // every session went with it
+    forgetAccount();  // every session went with it
     if (Account.seq !== at) return;
     accountNote = 'Your account is deleted. This device is still your surveyor.';
     Account.go('out');
   } catch (e) {
-    if (session) signOutOf(session);
+    if (session) account.signOut(session);
     if (Account.seq !== at) return;
     accountFailed(e, 'asking');
   }
@@ -7645,14 +7531,14 @@ function accountCard() {
   const explainer = `<a href="https://tools.michaelwarkentin.com/passkeys" target="_blank" rel="noopener">How passkeys work${AWAY}</a>`;
   const card = (text, acts) => `<div class="pair-box"><p class="eyebrow">Your account</p>${note}${text}${err}<div class="pair-acts">${acts}</div></div>`;
   if (Account.is('unfinished', 'finishing')) return card('<p>Use your passkey once more to finish setting it up.</p>', btn('account-finish', Account.is('finishing') ? 'Finishing…' : 'Finish setting up') + btn('close', 'Close', 'ghost'));
-  if (Account.is('asking', 'deleting')) return card('<p><b>Delete your account?</b> It goes from every device and site, with any trips it keeps for Road trip weather. This device stays your surveyor and keeps its field notes. Your passkey confirms it.</p>', btn('account-delete-yes', Account.is('deleting') ? 'Deleting…' : 'Delete it', 'danger') + btn('account-delete-no', 'Keep it', 'ghost'));
+  if (Account.is('asking', 'deleting')) return card('<p><b>Delete your account?</b> It goes from every device and site, with any trips it keeps for Road trip weather and games for War and Fogbound. This device stays your surveyor and keeps its field notes. Your passkey confirms it.</p>', btn('account-delete-yes', Account.is('deleting') ? 'Deleting…' : 'Delete it', 'danger') + btn('account-delete-no', 'Keep it', 'ghost'));
   if (Account.is('in')) {
     return card(mine && !mine.ready
       ? (accountChecking ? '<p>Putting your surveyor in your account…</p>' : '<p>Your account is made, but your surveyor isn’t in it yet.</p>')
       : '<p>You’re signed in. Your account remembers your surveyor, and your field notes are backed up. To be you on another device, open Letterfield there, tap yourself under Surveyors and sign in. ' + explainer + '</p><p>In case you ever lose your passkey, sign in to <a href="https://tools.michaelwarkentin.com/road-trip-weather" target="_blank" rel="noopener">Road trip weather' + AWAY + '</a> and save your account’s recovery code. There, it lets you make a new passkey.</p>',
     (mine && !mine.ready && !accountChecking ? btn('account-retry', 'Try again') : '') + btn('close', 'Done', mine && !mine.ready ? 'ghost' : '') + btn('account-out', 'Sign out', 'ghost') + btn('account-delete', 'Delete account', 'danger'));
   }
-  return card('<p>An account brings this surveyor back on any device: your initials, guilds and field notes. It takes a passkey, and no name, email or password. ' + explainer + '</p><p>If you made one for Road trip weather, it’s the same account: sign in. A device that signs in plays as your account’s surveyor, with field notes from both.</p>',
+  return card('<p>An account brings this surveyor back on any device: your initials, guilds and field notes. It takes a passkey, and no name, email or password. ' + explainer + '</p><p>If you made one for Road trip weather, War or Fogbound, it’s the same account: sign in. A device that signs in plays as your account’s surveyor, with field notes from both.</p>',
     btn('account-in', Account.is('signing', 'done') ? 'Signing in…' : 'Sign in') + btn('account-new', Account.is('making') ? 'Creating…' : 'Create an account', 'ghost') + btn('close', 'Close', 'ghost'));
 }
 function onAccountClick(p) {
@@ -7661,19 +7547,23 @@ function onAccountClick(p) {
   else if (p === 'account-new') createAccount();
   else if (p === 'account-finish') finishAccount();
   else if (p === 'account-retry') { checkAccount(true).then(focusAccount); renderPair(); }
-  else if (p === 'account-out' && Account.is('in')) { accountNote = 'Signed out. This device is still your surveyor.'; dropAccount(); focusAccount(); }
+  else if (p === 'account-out' && Account.is('in')) { accountNote = 'Signed out, here and in the other games. This device is still your surveyor.'; dropAccount(); focusAccount(); }
   else if (p === 'account-delete' && Account.is('in')) { accountNote = ''; Account.go('asking'); focusQuiet(pairCard.querySelector('[data-p="account-delete-no"]')); }
   else if (p === 'account-delete-yes') deleteAccount();
   else if (p === 'account-delete-no' && Account.is('asking')) { accountError = ''; Account.go('in'); focusAccount(); }
 }
-// Another tab signed in or out.
+// Another tab signed in or out, or another game did. One of those leaves this
+// surveyor to be settled here, once Letterfield is looked at.
+const settleSoon = () => { if (accountsOn && !document.hidden && Account.is('in') && !readAccount()?.ready) checkAccount(); };
+document.addEventListener('visibilitychange', settleSoon);
 window.addEventListener('storage', e => {
   if (e.key !== K_ACCOUNT || !accountsOn) return;
   const mine = readAccount();
-  if (mine && Account.is('out')) Account.go('in');
+  if (mine && Account.is('out')) { Account.go('in'); settleSoon(); }
   else if (!mine && Account.is('in', 'asking', 'deleting')) Account.go('out');
   else renderPair();
 });
+setTimeout(settleSoon, 0);  // once the page has finished starting
 if (accountsOn) setTimeout(() => { if (!document.hidden) checkAccount(); }, 3000);
 
 // Whoever has a code plays as this surveyor, and Sentry's replays record the

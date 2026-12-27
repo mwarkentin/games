@@ -282,7 +282,9 @@ async ([from, to]) => {
 """
 
 # The Worker addresses the page would otherwise reach: blanked as it's served.
-BLANK = re.compile(r"\b((?:SURVEY_URL|SHARE_URL|DEFINE_URL|TURNSTILE_SITE_KEY|LEADERBOARD_URL|ROOMS_URL) = )'[^']*'")
+BLANK = re.compile(
+    r"\b((?:SURVEY_URL|SHARE_URL|DEFINE_URL|TURNSTILE_SITE_KEY|LEADERBOARD_URL|ROOMS_URL|ACCOUNTS_URL) = )'[^']*'"
+)
 
 
 def render_options(track: dict, rate: int = RATE, **changes) -> dict:
@@ -292,11 +294,11 @@ def render_options(track: dict, rate: int = RATE, **changes) -> dict:
 
 class GameOnly(SimpleHTTPRequestHandler):
     """Serves letterfield.html, with its Worker addresses blanked, and the
-    modules it imports (js/letterfield/), and nothing else."""
+    modules it imports (js/), and nothing else."""
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path
-        if re.fullmatch(r"/js/letterfield/[a-z-]+\.js", path) and (ROOT / path.lstrip("/")).exists():
+        if re.fullmatch(r"/js/[a-z]+/[a-z-]+\.js", path) and (ROOT / path.lstrip("/")).exists():
             body, kind = (ROOT / path.lstrip("/")).read_bytes(), "text/javascript; charset=utf-8"
         elif path in ("/letterfield", "/letterfield.html"):
             body = BLANK.sub(r"\1''", (ROOT / "letterfield.html").read_text("utf-8")).encode()

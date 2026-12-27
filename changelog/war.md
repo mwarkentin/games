@@ -1,3 +1,10 @@
+## 2026-12-27
+
+- Your account, on the menu: sign in with a passkey and your record, recent
+  games and power-ups are the same on every device. Wins on your phone and your
+  laptop add up. There's no name, email or password, it's the same account as
+  Letterfield's and Fogbound's, and you never need one to play.
+
 ## 2026-11-14
 
 - Names with rude words in them are turned away when you start or join a

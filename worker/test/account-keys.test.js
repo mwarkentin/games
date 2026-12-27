@@ -1,17 +1,12 @@
-// Letterfield's copy of the accounts' keys.js (accounts/ in mwarkentin/tools),
+// The games' copy of the accounts' keys.js (accounts/ in mwarkentin/tools),
 // which seals what an account keeps. A copy that makes anything else locks
 // people out, so these are the answers that every copy must give, from the
 // tests beside the original.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-const page = readFileSync(new URL('../../letterfield.html', import.meta.url), 'utf8');
-const [, block] = page.match(/^\/\/ BEGIN KEYS.*\n([\s\S]*?)^\/\/ END KEYS$/m);
-const names = ['passkeyKey', 'siteKey', 'codeKeys', 'WRAP', 'itemFor', 'seal', 'unseal', 'toBase64url'];
-const { passkeyKey, siteKey, codeKeys, WRAP, itemFor, seal, unseal, toBase64url } = await import(
-  `data:text/javascript;base64,${Buffer.from(`${block}\nexport { ${names.join(', ')} };`).toString('base64')}`);
+import { WRAP, codeKeys, itemFor, passkeyKey, seal, siteKey, toBase64url, unseal } from '../../js/account/keys.js';
 
 const secret = (from) => Uint8Array.from({ length: 32 }, (_, i) => from + i);
 const text = (value) => new TextEncoder().encode(value);
