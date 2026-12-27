@@ -64,13 +64,13 @@ def is_now(page: Page, *states: str) -> None:
 
 
 def sheet(page: Page) -> Locator:
-    page.click("#shareBtn")
+    page.click("#handoutBtn")
     is_now(page, "ready")
-    return page.locator("#share")
+    return page.locator("#handout")
 
 
 def shut(page: Page) -> None:
-    page.click("#shareShut")
+    page.click("#handoutShut")
     is_now(page, "closed")
 
 
@@ -83,7 +83,7 @@ def get_link(page: Page) -> str:
 
 
 def says(page: Page) -> Locator:
-    return page.locator("#shareSays")
+    return page.locator("#handoutSays")
 
 
 def links(page: Page) -> Locator:
@@ -117,6 +117,21 @@ def packed(size=(22, 28), cells=(32, 40), fill=0.0, **change) -> bytes:
     }
     head = json.dumps({**heading, **change}).encode()
     return b"WPNT" + len(head).to_bytes(4, "little") + head + gzip.compress(planes)
+
+
+# ---- what content blockers hide ----
+
+
+def test_nothing_is_named_as_share_buttons_are(page: Page, home, paintings, accounts, errors):
+    """Lists such as Fanboy's Social hide #shareBtn, #sharer and thousands of names like them on every site, and
+    this page's share button was missing on an iPhone."""
+    start(page, home)
+    glob(page, "oil", RED, 11, 14)
+    sheet(page)
+    get_link(page)
+    names = page.evaluate("[...document.querySelectorAll('*')].flatMap(e => [e.id, ...e.classList]).filter(Boolean)")
+    assert "handoutBtn" in names
+    assert [name for name in names if re.search("shar|social", name, re.I)] == []
 
 
 # ---- making a link ----
@@ -237,7 +252,7 @@ def test_a_phone_shares_by_its_own_sheet(page: Page, site_url, paintings, errors
 def test_nothing_is_asked_of_the_worker_until_somethings_shared(page: Page, site_url, paintings, errors):
     start(page, site_url)
     sheet(page)
-    expect(page.locator("#sharerNote")).to_contain_text("5 links up at once")
+    expect(page.locator("#signerNote")).to_contain_text("5 links up at once")
     page.get_by_role("button", name="Get a link").click()
     expect(says(page)).to_contain_text("nothing on it to share")
     is_now(page, "ready")
@@ -279,7 +294,7 @@ def test_a_handful_and_then_one_has_to_go(page: Page, site_url, paintings, error
     links(page).nth(0).locator("[data-do=remove]").click()
     is_now(page, "asking")
     expect(remove).to_have_text("Remove")
-    page.locator("#shareTitle").click()
+    page.locator("#handoutTitle").click()
     is_now(page, "ready")
     assert len(paintings.paintings) == 2
     remove.click()
@@ -316,8 +331,8 @@ def test_a_passkey_makes_room_for_more(page: Page, home, paintings, accounts, er
     page.locator("#accountCard").get_by_role("button", name="Create an account").click()
     expect(html(page)).to_have_attribute("data-account", "in")
     expect(page.locator("#linksTitle")).to_have_text("Your links: 1 of 50")
-    expect(page.locator("#sharerNote")).to_contain_text("You can have 50 links up at once")
-    expect(page.locator("#sharerTitle")).to_have_text("Your account")
+    expect(page.locator("#signerNote")).to_contain_text("You can have 50 links up at once")
+    expect(page.locator("#signerTitle")).to_have_text("Your account")
     account = next(iter(accounts.accounts))
     assert paintings.of(account) == [first]  # what this browser had shared came along
     shut(page)
@@ -385,7 +400,7 @@ def test_a_link_that_cant_be_made(page: Page, site_url, paintings, errors, statu
     # And a list that can't be had, which a link can still be made without.
     drag(page, (11, 14), (11, 18))
     paintings.down = True
-    page.click("#shareBtn")
+    page.click("#handoutBtn")
     is_now(page, "failed")
     expect(says(page)).to_contain_text("Check you’re online")
     paintings.down = False
@@ -498,9 +513,9 @@ def test_with_no_worker_theres_only_the_picture(page: Page, site_url, errors):
     blank_constants(page, "wet-paint", "PAINTINGS_URL", "SHARE_URL", "ACCOUNTS_URL")
     page.goto(f"{site_url}/wet-paint?painting=ABCDEFGHJK23#debug")
     playing(page)
-    page.click("#shareBtn")
+    page.click("#handoutBtn")
     is_now(page, "ready")
-    for hidden in ("#linkBtn", "#links", "#sharer", "#shareSays"):
+    for hidden in ("#linkBtn", "#links", "#signer", "#handoutSays"):
         expect(page.locator(hidden)).to_be_hidden()
     with page.expect_download():
         page.click("#saveBtn")
@@ -538,7 +553,7 @@ def test_keys_and_a_press_outside(page: Page, site_url, paintings, errors):
     is_now(page, "closed")
     assert (state(page)["globs"], all_of_it(page)["volume"]) == before
     # From the keyboard alone, the button that's pressed keeps the focus.
-    page.focus("#shareBtn")
+    page.focus("#handoutBtn")
     page.keyboard.press("Enter")
     is_now(page, "ready")
     page.focus("#linkBtn")

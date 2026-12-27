@@ -1331,6 +1331,8 @@ with WebGL 2 and no library.
   - **Making a link doesn't open the share sheet.** Phones only allow that
     straight after a tap, and the upload comes between, so the button becomes
     "Share the link" and takes one more.
+  - **No element is named for sharing** (its sheet is `#handout`). Content blockers
+    hide `#shareBtn`, `#sharer` and thousands of names like them on every site.
   - Tests are `tests/test_wet_paint_sharing.py`, with `tests/fake_paintings.py` for
     the Worker.
 - **`#debug`** starts with a bare board, or the last painting, and holds the

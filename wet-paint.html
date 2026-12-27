@@ -181,8 +181,8 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
 html[data-rack="busy"] :is(#paintings, #boards), html[data-share="removing"] #links { opacity: .5; transition: opacity .3s .25s; }
 .wide { display: block; width: 100%; min-height: 52px; margin-top: 10px; border-radius: 10px; font: 700 21px/1 var(--cond); }
 #saveBtn { border: 2px solid var(--quiet); }
-#share [aria-disabled="true"] { opacity: .62; cursor: default; }
-#shareSays { -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
+#handout [aria-disabled="true"] { opacity: .62; cursor: default; }
+#handoutSays { -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
 .account a { color: inherit; }
 .account :is(.account-note, .account-error) { font-weight: 700; }
 .account-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -205,7 +205,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
   <div id="acts">
     <button id="undoBtn" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5L4 9.5 8.5 14"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
     <button id="rackBtn" aria-label="My paintings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5h11v11"/><path d="M4.5 8.5h11v11h-11z"/><path d="M4.5 17l3.2-3.2 2.6 2.6 1.9-1.9 3.3 3.3"/></svg></button>
-    <button id="shareBtn" aria-label="Share, or save a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.8M7.8 7.8L12 3.6l4.2 4.2"/><path d="M8 11H5.5v9h13v-9H16"/></svg></button>
+    <button id="handoutBtn" aria-label="Share, or save a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.8M7.8 7.8L12 3.6l4.2 4.2"/><path d="M8 11H5.5v9h13v-9H16"/></svg></button>
     <button id="soundBtn" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
     <button id="aboutBtn" aria-label="About the paints"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v5"/><path d="M12 7.8v.1" stroke-width="2.8"/></svg></button>
   </div>
@@ -234,23 +234,23 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
   </div>
 </dialog>
 
-<dialog id="share" class="sheet" aria-labelledby="shareTitle">
+<dialog id="handout" class="sheet" aria-labelledby="handoutTitle">
   <div>
-    <header><h2 id="shareTitle">Share this painting</h2><button id="shareShut" class="go">Done</button></header>
+    <header><h2 id="handoutTitle">Share this painting</h2><button id="handoutShut" class="go">Done</button></header>
     <div data-links>
       <p style="margin-top: 8px">A link opens a copy of it, still wet, for someone else to carry on with. Yours stays as it is.</p>
       <button id="linkBtn" class="go wide">Get a link</button>
     </div>
     <button id="saveBtn" class="wide">Save a picture</button>
     <div data-links>
-      <p id="shareSays" class="says" role="status"></p>
+      <p id="handoutSays" class="says" role="status"></p>
       <h3 id="linksTitle">Your links</h3>
       <ul id="links" class="wall" aria-labelledby="linksTitle"></ul>
       <p class="note">Anyone who has a link can open the painting, and pass the link on. Remove one and it stops working, but a copy somebody has already painted on is theirs.</p>
     </div>
-    <div id="sharer" hidden>
-      <h3 id="sharerTitle"></h3>
-      <p id="sharerNote"></p>
+    <div id="signer" hidden>
+      <h3 id="signerTitle"></h3>
+      <p id="signerNote"></p>
       <div id="accountCard" class="account"></div>
     </div>
   </div>
@@ -3377,12 +3377,12 @@ const Share = machine(
   {
     onMove(to) {
       if (to !== 'asking') going = null;
-      if (to === 'closed') $('share').close();
+      if (to === 'closed') $('handout').close();
       else nameLinks();
     },
   },
 );
-const says = (text) => setText($('shareSays'), text);
+const says = (text) => setText($('handoutSays'), text);
 // How the painting on the table stands. Drying is all that changes without a hand in it, and a copy dries just the same.
 const asItIs = () => `${mine.made} ${Keep.edits}`;
 const handyLink = () => (handy?.of === asItIs() ? handy.id : null);
@@ -3451,8 +3451,8 @@ function nameLinks() {
   }
   setText($('linksTitle'), paintings.length ? `Your links: ${paintings.length} of ${most}` : 'Your links');
   $('linksTitle').hidden = !list.children.length;
-  setText($('sharerTitle'), signedIn() ? 'Your account' : 'Share more');
-  setText($('sharerNote'), signedIn() ? `You can have ${MANY} links up at once.` : `You can have ${FEW} links up at once. Signed in with a passkey, it’s ${MANY}, and they’re yours on every device.`);
+  setText($('signerTitle'), signedIn() ? 'Your account' : 'Share more');
+  setText($('signerNote'), signedIn() ? `You can have ${MANY} links up at once.` : `You can have ${FEW} links up at once. Signed in with a passkey, it’s ${MANY}, and they’re yours on every device.`);
 }
 function layLinks(answer) {
   shared = answer;
@@ -3463,7 +3463,7 @@ function layLinks(answer) {
     const li = list.querySelector(`[data-id="${id}"]`) || newLink(id);
     if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
   });
-  if (at >= 0 && !list.contains(document.activeElement)) (list.children[Math.min(at, list.children.length - 1)]?.querySelector('button') || $('shareShut')).focus();
+  if (at >= 0 && !list.contains(document.activeElement)) (list.children[Math.min(at, list.children.length - 1)]?.querySelector('button') || $('handoutShut')).focus();
   if (handy?.own && !answer.paintings.some(({ id }) => id === handy.id)) handy = null; // it's been removed
 }
 async function listLinks() {
@@ -3493,7 +3493,7 @@ async function listLinks() {
 }
 function showShare() {
   if (!Share.is('closed') || !Screen.is('playing') || !Hand.is('idle')) return;
-  $('share').showModal();
+  $('handout').showModal();
   says('');
   if (!PAINTINGS_URL) {
     Share.go('ready'); // for the picture
@@ -3607,23 +3607,24 @@ const Step = keepInStep({
   mend() {},
   moved() {
     if (Share.is('closed', 'making', 'removing') || (signedIn()?.id ?? null) === sharedBy) return; // those look once they're done
-    if (signedIn() || $('shareSays').textContent !== OUT) says('');
+    if (signedIn() || $('handoutSays').textContent !== OUT) says('');
     listLinks();
   },
   soon: DEBUG ? 50 : undefined,
 });
 function wireShare() {
-  $('shareBtn').onclick = showShare;
-  $('shareShut').onclick = () => Share.go('closed');
-  $('share').onclick = (e) => {
-    if (e.target === $('share')) Share.go('closed');
-    else if (e.target.closest('#shareShut, #accountCard') === null) pressShare(e);
+  // No element here has share in its name: content blockers hide #shareBtn and many like it, on every site.
+  $('handoutBtn').onclick = showShare;
+  $('handoutShut').onclick = () => Share.go('closed');
+  $('handout').onclick = (e) => {
+    if (e.target === $('handout')) Share.go('closed');
+    else if (e.target.closest('#handoutShut, #accountCard') === null) pressShare(e);
   };
-  $('share').onclose = () => {
+  $('handout').onclose = () => {
     if (!Share.is('closed')) Share.go('closed'); // Escape
   };
   for (const part of document.querySelectorAll('[data-links]')) part.hidden = !PAINTINGS_URL;
-  $('sharer').hidden = !Step.on;
+  $('signer').hidden = !Step.on;
   Step.start();
 }
 
