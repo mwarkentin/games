@@ -561,6 +561,8 @@ def test_invite_by_qr_code_or_link_from_the_lobby_or_mid_game(page: Page, site_u
     qr = page.locator("#lobbyQr svg")
     expect(qr).to_be_visible()
     expect(qr).to_have_attribute("aria-label", re.compile(r"^QR code for http.*/war\?room=K7QP"))
+    page.get_by_role("button", name="Invite", exact=True).click()  # by what it says, as a player finds it
+    expect(page.locator("#shareNote")).to_have_text(re.compile(r"Invite link copied|room=K7QP"))
     page.click("#botMore")
     page.click("#dealBtn")
     expect(page.locator("#app")).to_be_visible()

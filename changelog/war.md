@@ -6,6 +6,8 @@
   Letterfield's and Fogbound's, and you never need one to play.
 - Your account links to a page for looking after it: save a recovery code in
   case you lose your passkey, add or remove passkeys, and sign out a lost phone.
+- The Invite button in a room's lobby no longer goes missing if you use a
+  content blocker.
 
 ## 2026-11-14
 

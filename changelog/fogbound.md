@@ -7,6 +7,8 @@
   Letterfield's and War's, and you never need one to play.
 - Your account links to a page for looking after it: save a recovery code in
   case you lose your passkey, add or remove passkeys, and sign out a lost phone.
+- The button that sends a friend your invite link no longer goes missing if you
+  use a content blocker.
 
 ## 2026-12-07
 

@@ -1021,7 +1021,7 @@ html[data-versus="leaving"] .vs-mark { animation: vs-out-mark 0.2s ease-in forwa
     <h2 id="inviteTitle">Invite a friend</h2>
     <p>Send a friend this code, or the link. The game begins once you've both arranged your fleets.</p>
     <div class="big-code" id="inviteCode"></div>
-    <button class="btn primary" id="shareBtn" type="button">Share the link</button>
+    <button class="btn primary" id="inviteLinkBtn" type="button">Share the link</button>
     <p class="fine" id="shareNote" role="status"></p>
     <button class="btn" id="inviteDone" type="button">Done</button>
   </div>
@@ -3818,7 +3818,7 @@ function renderPause() {
 function renderInvite() {
   setText($('inviteCode'), S.code || '');
   setText($('shareNote'), '');
-  setText($('shareBtn'), finePointer || !navigator.share ? 'Copy the link' : 'Share the link');
+  setText($('inviteLinkBtn'), finePointer || !navigator.share ? 'Copy the link' : 'Share the link');
 }
 
 // The admirals to choose from: yours large, with what they have to say, over all of them.
@@ -4448,7 +4448,7 @@ $('joinBtn').addEventListener('click', joinRoom);
 $('codeInput').addEventListener('keydown', (event) => { if (event.key === 'Enter') joinRoom(); });
 
 // Sends the invite link: the share sheet on a phone, the clipboard elsewhere.
-$('shareBtn').addEventListener('click', async () => {
+$('inviteLinkBtn').addEventListener('click', async () => {
   const url = new URL(location.href);
   url.hash = '';
   url.searchParams.set('room', S.code || '');

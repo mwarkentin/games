@@ -1104,7 +1104,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
     <p class="small dim" style="margin:0">Room code</p>
     <div class="row" style="justify-content:space-between">
       <div class="code-big" id="lobbyCode">----</div>
-      <button class="btn" id="shareBtn">Invite</button>
+      <button class="btn" id="lobbyInviteBtn">Invite</button>
     </div>
     <p class="small dim" id="shareNote">Friends join at this page with the code, or with your invite link.</p>
     <div class="invite-qr">
@@ -8039,7 +8039,7 @@ function init() {
     startRoom(code);
   });
   $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
-  $('shareBtn').addEventListener('click', () => share($('shareNote')));
+  $('lobbyInviteBtn').addEventListener('click', () => share($('shareNote')));
   $('roomTag').addEventListener('click', openInvite);
   $('pauseInviteBtn').addEventListener('click', openInvite);
   $('overInviteBtn').addEventListener('click', openInvite);

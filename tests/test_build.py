@@ -479,6 +479,41 @@ def test_point_site_prefixes_every_page_title_but_not_link_previews(site_dir, tm
         assert not og_title.search(after).group(1).startswith("PR 7")
 
 
+# Names with "share" in them from before the rule below. The lists left them alone when it was made; add no more.
+SHOWN_ANYWAY = {
+    "fogbound.html": "dailyShareBtn dailyShareNote hunt-share hunt-share-side lbShare lbShareBtn lbShareNote shareNote",
+    "letterfield-log.html": "novasShare share shareNovas",
+    "letterfield-timelapse.html": "recShare",
+    "letterfield.html": "can-share find-share share",
+    "war.html": "inviteShareBtn shareImgBtn shareImgNote shareNote",
+}
+
+
+def names_in(page: str) -> set[str]:
+    """The ids and classes in a page's markup, and in what its script writes."""
+    values = re.findall(r"""\b(?:id|class)=\\?["']([^"'<>]*)""", page)
+    for code in re.findall(r"""(?:\bclassList\.\w+\(|\bclassName\s*\+?=|\.id\s*=(?!=))([^;\n]*)""", page):
+        values += re.findall(r"""["'`]([^"'`]*)["'`]""", code)
+    return {name for value in values for name in re.findall(r"[\w-]+", value)}
+
+
+def test_names_in_finds_them_in_markup_and_scripts():
+    page = """<a id="one" class='two three'></a><script>
+    e.classList.add('four', 'five'); e.className = on ? 'six' : ''; e.id = 'seven'; h = `<b class="eight">`;</script>"""
+    assert names_in(page) == {"one", "two", "three", "four", "five", "six", "seven", "eight"}
+
+
+def test_nothing_is_named_as_content_blockers_hide(site_dir):
+    """Lists such as Fanboy's Social hide #shareBtn, .share-row and thousands more names like them on every site,
+    which took away War's Invite button, Fogbound's link for a friend and a Share button in Letterfield's log."""
+    rename = {}
+    for name in [*game_files(), *generated_pages()]:
+        named = {n for n in names_in((site_dir / name).read_text()) if re.search("share|sharing|social", n, re.I)}
+        if new := named - set(SHOWN_ANYWAY.get(name, "").split()):
+            rename[name] = sorted(new)
+    assert rename == {}, "call these something else"
+
+
 def test_every_game_has_one_feedback_link(site_dir):
     # telemetry.js turns data-feedback links into a form that sends to Sentry;
     # without it, they go to GitHub issues.

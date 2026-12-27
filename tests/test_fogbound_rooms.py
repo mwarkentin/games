@@ -109,7 +109,7 @@ def test_start_a_room_invite_a_friend_and_begin(page: Page, context, site_url, e
     assert fake.requests == [("POST", "/v1/fogbound/rooms")]
     assert len(fake.wait_for(page, "hello")[0]["token"]) >= 16
     assert page.url.split("#")[0].endswith("room=K7QP")  # a reload comes back to it
-    page.click("#shareBtn")
+    page.click("#inviteLinkBtn")
     expect(page.locator("#shareNote")).to_have_text("Link copied.")
     link = page.evaluate("navigator.clipboard.readText()")
     assert link.endswith("room=K7QP") and "/fogbound?" in link and "#" not in link
