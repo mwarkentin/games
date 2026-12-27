@@ -558,6 +558,8 @@ html[data-who="loading"] .who-status{animation:blink 1s infinite alternate}
 .pair:empty{display:none}
 .pair p{margin:0 0 8px;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .pair p b{color:var(--ink)}
+.pair p a{color:inherit;text-underline-offset:2px;white-space:nowrap}
+.pair p a:hover{color:var(--ink)}
 .pair-note{margin:7px 4px 0!important;font-size:12px!important}
 .pair-note:empty{display:none}
 .pair-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -575,7 +577,6 @@ html[data-who="loading"] .who-status{animation:blink 1s infinite alternate}
 .pair-enter label{flex:1 0 100%;font-size:13px}
 .pair-enter input{width:auto;flex:1 0 100%;max-width:19em;box-sizing:border-box;font:500 16px/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;height:40px;padding:0 9px;border:1px solid var(--rule);border-radius:6px;background:var(--field);color:var(--ink)}
 .pair-enter > p{flex:1 0 100%;margin:0}
-.pair-box a{color:inherit;text-underline-offset:2px}
 .pair-err{color:var(--danger)!important}
 .pair .pair-said{color:var(--ink)}
 /* A card's heading is an eyebrow, 10px with 8px under it, whatever size the card's paragraphs are. */
@@ -7641,16 +7642,17 @@ function accountCard() {
   const btn = (p, text, kind = '') => `<button type="button" class="btn${kind && ' ' + kind}" data-p="${p}"${dis}>${text}</button>`;
   const err = accountError ? `<p class="pair-err" role="alert" tabindex="-1">${accountError}</p>` : '';
   const note = accountNote ? `<p class="pair-said" role="status" tabindex="-1">${accountNote}</p>` : '';
+  const explainer = `<a href="https://tools.michaelwarkentin.com/passkeys" target="_blank" rel="noopener">How passkeys work${AWAY}</a>`;
   const card = (text, acts) => `<div class="pair-box"><p class="eyebrow">Your account</p>${note}${text}${err}<div class="pair-acts">${acts}</div></div>`;
   if (Account.is('unfinished', 'finishing')) return card('<p>Use your passkey once more to finish setting it up.</p>', btn('account-finish', Account.is('finishing') ? 'Finishing…' : 'Finish setting up') + btn('close', 'Close', 'ghost'));
   if (Account.is('asking', 'deleting')) return card('<p><b>Delete your account?</b> It goes from every device and site, with any trips it keeps for Road trip weather. This device stays your surveyor and keeps its field notes. Your passkey confirms it.</p>', btn('account-delete-yes', Account.is('deleting') ? 'Deleting…' : 'Delete it', 'danger') + btn('account-delete-no', 'Keep it', 'ghost'));
   if (Account.is('in')) {
     return card(mine && !mine.ready
       ? (accountChecking ? '<p>Putting your surveyor in your account…</p>' : '<p>Your account is made, but your surveyor isn’t in it yet.</p>')
-      : '<p>You’re signed in. Your account remembers your surveyor, and your field notes are backed up. To be you on another device, open Letterfield there, tap yourself under Surveyors and sign in.</p><p>In case you ever lose your passkey, sign in to <a href="https://tools.michaelwarkentin.com/road-trip-weather" target="_blank" rel="noopener">Road trip weather</a> and save your account’s recovery code. There, it lets you make a new passkey.</p>',
+      : '<p>You’re signed in. Your account remembers your surveyor, and your field notes are backed up. To be you on another device, open Letterfield there, tap yourself under Surveyors and sign in. ' + explainer + '</p><p>In case you ever lose your passkey, sign in to <a href="https://tools.michaelwarkentin.com/road-trip-weather" target="_blank" rel="noopener">Road trip weather' + AWAY + '</a> and save your account’s recovery code. There, it lets you make a new passkey.</p>',
     (mine && !mine.ready && !accountChecking ? btn('account-retry', 'Try again') : '') + btn('close', 'Done', mine && !mine.ready ? 'ghost' : '') + btn('account-out', 'Sign out', 'ghost') + btn('account-delete', 'Delete account', 'danger'));
   }
-  return card('<p>An account brings this surveyor back on any device: your initials, guilds and field notes. It takes a passkey, and no name, email or password.</p><p>If you made one for Road trip weather, it’s the same account: sign in. A device that signs in plays as your account’s surveyor, with field notes from both.</p>',
+  return card('<p>An account brings this surveyor back on any device: your initials, guilds and field notes. It takes a passkey, and no name, email or password. ' + explainer + '</p><p>If you made one for Road trip weather, it’s the same account: sign in. A device that signs in plays as your account’s surveyor, with field notes from both.</p>',
     btn('account-in', Account.is('signing', 'done') ? 'Signing in…' : 'Sign in') + btn('account-new', Account.is('making') ? 'Creating…' : 'Create an account', 'ghost') + btn('close', 'Close', 'ghost'));
 }
 function onAccountClick(p) {

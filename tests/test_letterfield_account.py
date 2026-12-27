@@ -97,6 +97,19 @@ def test_creating_one_keeps_who_you_are_sealed(page: Page, home, accounts, error
     assert errors == []
 
 
+def test_the_card_links_to_how_passkeys_work_signed_out_and_in(page: Page, home, accounts, errors):
+    start(page, home, FakeLinks(), viewport={"width": 375, "height": 740})
+    add_passkeys(page)
+    link = open_card(page).get_by_role("link", name="How passkeys work")
+    for signed_in in (False, True):
+        if signed_in:
+            create(page)
+        expect(link).to_have_attribute("href", "https://tools.michaelwarkentin.com/passkeys")
+        # A tab of its own, so a passkey half made here isn't lost.
+        expect(link).to_have_attribute("target", "_blank")
+    assert errors == []
+
+
 def test_signing_in_makes_a_new_device_the_same_surveyor(page: Page, home, accounts, errors):
     links = FakeLinks()
     mine, theirs = words(page, home, 2)
