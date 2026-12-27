@@ -235,12 +235,15 @@ def test_each_stands_in_a_way_of_their_own_and_stills_when_nobodys_watching(page
     # Moving, they write nothing to the page that was there already.
     assert repeated_no_op_writes(page, seconds=1) == {}
 
-    # With motion reduced each is its portrait, once the page has heard of it, and stays it.
+    # With motion reduced each is its portrait, once the page has heard of it, and stays it. A face is its
+    # portrait between moves too, so wait for the moves to be put away, not for how it looks.
     page.emulate_media(reduced_motion="reduce")
-    page.wait_for_function("art => document.getElementById('youFace').toDataURL() === art", arg=still["you"])
-    assert not faces(page)["moving"]
+    page.wait_for_function(
+        "() => { const f = window.__fog.faces(); return !f.you.moves.length && !f.them.moves.length; }"
+    )
     before = faces(page)
-    assert before["you"]["moves"] == [] and before["them"]["moves"] == []
+    assert not before["moving"]
+    assert picture(page, "#youFace") == still["you"]
     assert repeated_no_op_writes(page, seconds=1) == {}
     assert faces(page) == before
     assert picture(page, "#youFace") == still["you"]
