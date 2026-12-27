@@ -3467,7 +3467,8 @@ requestAnimationFrame(() => setTimeout(begin, 30));
 
 /* ---- hooks for tests ---- */
 // In #debug the scene holds still and starts with a bare board, and step(seconds) moves it on by that much at once,
-// however slow the machine, then draws it. roll() lets it run by itself, as it does for players.
+// however slow the machine, draws it, and waits for the graphics to have done it all, so that nothing after it waits
+// behind them. roll() lets it run by itself, as it does for players.
 if (DEBUG) {
   window.__paint = {
     // The page: every state machine, the settings, and the view.
@@ -3489,6 +3490,7 @@ if (DEBUG) {
     step(seconds, dt = 1 / 60) {
       for (let n = Math.round(seconds / dt); n > 0; n--) advance(dt);
       paint(1 / 60);
+      Sim.read(Sim.wet[0], [0, 0]);
       return this.state();
     },
     roll() {
