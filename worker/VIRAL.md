@@ -193,7 +193,7 @@ each limit, and what they see:
 | toward `MAX_ONLINE` (`ADDRESS_ONLINE`) | 40 counted | only matters near 25,000 | nothing |
 | emotes (`SURVEY_EMOTES`) | 20 a minute | rarely | "slow down" under the emote |
 | new guilds / guild joins | 5 / 20 an hour, in D1 | a class or a team joining from one invite | "too many requests, try again in a few minutes" |
-| link codes / tries / recovery codes | 10 / 20 / 5 an hour | rarely | the same |
+| link codes / tries | 10 / 20 an hour | rarely | the same |
 | Turnstile passes | 240 a minute (the joins' binding, under its own key) | never in play | |
 
 Abuse is the other side: one address scripting the map gets 6 words a

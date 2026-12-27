@@ -575,8 +575,7 @@ html[data-who="loading"] .who-status{animation:blink 1s infinite alternate}
 .pair-enter label{flex:1 0 100%;font-size:13px}
 .pair-enter input{width:auto;flex:1 0 100%;max-width:19em;box-sizing:border-box;font:500 16px/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;height:40px;padding:0 9px;border:1px solid var(--rule);border-radius:6px;background:var(--field);color:var(--ink)}
 .pair-enter > p{flex:1 0 100%;margin:0}
-/* A recovery code is 24 characters, and wide ones in Martian Mono: sized to the card's width so it always fits on one line. */
-.pair-recovery{font-size:13px;font-size:min(17px, 4.8cqw);letter-spacing:.04em;white-space:nowrap}
+.pair-box a{color:inherit;text-underline-offset:2px}
 .pair-err{color:var(--danger)!important}
 .pair .pair-said{color:var(--ink)}
 /* A card's heading is an eyebrow, 10px with 8px under it, whatever size the card's paragraphs are. */
@@ -5731,7 +5730,7 @@ const playerToken = (() => {
   }
   return t;
 })();
-// Another tab became another surveyor (linking, or a recovery code): this
+// Another tab became another surveyor (linking, or signing in): this
 // one starts again as them, rather than syncing, claiming and joining as a
 // self that's gone, whose Player would say syncing has stopped for all of them.
 window.addEventListener('storage', e => {
@@ -6754,8 +6753,8 @@ if (surveyApi) {
 /* ---------- Syncing linked devices ---------- */
 // Linked devices keep their field notes, supernovas seen and settings in
 // step through the Worker (see "Syncing linked devices" in worker/SURVEY.md).
-// Only linking, a recovery code or an account turns it on, so a device with none
-// of them keeps all of it here. Each sync sends what changed here since the last (the
+// Only linking or an account turns it on, so a device with neither
+// keeps all of it here. Each sync sends what changed here since the last (the
 // keys of finds and supernovas waiting in `f` and `n`, and the settings with
 // when they last changed) and takes in what changed elsewhere since the
 // version it last heard (`at`, in the Worker's `epoch`). Finds merge as they
@@ -6776,7 +6775,7 @@ function writeSync(st) {
 // Starting over: everything here goes at the next sync.
 const syncFromHere = settingsAt => ({ on: true, epoch: '', at: 0, f: [...found.keys()], n: [...novasSeen.keys()], m: Object.keys(marks.got), settingsAt });
 let syncTimer = 0, syncDue = 0;
-// Syncing, on <html data-sync>: off (never linked and no recovery code, or
+// Syncing, on <html data-sync>: off (never linked nor signed in, or
 // stopped), idle between syncs, syncing, or failed (it tries again later). A
 // reply that comes back after it was stopped is dropped.
 const Sync = machine('sync', {
@@ -6799,8 +6798,8 @@ function syncSoon(ms) {
   syncDue = due;
   syncTimer = setTimeout(() => { syncDue = 0; syncNow(); }, ms);
 }
-// Turning it on: from here, the first time. A device syncing already (making
-// a recovery code, or linking a third device) carries on where it was, rather
+// Turning it on: from here, the first time. A device syncing already (signing
+// in, or linking a third device) carries on where it was, rather
 // than sending every find again and taking the whole backup back.
 function startSync() {
   if (!surveyApi || !playerToken) return;
@@ -6815,7 +6814,7 @@ function syncLater(kind, key) {
   if (!st[kind].includes(key)) { st[kind].push(key); writeSync(st); }
   syncSoon(SYNC_SOON_MS);
 }
-// Until a recovery's first sync has brought the backup's settings
+// Until the first sync after signing in has brought the backup's settings
 // (`fromBackup`), a change here waits (`held`): the backup's replace it, and
 // it goes up only if the backup had none. Otherwise it would count as newer,
 // and the backup's guilds, initials and mutes would be lost for good.
@@ -6848,7 +6847,6 @@ async function syncNow() {
   if (Sync.seq !== at || LS.get(K_PLAYER) !== playerToken) return;  // stopped meanwhile, or this tab is about to reload as another surveyor
   if (status === 200 && data.off) {
     writeSync(null);
-    LS.remove(K_RECOVERY);  // stopped on every device: the recovery code went with it
     toast('<i></i><b>Syncing has stopped</b><span>Your field notes stay in this browser. Link a device again to sync.</span>', null, 5000);
     return Sync.go('off');
   }
@@ -6887,7 +6885,7 @@ function takeSynced(data, st) {
     applySettings(data.settings);
     st.settingsAt = data.settingsAt;
   }
-  if (LS.get(K_GUILD_MERGE)) mergeRecovered(st);
+  if (LS.get(K_GUILD_MERGE)) mergeKept(st);
 }
 function applySettings(c) {
   if (initialsOf(c.initials) && c.initials !== myInitials()) { takeInitials(c.initials); releaseHeld(); }
@@ -6951,11 +6949,11 @@ window.addEventListener('storage', e => {
     renderWho(); renderMuted(); invalidate();
   }
 });
-// A device that was brought back with a recovery code keeps the guilds it was
+// A device that became an account's surveyor keeps the guilds it was
 // in, joined again as the surveyor it's become, and adds them to the backup's
 // once the first sync has brought those, up to GUILDS_MAX; any that don't fit
 // are left. The merged list is then the newest settings, for the others.
-function mergeRecovered(st) {
+function mergeKept(st) {
   const kept = guildList(readStored(K_GUILD_MERGE, []));
   LS.remove(K_GUILD_MERGE);
   const merged = guildList([...myGuilds, ...kept.map(bareGuild)]);
@@ -6982,9 +6980,8 @@ async function stopSync(everywhere) {
     if (everywhere) dropAccount(true);
     writeSync(null);
     if (!Sync.is('off')) Sync.go('off');  // a sync answered while we waited may have stopped it already
-    if (everywhere) LS.remove(K_RECOVERY);  // the Worker took the code too
   }
-  const said = status !== 200 ? 'Couldn’t reach the survey, so syncing hasn’t stopped. Try again in a moment.' : everywhere ? 'Syncing stopped on every device, and the copy kept for it is deleted, with any recovery code.' : 'Syncing stopped on this device.';
+  const said = status !== 200 ? 'Couldn’t reach the survey, so syncing hasn’t stopped. Try again in a moment.' : everywhere ? 'Syncing stopped on every device, and the copy kept for it is deleted.' : 'Syncing stopped on this device.';
   say(said);
   if (everywhere && (Pair.seq !== at || !Pair.is('stopping'))) return;
   pairNote = said;
@@ -7029,12 +7026,6 @@ window.addEventListener('storage', e => {
 // keep in step (see Syncing linked devices). Whoever has the code becomes you,
 // so it's only ever shown here, never sent anywhere but the Worker.
 const LINK_MS = 10 * 60000, LINK_POLL_MS = 5000, K_LINKED = 'letterfield.linked', K_LINK_CODE = 'letterfield.linkCode.v1';
-// A recovery code: twenty characters, kept by the player, that bring this
-// surveyor back on any device with no other to hand ("A recovery code" in
-// worker/SURVEY.md). Saving one keeps a backup of the notes, as linking does.
-// The code is shown once; this device remembers only when it was made.
-const RECOVERY_RE = /^[A-HJKMNP-Z2-9]{20}$/, K_RECOVERY = 'letterfield.recovery.v1';
-let recoveryCode = '', recoveryNote = '';
 const pairCard = $('#pairCard'), pairOffer = $('#pairOffer');
 // The link code made here, {code, until} (until when by this device's clock),
 // kept so a reload goes on watching it.
@@ -7049,15 +7040,12 @@ let pairError = '', pairRetry = false, pairNote = '', codeTimer = 0;
 // shown (until it's used, runs out or is put away) and used; a code being
 // typed in; a code being redeemed, typed or from a link; done, reloading as
 // the linked surveyor; or a failure to say. A reply that comes back after the
-// player has moved on is dropped.
-// The recovery code's card is here too: open (recovery), a code being made
-// (keeping) and shown once (kept), or being removed (removing). And asking
-// where to stop syncing (stop), then waiting to hear it's stopped on every
-// device (stopping). And the account's card (account), whose own states are
-// in the account machine. The code itself lives on in pairCode, below, when
-// its card is put away.
+// player has moved on is dropped. Asking where to stop syncing is here too
+// (stop), then waiting to hear it's stopped on every device (stopping), and so
+// is the account's card (account), whose own states are in the account machine.
+// The code itself lives on in pairCode, below, when its card is put away.
 const Pair = machine('pair', {
-  idle: ['making', 'showing', 'entering', 'redeeming', 'recovery', 'stop', 'account'],
+  idle: ['making', 'showing', 'entering', 'redeeming', 'stop', 'account'],
   making: ['showing', 'failed'],
   showing: ['used', 'making', 'idle'],
   used: ['idle'],
@@ -7065,10 +7053,6 @@ const Pair = machine('pair', {
   redeeming: ['done', 'entering', 'failed'],
   failed: ['idle', 'making', 'redeeming'],
   done: [],
-  recovery: ['keeping', 'removing', 'idle'],
-  keeping: ['kept', 'recovery'],
-  kept: ['idle'],
-  removing: ['recovery'],
   stop: ['idle', 'stopping'],
   stopping: ['idle'],
   account: ['idle'],
@@ -7076,10 +7060,8 @@ const Pair = machine('pair', {
 function pairMoved(to, from) {
   // Put away, or trying again: the last failure's words go. Each failure says
   // its own after its request, on the way back to the card it came from.
-  if (['idle', 'making', 'keeping', 'removing', 'redeeming'].includes(to)) pairError = '';
+  if (['idle', 'making', 'redeeming'].includes(to)) pairError = '';
   if (to !== 'idle') pairNote = '';
-  if (from === 'kept') recoveryCode = '';  // shown once
-  if (to === 'idle' || to === 'keeping') recoveryNote = '';
   if (from === 'account') accountError = accountNote = '';
   renderPair();
 }
@@ -7133,7 +7115,7 @@ const mySettings = () => ({
   initials: myInitials(), guilds: myGuilds.map(bareGuild), guild: myGuilds.length ? bareGuild(myGuilds[0]) : null, labels: Object.fromEntries(labels),
   muted: [...muted].slice(-MUTED_MAX), mutedAs: Object.fromEntries(mutedAs), emotes: emotesOn, badge: chosenBadge(), card: myCard(),
 });
-// The Worker's guild, link, recovery and player paths: JSON sent as
+// The Worker's guild, link and player paths: JSON sent as
 // text/plain, so no preflight, as the leaderboards do; with no body, a GET.
 async function workerCall(path, body) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
@@ -7183,24 +7165,22 @@ function pollCode() {
   }, LINK_POLL_MS);
 }
 async function redeemCode(code) {
-  const recovering = RECOVERY_RE.test(code);
-  if (!(recovering || LINK_CODE_RE.test(code)) || !Pair.is('idle', 'entering', 'failed')) return;
+  if (!LINK_CODE_RE.test(code) || !Pair.is('idle', 'entering', 'failed')) return;
   Pair.go('redeeming');
   const at = Pair.seq;
-  const { status, data } = recovering ? await workerCall('/v1/recovery/use', { code }) : await linkCall(`/${code}`, {});
+  const { status, data } = await linkCall(`/${code}`, {});
   if (Pair.seq !== at) return;
   if (status === 200 && TOKEN_RE.test(data.token)) {
     LS.remove(K_LINK_CODE);  // a code made here was for the self it leaves
     if (data.token !== playerToken) dropAccount();  // and the account names that self
-    const hadCode = recovering ? await takeRecovered(data.token, data.made) : await takeLink(data.token, data.carry || {});
+    await takeLink(data.token, data.carry || {});
     Pair.go('done');
-    try { sessionStorage.setItem(K_LINKED, recovering ? 'recovered' : hadCode ? 'linked-code' : 'linked'); } catch (_) {}
+    try { sessionStorage.setItem(K_LINKED, 'linked'); } catch (_) {}
     location.reload();
     return;
   }
   pairRetry = status === 0 || status >= 500;
-  pairError = status === 404 && recovering ? 'That isn’t a recovery code we know. Check it, or make a new one on a device that’s still you.'
-    : status === 404 ? 'That code has been used or has run out. Make a new one on your other device.'
+  pairError = status === 404 ? 'That code has been used or has run out. Make a new one on your other device.'
     : status === 429 ? 'Too many tries from this network: wait a while, then try again.' : 'Couldn’t reach the survey. Try again in a moment.';
   if (Intro.is('link')) return Pair.go('failed');
   Pair.go('entering');
@@ -7235,9 +7215,7 @@ async function takeLink(token, c) {
   }
   // Their labels win where both have one; any of this device's for its own guilds stay.
   for (const [k, l] of Object.entries(c.labels && typeof c.labels === 'object' ? c.labels : {})) { const t = cleanLabel(l); if (t) labels.set(k, t); }
-  // A recovery code saved here brings back the self this device leaves, not the one it becomes.
-  const hadCode = token !== old && !!LS.get(K_RECOVERY);
-  if (token !== old) { leaveSignatures(); LS.remove(K_RECOVERY); }
+  if (token !== old) leaveSignatures();
   // The badge they show and their card are theirs, signed for them: they come along.
   if ('badge' in c) takeShownBadge(c.badge);
   if (c.card) takeCard(c.card, true);
@@ -7252,14 +7230,13 @@ async function takeLink(token, c) {
   // From now on the two keep in step, starting with everything here; these
   // settings, mutes from both, are the newest.
   writeSync(syncFromHere(Date.now()));
-  return hadCode;
 }
-// Be the surveyor a recovery code names again. What they had (initials,
+// Be the surveyor an account names. What they had (initials,
 // guilds, mutes, notes) comes back with the first sync, so this device's own
 // settings give way to the backup's; its notes join theirs, and its guilds
-// join theirs too (mergeRecovered), joined again as that surveyor. This
+// join theirs too (mergeKept), joined again as that surveyor. This
 // device's old self leaves them, since it won't be back.
-async function takeRecovered(token, made) {
+async function takeNamed(token) {
   const old = playerToken, initials = myInitials();
   if (token !== old) {
     const kept = [];
@@ -7276,7 +7253,6 @@ async function takeRecovered(token, made) {
     // Kept aside with this device's labels for them, which the backup's would otherwise replace.
     if (kept.length) LS.set(K_GUILD_MERGE, JSON.stringify(kept.map(g => ({ ...bareGuild(g), label: labelOf(g) }))));
   }
-  if (Number.isFinite(made)) LS.set(K_RECOVERY, String(made));
   writeSync({ ...syncFromHere(0), fromBackup: true });
 }
 // Badges' signatures, the badge shown and the card were made for the self
@@ -7290,52 +7266,8 @@ function leaveSignatures() {
   LS.remove(K_CARD);
   LS.remove(K_ASKED);  // what was asked for the self this device leaves
 }
-async function makeRecovery() {
-  if (!playerToken || !Pair.is('recovery')) return;
-  Pair.go('keeping');
-  const at = Pair.seq;
-  const { status, data } = await workerCall('/v1/recovery', { token: playerToken });
-  if (Pair.seq !== at) return;
-  if (status === 201 && RECOVERY_RE.test(data.code)) {
-    recoveryCode = data.code;
-    LS.set(K_RECOVERY, String(data.made));
-    startSync();  // the code brings back a backup: keep one, from now on
-    Pair.go('kept');
-    return focusPair('copy-recovery');
-  }
-  pairError = status === 429 ? 'That’s a lot of codes for one network: try again in a while.' : 'Couldn’t make a code. Try again in a moment.';
-  Pair.go('recovery');
-  focusPair('keep');
-}
-// Focus one of the card's buttons: the one pressed was disabled while it waited, so focus left the card.
-function focusPair(p) { focusQuiet(pairCard.querySelector(`[data-p="${p}"]`) || pairCard.querySelector('button')); }
-// A word under the code's card (Copy, Save as a file, Copy link), said aloud too.
+// A word under the code's card (Copy link), said aloud too.
 function pairSaid(text) { const el = $('#pairSaid'); if (el) el.textContent = text; say(text); }
-async function removeRecovery() {
-  if (!playerToken || !Pair.is('recovery')) return;
-  Pair.go('removing');
-  const at = Pair.seq;
-  const { status } = await workerCall('/v1/recovery/remove', { token: playerToken });
-  if (Pair.seq !== at) return;
-  if (status === 200) { LS.remove(K_RECOVERY); recoveryNote = 'Removed: that code works no more.'; }
-  else pairError = 'Couldn’t reach the survey. Try again in a moment.';
-  Pair.go('recovery');
-  focusPair('keep');
-}
-function keepRecovery(how) {
-  if (!recoveryCode) return;
-  const code = inFours(recoveryCode);
-  if (how === 'file') {
-    const text = `Letterfield recovery code\n\n${code}\n\nTo be this surveyor again on any device, open Letterfield there and enter it under I have a code: in Surveyors, tap yourself at the top.\nWhoever has it can play as you, so keep it safe. Made ${new Date().toDateString()}.\n`;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    a.download = 'letterfield-recovery-code.txt';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    return pairSaid('Saved as a file.');
-  }
-  navigator.clipboard.writeText(code).then(() => pairSaid('Copied.'), () => pairSaid(code));
-}
 async function sharePairLink() {
   if (!linkCode) return;
   const url = pairUrl(linkCode.code);
@@ -7627,10 +7559,9 @@ async function signIn() {
       accountNote = 'Signed in.';
       Account.go('in');
     } else {
-      // Another surveyor: be them, with this device's notes and guilds beside theirs, as with a recovery code.
+      // Another surveyor: be them, with this device's notes and guilds beside theirs.
       LS.remove(K_LINK_CODE);
-      LS.remove(K_RECOVERY);  // it brings back the self this device leaves
-      await takeRecovered(named);
+      await takeNamed(named);
       Account.go('done');
       try { sessionStorage.setItem(K_LINKED, 'signed-in'); } catch (_) {}
       return location.reload();
@@ -7716,7 +7647,7 @@ function accountCard() {
   if (Account.is('in')) {
     return card(mine && !mine.ready
       ? (accountChecking ? '<p>Putting your surveyor in your account…</p>' : '<p>Your account is made, but your surveyor isn’t in it yet.</p>')
-      : '<p>You’re signed in. Your account remembers your surveyor, and your field notes are backed up. To be you on another device, open Letterfield there, tap yourself under Surveyors and sign in.</p>',
+      : '<p>You’re signed in. Your account remembers your surveyor, and your field notes are backed up. To be you on another device, open Letterfield there, tap yourself under Surveyors and sign in.</p><p>In case you ever lose your passkey, sign in to <a href="https://tools.michaelwarkentin.com/road-trip-weather" target="_blank" rel="noopener">Road trip weather</a> and save your account’s recovery code. There, it lets you make a new passkey.</p>',
     (mine && !mine.ready && !accountChecking ? btn('account-retry', 'Try again') : '') + btn('close', 'Done', mine && !mine.ready ? 'ghost' : '') + btn('account-out', 'Sign out', 'ghost') + btn('account-delete', 'Delete account', 'danger'));
   }
   return card('<p>An account brings this surveyor back on any device: your initials, guilds and field notes. It takes a passkey, and no name, email or password.</p><p>If you made one for Road trip weather, it’s the same account: sign in. A device that signs in plays as your account’s surveyor, with field notes from both.</p>',
@@ -7752,46 +7683,36 @@ let pairDrawn = '';  // what the card last drew
 function renderPair() {
   if (!surveyApi || !playerToken) return;
   const st = Pair.state, offering = Intro.is('link');
-  const made = Number(LS.get(K_RECOVERY)) || 0, madeOn = made ? new Date(made).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const err = pairError ? `<p class="pair-err" role="alert">${pairError}</p>` : '';
   const busy = st === 'redeeming', inAccount = accountsOn && !!readAccount();
   let html = '';  // while a link's offer is over the map, it's the one card about linking
   if (offering) { /* nothing here */ }
   else if (st === 'stop') {
     // A choice between things to do, so rows, as the drawer's other choices are; then a way out.
-    // Any recovery code goes too, whichever device saved it (only that one knows there is one).
     html = '<p class="pair-ask">Stop syncing where? Each device keeps its notes as they are.</p>' +
       `<div class="group"><button type="button" class="you-item" data-p="stop-here"><span>This device<small>The others keep syncing${inAccount ? '. Signs you out here' : ''}</small></span></button>` +
-      `<button type="button" class="you-item danger" data-p="stop-all"><span>Every device<small>Also deletes the copy kept for syncing, and any recovery code${inAccount ? '. Takes your surveyor out of your account too' : ''}</small></span></button></div>` +
+      `<button type="button" class="you-item danger" data-p="stop-all"><span>Every device<small>Also deletes the copy kept for syncing${inAccount ? '. Takes your surveyor out of your account too' : ''}</small></span></button></div>` +
       '<div class="pair-acts pair-keep"><button type="button" class="btn ghost" data-p="stop-no">Keep syncing</button></div>';
   }
   else if (st === 'account') html = accountCard();
   else if (st === 'stopping') html = '<p class="pair-ask" role="status" tabindex="-1" id="pairStopping">Stopping syncing on every device…</p>';
   else if (st === 'idle') {
     // Each thing to do, named for what it does. Whether this surveyor's notes are
-    // backed up shows once, on the row that stops it (or, while it's off, by the
-    // recovery code's "Not saved").
+    // backed up shows once, on the row that stops it.
     const on = !Sync.is('off');
     const mine = accountsOn ? readAccount() : null;
-    html = `<div class="group">${accountsOn ? `<button type="button" class="you-item" data-p="account"><span>Your account<small>${Account.is('unfinished') ? 'One more step to finish setting it up' : !mine ? 'Sign in with a passkey, or create one' : mine.ready ? 'Signed in: it brings you back on any device' : 'Your surveyor isn’t in it yet'}</small></span>${CHEV}</button>` : ''}` +
+    html = `<div class="group">${accountsOn ? `<button type="button" class="you-item" data-p="account"><span>Your account<small>${Account.is('unfinished') ? 'One more step to finish setting it up' : !mine ? 'A passkey brings you back if this device is lost' : mine.ready ? 'Signed in: it brings you back on any device' : 'Your surveyor isn’t in it yet'}</small></span>${CHEV}</button>` : ''}` +
       `<button type="button" class="you-item" data-p="make"><span>Link another device<small>Play as the same surveyor on each</small></span>${CHEV}</button>` +
-      `<button type="button" class="you-item" data-p="enter"><span>I have a code<small>From another device, or one you saved</small></span>${CHEV}</button>` +
-      `<button type="button" class="you-item" data-p="recovery"><span>Recovery code<small>${made ? `Saved ${madeOn}` : 'Not saved: one brings you back if this device is lost'}</small></span>${CHEV}</button>` +
+      `<button type="button" class="you-item" data-p="enter"><span>I have a code<small>From another device</small></span>${CHEV}</button>` +
       `${on ? '<button type="button" class="you-item danger" data-p="stop"><span>Stop syncing<small>Your notes and settings are backed up</small></span></button>' : ''}</div><p class="pair-note" aria-live="polite" tabindex="-1">${pairNote}</p>`;
   }
-  else if (st === 'recovery' || st === 'keeping' || st === 'removing') {
-    const busy = st !== 'recovery';
-    html = `<div class="pair-box"><p class="eyebrow">Recovery code</p>${made
-      ? `<p>You saved one on ${madeOn}. A new one replaces it, and the old one stops working.</p>`
-      : '<p>A recovery code brings this surveyor back on any device, even if this one is lost or its storage cleared: your initials, guilds and their labels, and field notes. Saving one keeps a backup of your notes for it.</p>'}${recoveryNote ? `<p>${recoveryNote}</p>` : ''}${err}<div class="pair-acts"><button type="button" class="btn" data-p="keep"${busy ? ' disabled' : ''}>${st === 'keeping' ? 'Making…' : made ? 'Make a new one' : 'Make one'}</button>${made ? `<button type="button" class="btn danger" data-p="unkeep"${busy ? ' disabled' : ''}>${st === 'removing' ? 'Removing…' : 'Remove it'}</button>` : ''}<button type="button" class="btn ghost" data-p="close"${busy ? ' disabled' : ''}>Close</button></div></div>`;
-  } else if (st === 'kept') html = `<div class="pair-box"><p class="eyebrow">Your recovery code</p><b class="pair-code pair-recovery sentry-mask" id="recoveryCode">${inFours(recoveryCode)}</b><p>Keep it somewhere safe, like a password manager: it won’t be shown again. To be this surveyor on any device, enter it there under <b>I have a code</b>.</p><p>Whoever has it can play as you. If it gets out, make a new one here, and this one stops working.</p><div class="pair-acts"><button type="button" class="btn ghost" data-p="copy-recovery">Copy</button><button type="button" class="btn ghost" data-p="file-recovery">Save as a file</button><button type="button" class="btn" data-p="close">Done</button></div><p class="pair-small sentry-mask" id="pairSaid" aria-live="polite"></p></div>`;
   else if (st === 'making') html = `<div class="pair-box"><p class="eyebrow">Link another device</p><p>Making a code…</p></div>`;
   else if (st === 'showing' && PairCode.is('gone')) html = `<div class="pair-box"><p class="eyebrow">Link another device</p><p>${linkCode && Date.now() < linkCode.until - 5000 ? 'A newer code replaced it.' : 'That code has run out.'}</p><div class="pair-acts"><button type="button" class="btn" data-p="make">New code</button><button type="button" class="btn ghost" data-p="close">Close</button></div></div>`;
   else if (st === 'showing' && linkCode) {
     const share = navigator.share && matchMedia('(pointer: coarse)').matches ? 'Share link' : 'Copy link';
     html = `<div class="pair-box"><p class="eyebrow">Link another device</p><div class="pair-qr sentry-block" id="pairQr"></div><p>Scan this with the other device’s camera, or open Letterfield there and choose <b>I have a code</b>:</p><b class="pair-code sentry-mask" id="pairCode">${inFours(linkCode.code)}</b><p class="pair-left" id="pairLeft"></p><p>Whoever uses it plays as you, so keep it to your own devices. It brings your initials, guilds and mutes, and from then on your field notes keep in step on both.</p><div class="pair-acts"><button type="button" class="btn ghost" data-p="share">${share}</button><button type="button" class="btn" data-p="close">Done</button></div><p class="pair-small sentry-mask" id="pairSaid" aria-live="polite"></p><p class="pair-small">On an iPhone, a Home Screen app keeps its own storage: type the code in there.</p></div>`;
   } else if (st === 'used') html = `<div class="pair-box"><p><b>Linked.</b> Your other device plays as ${myInitials() || 'you'} now.</p><div class="pair-acts"><button type="button" class="btn" data-p="close">Done</button></div></div>`;
-  else if (st === 'entering' || st === 'redeeming') html = `<form class="pair-box pair-enter" id="pairEnter"><label for="pairInput">The code from your other device, under <b>Link another device</b> there, or your recovery code</label><input id="pairInput" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH"${busy ? ' disabled' : ''}><button type="submit" class="btn"${busy ? ' disabled' : ''}>${busy ? 'Linking…' : 'Link'}</button><button type="button" class="btn ghost" data-p="close"${busy ? ' disabled' : ''}>Cancel</button>${err}<p class="pair-small">This device then plays as that surveyor, with their initials and guilds, and field notes from both, kept in step.</p></form>`;
+  else if (st === 'entering' || st === 'redeeming') html = `<form class="pair-box pair-enter" id="pairEnter"><label for="pairInput">The code from your other device, under <b>Link another device</b> there</label><input id="pairInput" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH"${busy ? ' disabled' : ''}><button type="submit" class="btn"${busy ? ' disabled' : ''}>${busy ? 'Linking…' : 'Link'}</button><button type="button" class="btn ghost" data-p="close"${busy ? ' disabled' : ''}>Cancel</button>${err}<p class="pair-small">This device then plays as that surveyor, with their initials and guilds, and field notes from both, kept in step.</p></form>`;
   else if (st === 'failed') html = `<div class="pair-box">${err}<div class="pair-acts"><button type="button" class="btn" data-p="make">Try again</button><button type="button" class="btn ghost" data-p="close">Close</button></div></div>`;
   else if (st === 'done') html = `<div class="pair-box"><p><b>Linked.</b> Loading as your surveyor…</p></div>`;
   // Against what it last drew, not its live HTML: the QR code, the minutes left and
@@ -7839,11 +7760,7 @@ function onPairClick(e) {
   else if (p === 'make') makeCode();
   else if (p === 'enter' && Pair.is('idle')) { Pair.go('entering'); focusQuiet($('#pairInput')); }
   else if (p === 'share') sharePairLink();
-  else if (p === 'close' && Pair.is('showing', 'used', 'entering', 'failed', 'recovery', 'kept', 'account')) closePairCard();
-  else if (p === 'recovery' && Pair.is('idle')) Pair.go('recovery');
-  else if (p === 'keep') makeRecovery();
-  else if (p === 'unkeep') removeRecovery();
-  else if (p === 'copy-recovery' || p === 'file-recovery') keepRecovery(p === 'file-recovery' ? 'file' : 'copy');
+  else if (p === 'close' && Pair.is('showing', 'used', 'entering', 'failed', 'account')) closePairCard();
   else if (p === 'link' && Intro.is('link')) redeemCode(linkAsked);
   else if (p === 'not-now') leaveOffer();
   else if (p === 'stop' && Pair.is('idle') && !Sync.is('off')) { Pair.go('stop'); focusQuiet(pairCard.querySelector('button')); }
@@ -7854,14 +7771,14 @@ pairCard.addEventListener('click', onPairClick);
 pairOffer.addEventListener('click', onPairClick);
 pairCard.addEventListener('input', e => {
   if (e.target.id !== 'pairInput') return;
-  const shown = inFours(cleanCode(e.target.value).slice(0, 20));
+  const shown = inFours(cleanCode(e.target.value).slice(0, 20));  // one too long stays so, and is refused here, unsent: it may be an account's
   if (shown !== e.target.value) e.target.value = shown;
 });
 pairCard.addEventListener('submit', e => {
   e.preventDefault();
   const code = cleanCode($('#pairInput').value);
-  if (!LINK_CODE_RE.test(code) && !RECOVERY_RE.test(code)) {
-    pairError = 'A code is eight letters and digits, like ABCD-EFGH, or twenty for a recovery code.';
+  if (!LINK_CODE_RE.test(code)) {
+    pairError = 'A code is eight letters and digits, like ABCD-EFGH.';
     renderPair();
     focusQuiet($('#pairInput'));
     return;
@@ -7871,7 +7788,7 @@ pairCard.addEventListener('submit', e => {
 pairCard.addEventListener('keydown', e => {
   if (e.key === 'Escape' && Pair.is('stopping')) { e.stopPropagation(); return; }  // waiting for its answer, which comes here
   if (e.key === 'Escape' && Pair.is('account') && accountBusy()) { e.stopPropagation(); return; }
-  if (e.key !== 'Escape' || !Pair.is('showing', 'used', 'entering', 'failed', 'recovery', 'kept', 'stop', 'account')) return;
+  if (e.key !== 'Escape' || !Pair.is('showing', 'used', 'entering', 'failed', 'stop', 'account')) return;
   e.stopPropagation();
   closePairCard();
   focusQuiet(pairCard.querySelector('button'));
@@ -7882,9 +7799,7 @@ if (surveyApi) {
   let linked = '';
   try { linked = sessionStorage.getItem(K_LINKED) || ''; sessionStorage.removeItem(K_LINKED); } catch (_) {}
   if (linked === 'linked') setTimeout(() => toast(`<i></i><b>Linked</b><span>This device plays as ${myInitials() || 'your surveyor'} now, as your other one does</span>`, null, 5000), 600);
-  else if (linked === 'linked-code') setTimeout(() => toast(`<i></i><b>Linked</b><span>This device plays as ${myInitials() || 'your surveyor'} now. The recovery code saved here won’t bring them back: make a new one</span>`, null, 8000), 600);
   else if (linked === 'signed-in') setTimeout(() => toast('<i></i><b>Signed in</b><span>This device plays as your account’s surveyor now, and your notes are on their way</span>', null, 5000), 600);
-  else if (linked === 'recovered') setTimeout(() => toast('<i></i><b>Welcome back</b><span>This device is your surveyor again, and your notes are on their way</span>', null, 5000), 600);
   renderPair();
 }
 
@@ -8037,7 +7952,7 @@ function marksCheck() {
 // Achievements that aren't in the notes: true while what they ask for holds.
 function latched(id) {
   if (id === 'fellowship') return myGuilds.length > 0;
-  if (id === 'two-places') return !Sync.is('off') || !!LS.get(K_RECOVERY);
+  if (id === 'two-places') return !Sync.is('off');
   return false;
 }
 // Something that happened here, kept at once (Hats Off).
@@ -8057,7 +7972,7 @@ function markEvent(id) {
 function marksSignature() {
   let f = 0;
   for (const e of found.values()) if (e.f) f += e.n % 997 + 1;
-  return [found.size, f, novasSeen.size, myGuilds.length, Sync.state !== 'off', !!LS.get(K_RECOVERY), dayNum(Date.now())].join('|');
+  return [found.size, f, novasSeen.size, myGuilds.length, Sync.state !== 'off', dayNum(Date.now())].join('|');
 }
 function marksTick(force = false) {
   if (document.hidden && !force) return;
@@ -8615,7 +8530,6 @@ if (location.hash === '#debug') window.__lf = {
   linkCodeState: () => PairCode.state,
   pair: () => Pair.state,
   pairCode: () => linkCode && linkCode.code,
-  recoveryCode: () => recoveryCode,
   // A passkey account
   account: () => Account.state,
   checkAccount: () => checkAccount(true),

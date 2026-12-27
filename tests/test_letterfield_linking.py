@@ -15,7 +15,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from fake_survey import NOW_MS, FakeGuilds, FakeLinks, FakeRecovery, FakeSurvey, card, player_id
+from fake_survey import NOW_MS, FakeGuilds, FakeLinks, FakeSurvey, card, player_id
 from test_letterfield_guilds import CODE, FIVE, MINE, NAME, TAG, in_cobalt
 from test_letterfield_guilds import start as start_guilds
 from test_letterfield_survey import OVERLAP, SURVEY, WORD_ENDS, circle, eventually, known_words, open_you
@@ -31,15 +31,13 @@ def start(
     site_url: str,
     links: FakeLinks,
     guilds: FakeGuilds | None = None,
-    recovery: FakeRecovery | None = None,
     survey: FakeSurvey | None = None,
     **kw,
 ) -> None:
     """Opens the game on `survey` (an empty one by default) with our token, `links` answering the
-    link paths, its `players` keeping linked devices in step, and `recovery` (or none) the recovery codes'."""
+    link paths and its `players` keeping linked devices in step."""
     page.route(f"{SURVEY}/v1/link**", links.handle)
     page.route(f"{SURVEY}/v1/player/**", links.players.handle)
-    page.route(f"{SURVEY}/v1/recovery**", (recovery or FakeRecovery(links.players)).handle)
     start_guilds(page, site_url, survey or FakeSurvey(), guilds or FakeGuilds(), **kw)
 
 
@@ -307,9 +305,15 @@ def test_typing_a_code_links_and_a_bad_one_says_so(page: Page, site_url, errors)
     assert page.evaluate("getComputedStyle(document.getElementById('pairInput')).fontSize") == "16px"
     box.press_sequentially("abcd")
     page.keyboard.press("Enter")
-    expect(card.locator(".pair-err")).to_have_text(
-        "A code is eight letters and digits, like ABCD-EFGH, or twenty for a recovery code."
-    )
+    wrong = "A code is eight letters and digits, like ABCD-EFGH."
+    expect(card.locator(".pair-err")).to_have_text(wrong)
+    # One that's too long isn't cut to fit and tried: it may be an account's recovery code, which goes nowhere.
+    box.fill("bcdfghjkmnpqrstvwxyz")
+    page.keyboard.press("Enter")
+    expect(card.locator(".pair-err")).to_have_text(wrong)
+    expect(box).to_have_value("BCDF-GHJK-MNPQ-RSTV-WXYZ")
+    assert links.calls == []
+    box.fill("abcd")
     box.press_sequentially("efgh")
     expect(box).to_have_value("ABCD-EFGH")
     page.keyboard.press("Enter")
@@ -402,18 +406,3 @@ def test_a_guild_join_that_doesnt_get_through_while_linking_is_tried_again(page:
     assert [g["code"] for g in json.loads(page.evaluate("localStorage.getItem('letterfield.guilds.v1')"))] == [CODE]
     assert [m[0] for m in guilds.guilds[CODE]["members"]] == [THEIR_PID]
     assert errors == [] or all("503" in e for e in errors)
-
-
-def test_linking_forgets_the_recovery_code_saved_for_the_self_it_leaves(page: Page, site_url, errors):
-    """The Recovery code row still said Saved for the surveyor this device became, its Remove removed
-    their code, and the code kept brought back the self this device had left."""
-    links = FakeLinks({"CDEFGHJK": {"token": THEIRS, "carry": {"initials": "MLW"}}})
-    start(page, site_url, links, query="&link=CDEFGHJK")
-    page.evaluate("localStorage.setItem('letterfield.recovery.v1', '1700000000000')")
-    page.locator("#pairOffer").get_by_role("button", name="Link", exact=True).click()
-    linked(page)
-    assert page.evaluate("localStorage.getItem('letterfield.recovery.v1')") is None
-    expect(page.locator("#toast span")).to_contain_text("The recovery code saved here won’t bring them back")
-    open_you(page)
-    expect(page.locator("#pairCard").get_by_role("button", name="Recovery code")).to_contain_text("Not saved")
-    assert errors == []

@@ -22,7 +22,7 @@ from playwright.sync_api import BrowserContext, Page, Route
 
 from common import ACCOUNTS_URL
 from fake_accounts import FakeAccounts
-from fake_survey import FAKE_TURNSTILE, TURNSTILE_JS, FakeGuilds, FakeLinks, FakePassDesk, FakeRecovery, FakeSurvey
+from fake_survey import FAKE_TURNSTILE, TURNSTILE_JS, FakeGuilds, FakeLinks, FakePassDesk, FakeSurvey
 
 API = "https://leaderboard.test"
 # LEADERBOARD_URL in the games, ROOMS_URL in war.html, SURVEY_URL in letterfield.html and
@@ -187,7 +187,6 @@ def stand_in_for_worker(context: BrowserContext) -> FakeLeaderboard:
     links = FakeLinks()
     context.route(f"{WORKER_URL}/v1/link**", links.handle)
     context.route(f"{WORKER_URL}/v1/player/**", links.players.handle)
-    context.route(f"{WORKER_URL}/v1/recovery**", FakeRecovery(links.players).handle)
     context.route_web_socket(
         re.compile("^wss://" + re.escape(urlparse(WORKER_URL).netloc) + "/v1/survey/"), survey.handle
     )

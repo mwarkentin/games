@@ -24,31 +24,21 @@
 //
 // Linked devices then keep in step through a Player, a Durable Object per
 // player id ("Syncing linked devices" in SURVEY.md): field notes, supernovas
-// seen and the settings a link carries. Only a link, a recovery code or an
-// account starts one, so a player with none of them keeps everything in their
-// browser.
+// seen and the settings a link carries. Only a link or an account starts one,
+// so a player with neither keeps everything in their browser.
 //
 //   POST /v1/player/sync    {token, epoch, since, finds, novas, marks, best, settings, settingsAt}
 //                           → {epoch, at, finds, novas, marks, best?, settings?, settingsAt?} | {off: true}
-//   POST /v1/player/forget  {token} → {off: true}: everything kept for syncing goes,
-//                           and the recovery code with it
+//   POST /v1/player/forget  {token} → {off: true}: everything kept for syncing goes
 //   POST /v1/player/keep    {token, on} → {ok}: whether a passkey account names this player
 //                           ("A passkey account" in SURVEY.md), so what's kept outlasts the clear-out
 //
 // marks: achievements earned, [[id, at, from, sig?]] (from 1 if worked out from
 // notes older than achievements, sig a badge signature from achievements.js);
 // best: the longest streak. See "Storage and sync" in ACHIEVEMENTS.md.
-//
-// A recovery code brings a player back on any device, with no other device
-// to hand ("A recovery code" in SURVEY.md). Saving one also keeps their notes
-// in a Player, out of reach of the half-yearly clear-out.
-//
-//   POST /v1/recovery         {token} → 201 {code, made}: a new code; any older one stops working
-//   POST /v1/recovery/use     {code} → {token, made}, or 404: made says when the code was, for the device it brings back
-//   POST /v1/recovery/remove  {token} → {ok}
 
 import { BADGE, BADGE_SIG, CARD, RECEIPT } from './achievements.js';
-import { HttpError, INITIALS, answered, corsHeaders, hashIp, hex, initialsOrNone, json, mustPost, randomCode, randomHex, rateLimit, readBody } from './leaderboard.js';
+import { HttpError, INITIALS, answered, corsHeaders, hashIp, initialsOrNone, json, mustPost, randomCode, randomHex, rateLimit, readBody } from './leaderboard.js';
 import { goodName } from './survey-guild.js';
 import { GUILD_CODE, GUILD_TAG, GUILDS_MAX, PID, playerId, tokenIn } from './survey-social.js';
 
@@ -117,7 +107,7 @@ export function routeLinks(request, env, now = Date.now()) {
       if (!carry) throw new HttpError(400, 'carry is not something a link takes');
       await rateLimit(db, 'link', address, now);
       await db.prepare('DELETE FROM links WHERE expires < ?').bind(now).run();
-      // A new code retires any this player made before and nobody used, as a new recovery code does.
+      // A new code retires any this player made before and nobody used.
       await db.prepare('DELETE FROM links WHERE token = ? AND used = 0').bind(body.token).run();
       for (let attempt = 0; attempt < 8; attempt++) {
         const code = randomCode(8);
@@ -164,9 +154,9 @@ export const SYNC_BATCH = 2000;        // finds (or supernovas) sent up in one s
 export const SYNC_GAP_MS = 2000;       // one player's syncs, at most this often
 export const KEEP_MS = 180 * 86400000; // what nobody has synced for this long is deleted
 export const ACCOUNT_KEEP_MS = 400 * 86400000; // or this long, for a player an account names: the account itself goes after a year unused
-// What keeps a Player past the clear-out, as bits of meta's `saved`: a recovery
-// code, for as long as there is one, and an account.
-const BY_CODE = 1, BY_ACCOUNT = 2;
+// What meta's `saved` holds for a player an account names, and 0 for anyone
+// else. (1 was a recovery code, which there no longer are.)
+const BY_ACCOUNT = 2;
 const MAX_SYNC_BODY = 512 * 1024;
 const SYNC_PATH = /^\/v1\/player\/(sync|forget|keep)$/;
 
@@ -337,20 +327,18 @@ export class Player {
     }, 200];
   }
 
-  // Whether a recovery code is saved for this player, or an account names
-  // them: the clear-out leaves the first be, and gives the second longer.
-  async save(on, by = BY_CODE) {
-    // Only a link, a recovery code or an account starts a Player: taking one away from a Player that isn't there leaves it so.
+  // Whether an account names this player, which the clear-out gives longer.
+  async keep(on) {
+    // Letting go of a Player that isn't there leaves it so.
     if (!this.meta()) { if (!on) return; this.start(); }
-    const had = this.meta().saved, saved = on ? had | by : had & ~by;
+    const saved = on ? BY_ACCOUNT : 0;
     this.sql.exec('UPDATE meta SET saved = ? WHERE id = 0', saved);
-    if (!(saved & BY_CODE)) await this.ctx.storage.setAlarm(this.now() + this.keepFor(saved));
+    await this.ctx.storage.setAlarm(this.now() + this.keepFor(saved));
   }
-  keepFor(saved) { return saved & BY_ACCOUNT ? ACCOUNT_KEEP_MS : KEEP_MS; }
+  keepFor(saved) { return saved === BY_ACCOUNT ? ACCOUNT_KEEP_MS : KEEP_MS; }
 
   async alarm() {
     const m = this.meta();
-    if (m && m.saved & BY_CODE) return;  // a saved recovery code keeps it; removing the code sets the alarm again
     if (!m || this.now() - m.synced >= this.keepFor(m.saved)) return this.forget();
     await this.ctx.storage.setAlarm(m.synced + this.keepFor(m.saved));
   }
@@ -360,8 +348,7 @@ export class Player {
     let body = {};
     try { body = await request.json(); } catch { return Response.json({ error: 'bad request' }, { status: 400 }); }
     if (pathname === '/start') { this.start(); return Response.json({ ok: true }); }
-    if (pathname === '/save') { await this.save(body.on === true); return Response.json({ ok: true }); }
-    if (pathname === '/keep') { await this.save(body.on === true, BY_ACCOUNT); return Response.json({ ok: true }); }
+    if (pathname === '/keep') { await this.keep(body.on === true); return Response.json({ ok: true }); }
     if (pathname === '/forget') { await this.forget(); return Response.json({ off: true }); }
     if (pathname === '/sync') { const [out, status] = await this.sync(body); return Response.json(out, { status }); }
     return Response.json({ error: 'not found' }, { status: 404 });
@@ -380,72 +367,9 @@ export function routePlayers(request, env, now = Date.now()) {
     tokenIn(body);
     const { token, ...rest } = body;
     const pid = await playerId(token);
-    // This can start a Player, as making a recovery code can, so it's limited per address as that is.
+    // This can start a Player with nothing but a token, so it's limited per address.
     if (m[1] === 'keep' && env.DB) await rateLimit(env.DB, 'keep', await hashIp(request, env.IP_SALT), now);
-    // Stopping everywhere takes the recovery code too: there'd be nothing kept for it to bring back.
-    if (m[1] === 'forget' && env.DB) await env.DB.prepare('DELETE FROM recovery WHERE pid = ?').bind(pid).run();
     const res = await playerStub(env, pid).fetch(`https://player/${m[1]}`, { method: 'POST', body: JSON.stringify(rest) });
     return json(await res.json(), res.status, cors);
-  });
-}
-
-/* ---------- Recovery codes ---------- */
-
-export const RECOVERY_CODE = /^[A-HJKMNP-Z2-9]{20}$/;  // 31^20, about 99 bits
-const RECOVERY_PATH = /^\/v1\/recovery(?:\/(use|remove))?$/;
-
-// A code's row id and the key its token is sealed with, both from its SHA-512.
-export async function recoveryKeys(code) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-512', new TextEncoder().encode(`games-recovery:${code}`)));
-  const key = await crypto.subtle.importKey('raw', digest.slice(32), 'AES-GCM', false, ['encrypt', 'decrypt']);
-  return { id: hex(digest.slice(0, 16)), key };
-}
-
-async function seal(key, token) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(token)));
-  return btoa(String.fromCharCode(...iv, ...sealed));
-}
-
-async function unseal(key, box) {
-  const bytes = Uint8Array.from(atob(box), (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12)));
-}
-
-// The recovery paths, or null for any other.
-export function routeRecovery(request, env, now = Date.now()) {
-  const m = new URL(request.url).pathname.match(RECOVERY_PATH);
-  if (!m || !env.DB || !env.PLAYERS) return null;
-  const cors = corsHeaders(request, env);
-  return answered(request, cors, async () => {
-    mustPost(request, cors);
-    const body = await readBody(request, MAX_BODY, {});
-    const db = env.DB, address = await hashIp(request, env.IP_SALT);
-    if (m[1] === 'use') {
-      // Every try counts, with link codes', right or wrong.
-      await rateLimit(db, 'linkTry', address, now);
-      const code = typeof body?.code === 'string' ? body.code.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
-      if (!RECOVERY_CODE.test(code)) throw new HttpError(404, 'no such code');
-      const { id, key } = await recoveryKeys(code);
-      const row = await db.prepare('SELECT pid, box, made FROM recovery WHERE id = ?').bind(id).first();
-      if (!row) throw new HttpError(404, 'no such code');
-      const token = await unseal(key, row.box);
-      await playerStub(env, row.pid).fetch('https://player/save', { method: 'POST', body: '{"on":true}' });
-      return json({ token, made: row.made }, 200, cors);
-    }
-    const pid = await playerId(tokenIn(body));
-    if (m[1] === 'remove') {
-      await db.prepare('DELETE FROM recovery WHERE pid = ?').bind(pid).run();
-      await playerStub(env, pid).fetch('https://player/save', { method: 'POST', body: '{"on":false}' });
-      return json({ ok: true }, 200, cors);
-    }
-    await rateLimit(db, 'recovery', address, now);
-    const code = randomCode(20);
-    const { id, key } = await recoveryKeys(code);
-    // One code a player: a new one replaces the old.
-    await db.prepare('DELETE FROM recovery WHERE pid = ?').bind(pid).run();
-    await db.prepare('INSERT INTO recovery (id, pid, box, made) VALUES (?, ?, ?, ?)').bind(id, pid, await seal(key, body.token), now).run();
-    await playerStub(env, pid).fetch('https://player/save', { method: 'POST', body: '{"on":true}' });
-    return json({ code, made: now }, 201, cors);
   });
 }
