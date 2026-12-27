@@ -22,6 +22,11 @@ FEEDBACK_URL = f"{REPO_URL}/issues/new/choose"
 # and the survey log's SURVEY_URL name. A pull request's preview points them at
 # its own Worker Preview instead (see scripts/point_preview.py).
 WORKER_URL = "https://api.games.michaelwarkentin.com"
+# The accounts Worker (accounts/ in mwarkentin/tools), Letterfield's
+# ACCOUNTS_URL, and the copy of it that's always there for previews, whose
+# accounts are test ones. The live one answers the live sites alone.
+ACCOUNTS_URL = "https://account.michaelwarkentin.com"
+ACCOUNTS_PREVIEW_URL = "https://main-accounts-preview.mwarkentin.workers.dev"
 ROOT = Path(__file__).resolve().parent.parent
 # The Stripe Payment Link for tips. While it's empty, pages have no tip link.
 TIP_URL = "https://buy.stripe.com/4gM7sL3xucbG0ADgcd3Je00"

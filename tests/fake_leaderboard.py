@@ -20,6 +20,8 @@ from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import BrowserContext, Page, Route
 
+from common import ACCOUNTS_URL
+from fake_accounts import FakeAccounts
 from fake_survey import FAKE_TURNSTILE, TURNSTILE_JS, FakeGuilds, FakeLinks, FakePassDesk, FakeRecovery, FakeSurvey
 
 API = "https://leaderboard.test"
@@ -193,6 +195,7 @@ def stand_in_for_worker(context: BrowserContext) -> FakeLeaderboard:
     context.route(f"{WORKER_URL}/v1/survey/pass", FakePassDesk().handle)
     context.route(f"{WORKER_URL}/v1/survey/log/**", FakeSurveyLog().handle)  # later routes win
     context.route(f"{WORKER_URL}/v1/define/**", FakeDefinitions().handle)  # Letterfield's definitions
+    context.route(f"{ACCOUNTS_URL}/**", FakeAccounts().handle)  # Letterfield's passkey accounts
     return fake
 
 
@@ -211,5 +214,5 @@ def blank_constants(page: Page, game: str, *names: str) -> None:
 
 
 def without_worker(page: Page, site_url: str, game: str) -> None:
-    """Serve `game` with LEADERBOARD_URL, ROOMS_URL, SURVEY_URL, SHARE_URL and DEFINE_URL blanked, as it runs with no Worker set up."""
-    blank_constants(page, game, "LEADERBOARD_URL", "ROOMS_URL", "SURVEY_URL", "SHARE_URL", "DEFINE_URL")
+    """Serve `game` with LEADERBOARD_URL, ROOMS_URL, SURVEY_URL, SHARE_URL, DEFINE_URL and ACCOUNTS_URL blanked, as it runs with no Worker set up."""
+    blank_constants(page, game, "LEADERBOARD_URL", "ROOMS_URL", "SURVEY_URL", "SHARE_URL", "DEFINE_URL", "ACCOUNTS_URL")

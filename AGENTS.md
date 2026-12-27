@@ -222,8 +222,9 @@ The machines each page keeps:
 | | `who` (the list of surveyors) | closed, loading, ready, refreshing, failed |
 | | `peoplePage` (the Surveyors drawer's page) | list, you |
 | | `guild` (your guilds, up to five) | out, naming, making, invited, joining, in, confirming, leaving |
-| | `pair` (linking another device, and the recovery code) | idle, making, showing, used, entering, redeeming, done, failed, recovery, keeping, kept, removing, stop, stopping |
+| | `pair` (linking another device, and the recovery code) | idle, making, showing, used, entering, redeeming, done, failed, recovery, keeping, kept, removing, stop, stopping, account |
 | | `pairCode` (a link code made here, watched until used) | none, making, waiting, used, gone |
+| | `account` (signing in with a passkey) | out, making, unfinished, finishing, signing, in, asking, deleting, done |
 | | `sync` (keeping linked devices in step) | off, idle, syncing, failed |
 | | `notesPage` (the field notes drawer's page) | finds, marks |
 | | `music` (the music player in the tools) | off, waiting, playing, paused |
@@ -625,6 +626,9 @@ kept up to date), and deletes it when the pull request closes.
   Worker Previews take turns only when their branch brings database
   migrations, which go on the Previews' shared databases (see Previews in
   `worker/README.md`); every other pull request's is made at once.
+- **Accounts:** `point_preview.py` points Letterfield's `ACCOUNTS_URL` at the
+  accounts Worker's copy for previews, so passkeys and accounts made in a
+  preview are test ones. The live one answers the live sites only.
 - **The share Worker:** a pull request whose branch changes `share/`,
   `worker/src/`, `js/letterfield/` or `js/fogbound/` (whose code it bundles), or `preview.yml`, from `main`'s, or
   that's labelled `worker-preview`, gets a Worker Preview of `games-share`
@@ -1035,13 +1039,23 @@ per sector of the map, plus an Atlas for the world's totals
   recovery code, which the player saves, does the same with no other device
   to hand ("A recovery code"); the Worker keeps the token sealed with it,
   never the code or the token.
+- A passkey account does it with nothing to keep ("A passkey account" in
+  `worker/SURVEY.md`). It's shared with tools.michaelwarkentin.com and kept by
+  the accounts Worker in mwarkentin/tools, whose address is `ACCOUNTS_URL`
+  (empty hides it; no query string overrides it). It holds the player's token,
+  sealed in the page. Never send it anything it can read, never keep the
+  account's own key in `localStorage`, and never change what's between `BEGIN
+  KEYS` and `END KEYS`, a copy of that repo's `accounts/keys.js`: it locks
+  people out.
 - Game tests fake the survey with `page.route_web_socket` and
   `tests/fake_survey.py`; see `tests/test_letterfield_survey.py`, and
   `tests/test_letterfield_surveyors.py` for the list and emotes,
   `tests/test_letterfield_guilds.py` for guilds,
   `tests/test_letterfield_linking.py` for linking devices,
   `tests/test_letterfield_sync.py` for syncing them and
-  `tests/test_letterfield_recovery.py` for recovery codes. The real
+  `tests/test_letterfield_recovery.py` for recovery codes, and
+  `tests/test_letterfield_account.py` for the account, with
+  `tests/fake_accounts.py` and Chromium's stand-in for passkeys. The real
   Worker's stand-in answers the survey with an empty fake too, and its
   Turnstile check with a fake widget and pass, so no test reaches
   challenges.cloudflare.com. `without_worker()` blanks `SURVEY_URL` along

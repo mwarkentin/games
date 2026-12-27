@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, test } from 'node:test';
 
 import worker from '../src/index.js';
-import { FINDS_MAX, KEEP_MS, LINK_CODE, LINK_MS, Player, RECOVERY_CODE, SYNC_GAP_MS, LABEL_MAX, cleanCarry, cleanFind, cleanLabel, mergedFind, mergedMark, recoveryKeys, routeLinks, routePlayers, routeRecovery } from '../src/players.js';
+import { ACCOUNT_KEEP_MS, FINDS_MAX, KEEP_MS, LINK_CODE, LINK_MS, Player, RECOVERY_CODE, SYNC_GAP_MS, LABEL_MAX, cleanCarry, cleanFind, cleanLabel, mergedFind, mergedMark, recoveryKeys, routeLinks, routePlayers, routeRecovery } from '../src/players.js';
 import { playerId } from '../src/survey-social.js';
 
 const ORIGIN = 'https://games.michaelwarkentin.com';
@@ -449,5 +449,57 @@ describe('recovery codes', () => {
     assert.equal(routeRecovery(new Request('https://survey.test/v1/recovered'), env), null);
     const res = await worker.fetch(new Request('https://survey.test/v1/recovery', { method: 'POST', headers: { Origin: ORIGIN }, body: JSON.stringify({ token: token(2) }) }), env);
     assert.equal(res.status, 201);
+  });
+});
+
+describe('a player a passkey account names', () => {
+  const setUp = () => { const clock = { now: NOW }; return { clock, env: { ALLOWED_ORIGINS: ORIGIN, IP_SALT: 's', DB: fakeD1(), PLAYERS: fakePlayers(clock) } }; };
+  const call = async ({ env, clock }, path, body, origin = ORIGIN) => {
+    const res = await routePlayers(new Request(`https://survey.test/v1/player/${path}`, { method: 'POST', headers: { Origin: origin, 'CF-Connecting-IP': '203.0.113.7' }, body: JSON.stringify(body) }), env, clock.now);
+    return [res.status, await res.json()];
+  };
+
+  test('has their notes kept from then on, for longer than the clear-out', async () => {
+    const at = setUp(), { env, clock } = at;
+    assert.deepEqual(await call(at, 'keep', { token: token(1), on: true }), [200, { ok: true }]);
+    const p = env.PLAYERS.player(await playerId(token(1)));
+    assert.equal(p.state.alarm, clock.now + ACCOUNT_KEEP_MS);  // even if nothing's ever synced
+    clock.now += SYNC_GAP_MS;
+    assert.equal((await call(at, 'sync', { token: token(1), finds: [] }))[1].off, undefined);
+    const synced = clock.now;
+    clock.now = synced + KEEP_MS;
+    await p.alarm();
+    assert.ok(p.meta(), 'kept past the half year');
+    assert.equal(p.state.alarm, synced + ACCOUNT_KEEP_MS);
+    clock.now = p.state.alarm;
+    await p.alarm();
+    assert.equal(p.meta(), null);
+  });
+
+  test('is back under the clear-out once the account goes, unless a recovery code keeps them', async () => {
+    const at = setUp(), { env, clock } = at;
+    await call(at, 'keep', { token: token(1), on: true });
+    const p = env.PLAYERS.player(await playerId(token(1)));
+    await p.save(true);
+    await call(at, 'keep', { token: token(1), on: false });
+    clock.now += 2 * ACCOUNT_KEEP_MS;
+    await p.alarm();
+    assert.ok(p.meta(), 'the code still keeps them');
+    await call(at, 'keep', { token: token(1), on: true });
+    await p.save(false);
+    assert.equal(p.state.alarm, clock.now + ACCOUNT_KEEP_MS);  // the account still does
+    await call(at, 'keep', { token: token(1), on: false });
+    assert.equal(p.state.alarm, clock.now + KEEP_MS);
+  });
+
+  test('starts nothing when let go, and is limited, checked and only for the site', async () => {
+    const at = setUp(), { env } = at;
+    await call(at, 'keep', { token: token(2), on: false });
+    assert.equal(env.PLAYERS.player(await playerId(token(2))).meta(), null);
+    assert.equal((await call(at, 'keep', { token: 'nope', on: true }))[0], 400);
+    assert.equal((await call(at, 'keep', { token: token(2), on: true }, 'https://evil.test'))[0], 403);
+    const tries = [];
+    for (let i = 0; i < 10; i++) tries.push((await call(at, 'keep', { token: token(1), on: true }))[0]);
+    assert.deepEqual(tries.slice(-2), [200, 429]);
   });
 });

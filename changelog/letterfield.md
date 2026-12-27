@@ -1,3 +1,7 @@
+## 2026-12-27
+
+- Sign in with a passkey. Make an account under Your account, on your page in Surveyors, and signing in on any other device makes you the same surveyor there, with your initials, guilds and field notes, and no code to keep. There's no name, email or password, and it's the same account as Road trip weather's.
+
 ## 2026-11-27
 
 - When lots of people arrive at once, newcomers spread over the crowds with room instead of all landing in one, and if the spot you're sent to is crowded you start next door, beside the crowd. A crowded survey now says to keep finding words, which save in your browser until there's room.

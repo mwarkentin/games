@@ -24,13 +24,16 @@
 //
 // Linked devices then keep in step through a Player, a Durable Object per
 // player id ("Syncing linked devices" in SURVEY.md): field notes, supernovas
-// seen and the settings a link carries. Only a link starts one, so a player
-// who never linked a device keeps everything in their browser.
+// seen and the settings a link carries. Only a link, a recovery code or an
+// account starts one, so a player with none of them keeps everything in their
+// browser.
 //
 //   POST /v1/player/sync    {token, epoch, since, finds, novas, marks, best, settings, settingsAt}
 //                           → {epoch, at, finds, novas, marks, best?, settings?, settingsAt?} | {off: true}
 //   POST /v1/player/forget  {token} → {off: true}: everything kept for syncing goes,
 //                           and the recovery code with it
+//   POST /v1/player/keep    {token, on} → {ok}: whether a passkey account names this player
+//                           ("A passkey account" in SURVEY.md), so what's kept outlasts the clear-out
 //
 // marks: achievements earned, [[id, at, from, sig?]] (from 1 if worked out from
 // notes older than achievements, sig a badge signature from achievements.js);
@@ -160,8 +163,12 @@ export const NOVAS_MAX = 1000;         // supernovas seen
 export const SYNC_BATCH = 2000;        // finds (or supernovas) sent up in one sync; more wait for the next
 export const SYNC_GAP_MS = 2000;       // one player's syncs, at most this often
 export const KEEP_MS = 180 * 86400000; // what nobody has synced for this long is deleted
+export const ACCOUNT_KEEP_MS = 400 * 86400000; // or this long, for a player an account names: the account itself goes after a year unused
+// What keeps a Player past the clear-out, as bits of meta's `saved`: a recovery
+// code, for as long as there is one, and an account.
+const BY_CODE = 1, BY_ACCOUNT = 2;
 const MAX_SYNC_BODY = 512 * 1024;
-const SYNC_PATH = /^\/v1\/player\/(sync|forget)$/;
+const SYNC_PATH = /^\/v1\/player\/(sync|forget|keep)$/;
 
 const playerStub = (env, pid) => env.PLAYERS.get(env.PLAYERS.idFromName(pid));
 const int = (v, max) => Number.isInteger(v) && Math.abs(v) < max;
@@ -330,19 +337,22 @@ export class Player {
     }, 200];
   }
 
-  // Whether a recovery code is saved for this player: if so, the clear-out leaves it be.
-  async save(on) {
-    // Only a link or a recovery code starts a Player: taking a code away from one that isn't there leaves it so.
+  // Whether a recovery code is saved for this player, or an account names
+  // them: the clear-out leaves the first be, and gives the second longer.
+  async save(on, by = BY_CODE) {
+    // Only a link, a recovery code or an account starts a Player: taking one away from a Player that isn't there leaves it so.
     if (!this.meta()) { if (!on) return; this.start(); }
-    this.sql.exec('UPDATE meta SET saved = ? WHERE id = 0', on ? 1 : 0);
-    if (!on) await this.ctx.storage.setAlarm(this.now() + KEEP_MS);
+    const had = this.meta().saved, saved = on ? had | by : had & ~by;
+    this.sql.exec('UPDATE meta SET saved = ? WHERE id = 0', saved);
+    if (!(saved & BY_CODE)) await this.ctx.storage.setAlarm(this.now() + this.keepFor(saved));
   }
+  keepFor(saved) { return saved & BY_ACCOUNT ? ACCOUNT_KEEP_MS : KEEP_MS; }
 
   async alarm() {
     const m = this.meta();
-    if (m?.saved) return;  // a saved recovery code keeps it; removing the code sets the alarm again
-    if (!m || this.now() - m.synced >= KEEP_MS) return this.forget();
-    await this.ctx.storage.setAlarm(m.synced + KEEP_MS);
+    if (m && m.saved & BY_CODE) return;  // a saved recovery code keeps it; removing the code sets the alarm again
+    if (!m || this.now() - m.synced >= this.keepFor(m.saved)) return this.forget();
+    await this.ctx.storage.setAlarm(m.synced + this.keepFor(m.saved));
   }
 
   async fetch(request) {
@@ -351,6 +361,7 @@ export class Player {
     try { body = await request.json(); } catch { return Response.json({ error: 'bad request' }, { status: 400 }); }
     if (pathname === '/start') { this.start(); return Response.json({ ok: true }); }
     if (pathname === '/save') { await this.save(body.on === true); return Response.json({ ok: true }); }
+    if (pathname === '/keep') { await this.save(body.on === true, BY_ACCOUNT); return Response.json({ ok: true }); }
     if (pathname === '/forget') { await this.forget(); return Response.json({ off: true }); }
     if (pathname === '/sync') { const [out, status] = await this.sync(body); return Response.json(out, { status }); }
     return Response.json({ error: 'not found' }, { status: 404 });
@@ -359,7 +370,7 @@ export class Player {
 
 // The sync paths, or null for any other. The token names the player, so
 // only their own devices reach their notes.
-export function routePlayers(request, env) {
+export function routePlayers(request, env, now = Date.now()) {
   const m = new URL(request.url).pathname.match(SYNC_PATH);
   if (!m || !env.PLAYERS) return null;
   const cors = corsHeaders(request, env);
@@ -369,6 +380,8 @@ export function routePlayers(request, env) {
     tokenIn(body);
     const { token, ...rest } = body;
     const pid = await playerId(token);
+    // This can start a Player, as making a recovery code can, so it's limited per address as that is.
+    if (m[1] === 'keep' && env.DB) await rateLimit(env.DB, 'keep', await hashIp(request, env.IP_SALT), now);
     // Stopping everywhere takes the recovery code too: there'd be nothing kept for it to bring back.
     if (m[1] === 'forget' && env.DB) await env.DB.prepare('DELETE FROM recovery WHERE pid = ?').bind(pid).run();
     const res = await playerStub(env, pid).fetch(`https://player/${m[1]}`, { method: 'POST', body: JSON.stringify(rest) });
