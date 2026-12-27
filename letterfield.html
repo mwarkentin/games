@@ -7529,16 +7529,17 @@ function accountCard() {
   const err = accountError ? `<p class="pair-err" role="alert" tabindex="-1">${accountError}</p>` : '';
   const note = accountNote ? `<p class="pair-said" role="status" tabindex="-1">${accountNote}</p>` : '';
   const explainer = `<a href="https://tools.michaelwarkentin.com/passkeys" target="_blank" rel="noopener">How passkeys work${AWAY}</a>`;
+  const manage = (text) => `<a href="${ACCOUNTS_URL}/" target="_blank" rel="noopener">${text}${AWAY}</a>`;
   const card = (text, acts) => `<div class="pair-box"><p class="eyebrow">Your account</p>${note}${text}${err}<div class="pair-acts">${acts}</div></div>`;
   if (Account.is('unfinished', 'finishing')) return card('<p>Use your passkey once more to finish setting it up.</p>', btn('account-finish', Account.is('finishing') ? 'Finishing…' : 'Finish setting up') + btn('close', 'Close', 'ghost'));
   if (Account.is('asking', 'deleting')) return card('<p><b>Delete your account?</b> It goes from every device and site, with any trips it keeps for Road trip weather and games for War and Fogbound. This device stays your surveyor and keeps its field notes. Your passkey confirms it.</p>', btn('account-delete-yes', Account.is('deleting') ? 'Deleting…' : 'Delete it', 'danger') + btn('account-delete-no', 'Keep it', 'ghost'));
   if (Account.is('in')) {
     return card(mine && !mine.ready
       ? (accountChecking ? '<p>Putting your surveyor in your account…</p>' : '<p>Your account is made, but your surveyor isn’t in it yet.</p>')
-      : '<p>You’re signed in. Your account remembers your surveyor, and your field notes are backed up. To be you on another device, open Letterfield there, tap yourself under Surveyors and sign in. ' + explainer + '</p><p>In case you ever lose your passkey, sign in to <a href="https://tools.michaelwarkentin.com/road-trip-weather" target="_blank" rel="noopener">Road trip weather' + AWAY + '</a> and save your account’s recovery code. There, it lets you make a new passkey.</p>',
+      : '<p>You’re signed in. Your account remembers your surveyor, and your field notes are backed up. To be you on another device, open Letterfield there, tap yourself under Surveyors and sign in. ' + explainer + '</p><p>' + manage('Manage your account') + ' to save a recovery code, in case you ever lose your passkey, and to see everywhere you’re signed in.</p>',
     (mine && !mine.ready && !accountChecking ? btn('account-retry', 'Try again') : '') + btn('close', 'Done', mine && !mine.ready ? 'ghost' : '') + btn('account-out', 'Sign out', 'ghost') + btn('account-delete', 'Delete account', 'danger'));
   }
-  return card('<p>An account brings this surveyor back on any device: your initials, guilds and field notes. It takes a passkey, and no name, email or password. ' + explainer + '</p><p>If you made one for Road trip weather, War or Fogbound, it’s the same account: sign in. A device that signs in plays as your account’s surveyor, with field notes from both.</p>',
+  return card('<p>An account brings this surveyor back on any device: your initials, guilds and field notes. It takes a passkey, and no name, email or password. ' + explainer + '</p><p>If you made one for Road trip weather, War or Fogbound, it’s the same account: sign in. A device that signs in plays as your account’s surveyor, with field notes from both.</p><p>Lost your passkey? ' + manage('Use your recovery code') + '.</p>',
     btn('account-in', Account.is('signing', 'done') ? 'Signing in…' : 'Sign in') + btn('account-new', Account.is('making') ? 'Creating…' : 'Create an account', 'ghost') + btn('close', 'Close', 'ghost'));
 }
 function onAccountClick(p) {

@@ -53,13 +53,15 @@ def open_card(page: Page):
 
 def create(page: Page):
     card = open_card(page)
+    # A lost passkey is put right on the account's own page, never here.
+    expect(card.get_by_role("link", name="Use your recovery code")).to_have_attribute("href", f"{ACCOUNTS_URL}/")
     card.get_by_role("button", name="Create an account").click()
     page.wait_for_function("['in', 'unfinished'].includes(window.__lf.account())")
     if page.evaluate("window.__lf.account()") == "unfinished":  # not every passkey gives its secret as it's made
         card.get_by_role("button", name="Finish setting up").click()
     is_in(page, "in")
     expect(card).to_contain_text("You’re signed in")
-    expect(card.get_by_role("link", name="Road trip weather")).to_be_visible()  # where a lost passkey is put right
+    expect(card.get_by_role("link", name="Manage your account")).to_have_attribute("href", f"{ACCOUNTS_URL}/")
     return card
 
 

@@ -945,9 +945,9 @@ how it works and what it can't read). There's no name, email or password.
   in here. The code they share is `js/account/passkeys.js`.
 - **Its keys** are `js/account/keys.js`, a copy of `accounts/keys.js` there, which must never change
   (`worker/test/account-keys.test.js`).
-- **Its recovery code** isn't for here. Made in Road trip weather, it's entered
-  there, where a new passkey can be made with it, which then signs in here, and
-  the account's card says so. It must never go to the games' Worker, so **I have
+- **Its recovery code** isn't for here. It's made and used on the account page
+  (account.michaelwarkentin.com, in mwarkentin/tools), where a new passkey can be
+  made with it, which then signs in here. The account's card links there. It must never go to the games' Worker, so **I have
   a code** refuses anything but a link code's eight characters without sending it.
 - **It took the place of Letterfield's own recovery code** on 2026-12-27, when
   nobody had one saved: twenty characters that did what a passkey does, but had

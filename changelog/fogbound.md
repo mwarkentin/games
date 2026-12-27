@@ -5,6 +5,8 @@
   and your laptop add up, and a hunt started on one can be finished on the
   other. There's no name, email or password, it's the same account as
   Letterfield's and War's, and you never need one to play.
+- Your account links to a page for looking after it: save a recovery code in
+  case you lose your passkey, add or remove passkeys, and sign out a lost phone.
 
 ## 2026-12-07
 

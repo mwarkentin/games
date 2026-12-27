@@ -469,6 +469,9 @@ def test_the_card_works_from_the_keyboard_and_fits_a_phone(page: Page, devices, 
     page.locator("#accountBtn").focus()
     page.keyboard.press("Enter")
     card = page.locator("#accountCard")
+    # A lost passkey is put right on the account's own page, never in a game.
+    expect(card.get_by_role("link", name="Use your recovery code")).to_have_attribute("href", f"{ACCOUNTS_URL}/")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     card.get_by_role("button", name="Create an account").focus()
     page.keyboard.press("Enter")
     page.wait_for_function("['in', 'unfinished'].includes(document.documentElement.dataset.account)")
@@ -476,6 +479,7 @@ def test_the_card_works_from_the_keyboard_and_fits_a_phone(page: Page, devices, 
         card.get_by_role("button", name="Finish setting up").press("Enter")
     is_in(page, "in")
     in_step(page)
+    expect(card.get_by_role("link", name="Manage your account")).to_have_attribute("href", f"{ACCOUNTS_URL}/")
     assert page.evaluate("document.querySelector('#accountCard').contains(document.activeElement)")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for button in card.get_by_role("button").all():
