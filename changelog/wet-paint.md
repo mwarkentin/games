@@ -13,3 +13,4 @@
   it.
 - Drag the table to look around, pinch or scroll to get closer, and save a
   picture when you like what you've made. It all works from a keyboard too.
+- Saved pictures are JPEGs now, about an eighth of the size, and look the same.
