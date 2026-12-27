@@ -216,8 +216,8 @@ def test_a_fresh_board_and_back_to_the_one_before(page: Page, site_url, errors):
     cards = rack(page)
     expect(cards).to_have_count(2)
     expect(page.locator("#rackSays")).to_contain_text("2 paintings")
-    expect(cards.nth(0).locator("span")).to_have_text("Open now")
-    expect(cards.nth(1).locator("span")).to_contain_text("Today")
+    expect(cards.nth(0).locator("small")).to_have_text("Open now")
+    expect(cards.nth(1).locator("small")).to_contain_text("Today")
     for card in cards.all():
         page.wait_for_function("img => img.naturalWidth > 0", arg=card.locator("img").element_handle())
     cards.nth(1).get_by_role("button", name=re.compile("^Open")).click()
@@ -226,7 +226,7 @@ def test_a_fresh_board_and_back_to_the_one_before(page: Page, site_url, errors):
     assert at(page, 11, 14)["wet"] == pytest.approx(before["wet"], abs=2e-3)
     assert at(page, 5, 5)["wet"] == 0
     cards = rack(page)
-    expect(cards.nth(1).locator("span")).to_have_text("Open now")  # looking at one doesn't move it to the front
+    expect(cards.nth(1).locator("small")).to_have_text("Open now")  # looking at one doesn't move it to the front
     cards.nth(1).locator("[data-do=open]").click()  # it's open: there's nothing to do but go back to it
     shut(page)
     assert at(page, 11, 14)["wet"] == pytest.approx(before["wet"], abs=2e-3)
@@ -240,7 +240,7 @@ def test_a_copy_goes_its_own_way(page: Page, site_url, errors):
     cards.nth(0).get_by_role("button", name=re.compile("^Copy")).click()
     expect(page.locator("#rackSays")).to_contain_text("Copied")
     expect(cards).to_have_count(2)
-    expect(cards.nth(1).locator("span")).to_have_text("Open now")
+    expect(cards.nth(1).locator("small")).to_have_text("Open now")
     cards.nth(0).locator("[data-do=open]").click()
     shut(page)
     glob(page, "oil", BLUE, 5, 5)

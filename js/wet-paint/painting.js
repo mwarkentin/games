@@ -21,6 +21,25 @@ export const PICTURE = [1200, 630];     // its size, as link previews have it
 // A shared painting's code: twelve characters nobody can guess, from the alphabet of every code here.
 export const PAINTING_ID = /^[A-HJKMNP-Z2-9]{12}$/;
 
+// What a painting is called, and its signature. Both are in its heading, when it has them.
+export const MOST_TITLE = 40;   // characters
+// A signature is written in the bottom right corner of the board: this much of it, and this far in from its edges,
+// all in tenths of a millimetre.
+export const CORNER = [900, 360];
+export const INSET = 60;
+export const INKS = ['black', 'white', 'red', 'gold'];
+export const MOST_LINES = 60;
+export const MOST_POINTS = 600; // in all of them together, so a heading always has room for it
+
+// A title as it's kept: on one line, with nothing in it that turns the words around it the other way.
+export const tidyTitle = (text) =>
+  [...String(text).normalize('NFC').replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\p{Cc}\p{Cs}]+/gu, ' ').trim()].slice(0, MOST_TITLE).join('').trim();
+// {ink, lines}: each line is x, y, x, y and so on, from the corner's bottom left. One point alone is a dot.
+export const isSignature = (it) =>
+  Boolean(it) && INKS.includes(it.ink) && Array.isArray(it.lines) && between(it.lines.length, 1, MOST_LINES) &&
+  it.lines.every((line) => Array.isArray(line) && line.length > 1 && line.length % 2 === 0 && line.every((n, i) => Number.isInteger(n) && between(n, 0, CORNER[i % 2]))) &&
+  it.lines.reduce((sum, line) => sum + line.length / 2, 0) <= MOST_POINTS;
+
 const between = (n, lo, hi) => typeof n === 'number' && n >= lo && n <= hi;
 const whole = (n) => Number.isInteger(n) && between(n, 16, 2048);
 
@@ -35,12 +54,13 @@ export function readHeading(bytes) {
     if (first.getUint32(0, true) !== MARK || long > MOST_HEADING || 8 + long > bytes.length) return null;
     const start = 8 + long;
     const it = JSON.parse(new TextDecoder().decode(bytes.subarray(8, start)));
-    const { v, size, W, H, ranges, alive, drying } = it;
+    const { v, size, W, H, ranges, alive, drying, title, signature } = it;
     const right =
       v === 1 && whole(W) && whole(H) && W * H <= MOST_CELLS &&
       Array.isArray(size) && size.length === 2 && size.every((s) => between(s, 4, 80)) && size[0] * size[1] < 900 &&
       Array.isArray(ranges) && ranges.length === TEXTURES * 4 && ranges.every(([lo, hi]) => between(lo, -1e4, 1e4) && between(hi, lo, 1e4)) &&
-      Number.isFinite(alive) && Number.isFinite(drying);
+      Number.isFinite(alive) && Number.isFinite(drying) &&
+      (title === undefined || (typeof title === 'string' && tidyTitle(title) === title)) && (signature === undefined || isSignature(signature));
     return right ? { it, start, length: ranges.filter(([lo, hi]) => hi > lo).length * W * H * 2 } : null;
   } catch {
     return null;

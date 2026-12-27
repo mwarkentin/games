@@ -28,7 +28,8 @@ utilities; games live here so they get their own origin and their own rules.
   map, `js/letterfield/world.js` (its themes and the code that lays out every
   letter), and its achievements' rules and badges,
   `js/letterfield/achievements.js`; War's rules, `js/war/core.js`, and its
-  check on players' names, `js/war/names.js`; Fogbound's rules,
+  check on players' names, `js/war/names.js`, which Wet Paint's titles go
+  through too; Fogbound's rules,
   `js/fogbound/core.js`, and its admirals, `js/fogbound/admirals.js`; what a
   packed painting is, and how many can be shared, `js/wet-paint/painting.js`.
   The Workers import them too, so each is written once. `js/account/` is every
@@ -270,6 +271,7 @@ The machines each page keeps:
 | | `sound` | off, waiting, playing |
 | | `glob` (each one off its pot; `el: null`, see `__paint.state()`) | held, falling, landing, gone |
 | | `kept` (whether the painting on the table is saved) | opening, off (nothing can be kept here), clean, changed, saving, failed |
+| | `plate` (the sheet for a painting's title and signature) | closed, open, writing (the pen's on the corner) |
 | | `rack` (the My paintings sheet) | closed, loading, ready, asking (one more press deletes one), busy, failed |
 | | `share` (the Share sheet, and the links in it) | closed, loading, ready, asking (one more press removes one), making, removing, failed (they can't be listed) |
 | | `account` (signing in with a passkey; see Accounts) | out, making, unfinished, finishing, signing, in, asking, deleting |
@@ -597,7 +599,8 @@ behind it, and `share/README.md` how it works.
   to `/fogbound`. `fogbound.html` has a `SHARE_URL` of its own, and while
   it's empty Share links to the game. There's a card for every way a hunt
   can go, so none is kept in R2: only at the edge, by a hash of its drawing.
-- A painting shared from Wet Paint links to `/p/<id>`, a page whose picture is
+- A painting shared from Wet Paint links to `/p/<id>`, a page headed by its title
+  (`<id>.json` on the leaderboard Worker), if it has one, and whose picture is
   the one the game made as it was shared (`<id>.jpg` on the leaderboard Worker,
   `API_URL` in `share/wrangler.toml`), so nothing's drawn here. It sends people
   on to `/wet-paint?painting=<id>`. With no `SHARE_URL`, that's the link.
@@ -873,7 +876,8 @@ Fogbound's rooms follow, below.
 - Players' names go through a word filter, `nameIsKind()` in
   `js/war/names.js`, which leaderboard groups' names go through too
   (`worker/src/leaderboard.js` imports it, as do `war.html` and
-  `worker/src/war.js`). The page checks a name before it asks for a room, and the room refuses
+  `worker/src/war.js`). Titles of paintings shared from Wet Paint do as well, a
+  word at a time (`titleIsKind()`). The page checks a name before it asks for a room, and the room refuses
   one that fails. Words that turn up inside ordinary names (ass in Cassandra, shit in
   Yamashita) count only on their own, so add a word to `NAME_ANYWHERE` only
   if no name hides it, and add an ordinary name that does to the test of
@@ -1310,6 +1314,22 @@ with WebGL 2 and no library.
   - **Nothing takes a painting's place until it's kept** (`Keep.settle()`), and
     everything that reads or writes them goes through `inTurn()`. Two tabs with
     one painting end up with two (`rev`).
+- **A title and a signature** go on the painting on the table (`mine`), and are
+  kept as they're written, with no confirming. Both are optional, in a kept
+  painting's record and in its heading (`tidyTitle()` and `isSignature()` in
+  `js/wet-paint/painting.js`), so they go with a copy, a link and a picture.
+  - **A signature is lines, not paint:** `{ink, lines}`, in tenths of a millimetre
+    from the bottom left of the corner it's in (`CORNER`, `INSET`). The board's
+    shader draws it over whatever is there, so paint can't smudge it, and undo
+    leaves it alone. Changing those units or the corner moves everybody's.
+  - **It has a size,** `MOST_LINES` and `MOST_POINTS`, so that a heading always has
+    room for it. `thin()` drops the points a line doesn't need as it's finished,
+    and past the most, the pen's run dry.
+  - **The next painting can be signed the same** from `signature` in the settings.
+    One that came with somebody else's link (`mine.theirs`) is never kept there.
+  - **Titles are checked** (`titleIsKind()`) only when a painting's shared, first
+    in the page and then by the Worker, since nobody else sees them until then.
+  - Tests are `tests/test_wet_paint_signing.py`.
 - **Sharing** puts a painting on the leaderboard Worker for anyone with its link
   (`worker/src/paintings.js`; "Wet Paint's paintings" in `worker/README.md` has
   the API, the limits and how to take one down). A link opens a copy, as wet as it

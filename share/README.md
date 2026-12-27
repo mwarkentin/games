@@ -244,9 +244,10 @@ Worker never learns a shot's square, and asks nothing of the leaderboard.
 set in `wet-paint.html`. It's a page like the others', which sends people on to
 `/wet-paint?painting=<id>`, but nothing's drawn here: its `og:image` is the
 picture the game made of the painting as it was shared, at
-`API_URL/v1/paintings/<id>.jpg` on the leaderboard Worker. This Worker doesn't ask
-whether a painting is still shared. If it isn't, its picture is a 404, so apps show
-the link without one, and the game says it's gone. Anything that isn't a
+`API_URL/v1/paintings/<id>.jpg` on the leaderboard Worker. This Worker asks for
+what the painting's called (`<id>.json` beside it), and goes without if there's no
+title or no answer. It doesn't mind whether a painting is still shared: if it isn't,
+its picture is a 404, so apps show the link without one, and the game says it's gone. Anything that isn't a
 painting's code gets Wet Paint's own preview, and the game.
 
 ## Previews
@@ -264,6 +265,8 @@ an example card of each.
 - **`SITE_URL`** is the site preview, passed with `--var` for that Preview
   only, so its pages send people back to the preview, not production. So is
   **`API_URL`**, the leaderboard's Preview, which has the paintings shared there.
+  This Worker asks it for their titles, which needs `global_fetch_strictly_public`
+  in `wrangler.toml`, both being on one `workers.dev` subdomain.
 - **`IP_SALT`** is the Previews' salt (`PREVIEW_IP_SALT`, as the
   leaderboard's Previews use), passed with `--secrets-file`.
 - **Bindings** are `[previews]` in `wrangler.toml`: the

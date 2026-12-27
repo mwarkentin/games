@@ -508,6 +508,7 @@ def test_settings_are_kept(page: Page, site_url):
         "board": "white",
         "sound": False,
         "mixes": [],
+        "signature": None,
     }
     expect(page.locator("[data-kind=puff]")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#sizeBtn")).to_have_accessible_name("Size: Large")
@@ -523,6 +524,8 @@ def test_settings_are_kept(page: Page, site_url):
             {"kind": "constructor", "colour": "mix3", "size": 9, "board": "toString", "tool": "dropper", "mixes": 4}
         ),
         json.dumps({"mixes": [None, {}, {"yellow": -1}, {"red": "2"}, {"constructor": 3}], "colour": "mix0"}),
+        json.dumps({"signature": {"ink": "constructor", "lines": [[1, 2]]}}),
+        json.dumps({"signature": {"ink": "red", "lines": [[1, 2, 3], [9999, 0]]}}),
     ],
 )
 def test_kept_settings_that_make_no_sense_are_put_right(page: Page, site_url, errors, kept):
@@ -538,6 +541,7 @@ def test_kept_settings_that_make_no_sense_are_put_right(page: Page, site_url, er
         "board": "white",
         "sound": True,
         "mixes": [],
+        "signature": None,
     }
     assert errors == []
 
@@ -578,8 +582,15 @@ def test_the_tray_fits_and_leaves_the_board_in_view(page: Page, site_url, size):
         assert box["x"] >= 0 and box["x"] + box["width"] <= width
         assert box["y"] >= 0 and box["y"] + box["height"] <= height
         assert button.evaluate("b => b.scrollWidth <= b.clientWidth + 1"), "its words don't fit"
+    # The sign is whole and clear of the buttons, or where there's no room it's left to screen readers.
     sign, first = page.locator("h1").bounding_box(), page.locator("#undoBtn").bounding_box()
-    assert sign["x"] + sign["width"] < first["x"] and page.locator("h1").evaluate("h => h.scrollWidth <= h.clientWidth")
+    assert (
+        sign["width"] == 1
+        if size in [(320, 568), (667, 375)]
+        else page.locator("h1").evaluate("h => h.clientWidth > 40 && h.scrollWidth <= h.clientWidth")
+    )
+    assert sign["x"] + sign["width"] < first["x"]
+    expect(page.get_by_role("heading", name="Wet Paint", exact=True)).to_be_attached()
     across, up = state(page)["board"]
     for corner in [(0, 0), (across, 0), (0, up), (across, up)]:
         x, y = spot(page, *corner)

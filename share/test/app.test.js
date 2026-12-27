@@ -157,6 +157,31 @@ describe('the page', () => {
 
 describe('a painting from Wet Paint', () => {
   const ID = 'ABCDEFGHJK23';
+  let asked, answer;
+  beforeEach(() => {
+    asked = [];
+    answer = () => Response.json({ title: '' });
+    mock.method(globalThis, 'fetch', async (url) => { asked.push(url); return answer(); });
+  });
+  afterEach(() => mock.restoreAll());
+
+  test('says what it\'s called, if it can find out', async () => {
+    const page = async (env = { SITE_URL: SITE, API_URL: 'https://api.test/' }) => (await get(`/p/${ID}`, env)).text();
+    answer = () => Response.json({ title: 'Fish & "chips" <b>' });
+    const html = await page();
+    assert.deepEqual(asked, [`https://api.test/v1/paintings/${ID}.json`]);
+    assert.ok(html.includes('<title>Fish &amp; &quot;chips&quot; &lt;b&gt; · Wet Paint</title>'), html);
+    assert.ok(!html.includes('<b>'));
+    assert.match(meta(html, 'og:description'), /^A painting, still wet\. Open a copy/);
+    assert.match(meta(html, 'og:image:alt'), /^“Fish/);
+    for (const bad of [
+      () => Response.json({ title: '' }), () => Response.json({ title: 7 }), () => Response.json(null), () => new Response('hello'),
+      () => Response.json({ error: 'no such painting' }, { status: 404 }), () => { throw new TypeError('no answer'); },
+    ]) {
+      answer = bad;
+      assert.equal(meta(await page(), 'og:title'), 'A painting, still wet · Wet Paint', String(bad));
+    }
+  });
 
   test('shows its picture, and sends people on to a copy of it', async () => {
     const response = await get(`/p/${ID}`, { SITE_URL: SITE, API_URL: 'https://api.test/' });
@@ -181,6 +206,7 @@ describe('a painting from Wet Paint', () => {
       assert.ok(html.includes(`location.replace(${JSON.stringify(`${SITE}/wet-paint`)})`), path);
       assert.ok(!html.includes('<script>alert'), path);
     }
+    assert.deepEqual(asked, []);
   });
 });
 
