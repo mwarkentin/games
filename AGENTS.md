@@ -1372,6 +1372,9 @@ leave testing to the pull request. `main` always runs them all. So:
   module-level variable, a fixed port or a file in the repo. The site is
   built once per run (`site_dir` in `tests/conftest.py`, under a lock) and
   is read-only.
+- **Libraries from jsDelivr** are fetched once per worker and tried again when
+  refused (`from_cdn` in `tests/conftest.py`), since it sometimes answers
+  with a bot check. A test that wants one to fail routes it itself.
 - **Measure what's at rest.** A busy machine runs pages slower, so a test
   that reads a size or position while something is still moving fails now
   and then. Wait for the animations on what's measured to finish (`e =>
