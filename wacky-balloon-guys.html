@@ -7438,19 +7438,22 @@ if (DEBUG) {
       time,
     }),
     // Each guy: how tall he was sewn, where he's strapped down, the top of his head, his highest point, how fast his
-    // chest is moving, and the air pressure at his blower.
+    // chest is moving, and all of him on the whole, and the air pressure at his blower.
     guys: () =>
       Sim.dancers.map((d) => {
         let highest = 0;
         for (let i = 0; i < d.nFab; i++) highest = Math.max(highest, d.X[i * 3 + 1]);
         const moving = [0, 0, 0];
         for (let j = 0; j < NU * 3; j++) moving[j % 3] += d.V[NU * Math.round(d.NB * 0.6) * 3 + j] / NU;
+        const overall = [0, 0, 0];
+        for (let j = 0; j < d.nFab * 3; j++) overall[j % 3] += d.V[j] / d.nFab;
         return {
           height: d.o.height,
           foot: [d.o.x, d.o.base, d.o.z],
           head: Array.from(d.X.slice(d.capTop * 3, d.capTop * 3 + 3)),
           highest,
           moving,
+          overall,
           pressure: d.pres[0],
         };
       }),
