@@ -1,6 +1,7 @@
 ## 2026-12-27
 
 - Sign in with a passkey. Make an account under Your account, on your page in Surveyors, and signing in on any other device makes you the same surveyor there, with your initials, guilds and field notes, and no code to keep. There's no name, email or password, and it's the same account as Road trip weather's.
+- Your account now links to a page about how passkeys work, where you can make a pretend one and try to break in.
 
 ## 2026-11-27
 
