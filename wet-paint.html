@@ -1,0 +1,2768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Grab globs of paint, drop them on a board in 3D and mix them with your finger, in oil, acrylic, watercolour, pouring or puffy paint that each move and mix like the real thing.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#7f938e">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b2225">
+<meta name="games:replay-canvas" content="manual">
+<title>Wet Paint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@500;700&display=swap">
+<style>
+/* Layout: the studio fills the screen. The paints and tools are in an enamel tray, along the bottom of a phone or down
+   the right side where there's room. The board stands in the middle of whatever the tray leaves free (see place() in the
+   script). */
+:root {
+  --enamel: #f6f4ec;
+  --rim: #1f3f97;
+  --ink: #16213d;
+  --quiet: #5a6278;
+  --well: #dcdacd;
+  --on-rim: #fff;
+  --focus: #d4380d;
+  --cond: "Sofia Sans Extra Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --left: env(safe-area-inset-left, 0px);
+  --right: env(safe-area-inset-right, 0px);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --enamel: #17223f;
+    --rim: #ece7d6;
+    --ink: #f4f0e2;
+    --quiet: #aab2c8;
+    --well: #0e172d;
+    --on-rim: #17223f;
+    --focus: #ffb35c;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
+/* the table, until there's a real one */
+html { background: #83968f; }
+body { font: 500 16px/1.35 "Sofia Sans", "Helvetica Neue", Arial, sans-serif; color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+@media (prefers-color-scheme: dark) { html { background: #2b3436; } }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none !important; }
+
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .4s; touch-action: none; cursor: grab; outline-offset: -4px; }
+html:is([data-screen="playing"], [data-screen="paused"]) #view { opacity: 1; }
+html[data-over="board"] #view { cursor: none; }
+html[data-over="board"]:is([data-tool="tip"], [data-tool="dropper"]) #view { cursor: move; }
+html[data-over="board"][data-tool="dropper"] #view { cursor: crosshair; }
+html[data-hand="looking"] #view { cursor: grabbing; }
+
+/* an enamel sign, and what goes with it */
+#top { position: fixed; z-index: 2; top: calc(var(--top) + 10px); left: calc(var(--left) + 10px); right: calc(var(--right) + 10px); display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
+#top h1 { margin: 0; padding: 5px 11px 3px; border-radius: 9px; border: 3px solid var(--rim); background: var(--enamel); color: var(--rim); font: 800 27px/1 var(--cond); text-transform: uppercase; white-space: nowrap; }
+#acts { display: flex; gap: 6px; pointer-events: auto; }
+#acts button { width: 44px; height: 44px; border-radius: 50%; background: var(--enamel); display: grid; place-items: center; }
+#acts button:disabled { color: var(--quiet); opacity: .62; cursor: default; }
+#acts svg { width: 23px; height: 23px; }
+#soundBtn[aria-pressed="false"] .waves, #soundBtn[aria-pressed="true"] .cross { display: none; }
+#hint { position: fixed; z-index: 2; left: 50%; transform: translateX(-50%); bottom: calc(var(--tray-top, 260px) + 12px); width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 9px; background: var(--rim); color: var(--on-rim); font-weight: 700; font-size: 15px; line-height: 1.3; text-align: center; transition: opacity .4s; pointer-events: none; }
+#hint.off { opacity: 0; }
+#oops { position: fixed; z-index: 3; left: 16px; right: 16px; top: 24%; max-width: 440px; margin: 0 auto; padding: 20px 18px 14px; border-radius: 14px; border: 4px solid var(--rim); background: var(--enamel); text-align: center; }
+#oops p { margin: 0 0 12px; }
+#oopsText { font-weight: 700; font-size: 17px; }
+.go { min-height: 44px; padding: 0 20px; border-radius: 10px; background: var(--rim); color: var(--on-rim); font: 700 20px/1 var(--cond); }
+#oops .go { margin-bottom: 14px; }
+html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
+
+/* the tray */
+#tray { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; padding: 9px calc(var(--right) + 8px) calc(var(--bottom) + 8px) calc(var(--left) + 8px); border-radius: 20px 20px 0 0; border: 4px solid var(--rim); border-bottom: 0; background: var(--enamel); display: grid; gap: 7px; }
+#kinds { display: flex; gap: 3px; }
+#kinds button { flex: 1 1 auto; height: 40px; padding: 0 5px; border-radius: 9px; font: 700 20px/1 var(--cond); white-space: nowrap; }
+#kinds button[aria-pressed="true"] { background: var(--rim); color: var(--on-rim); }
+#kinds small { display: none; }
+#says { margin: 0; padding: 0 6px; min-height: 38px; font-size: 14.5px; line-height: 1.28; color: var(--quiet); }
+#pots { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 46px); grid-auto-columns: minmax(44px, 1fr); gap: 5px 4px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+#pots::-webkit-scrollbar { display: none; }
+#pots button { position: relative; display: grid; place-items: center; touch-action: pan-x; cursor: grab; border-radius: 50%; }
+#pots i { grid-area: 1 / 1; width: 43px; height: 43px; border-radius: 50%; background: var(--well); box-shadow: inset 0 0 0 2px var(--well); }
+#pots button[aria-pressed="true"] i { box-shadow: inset 0 0 0 3px var(--rim); }
+#pots canvas { grid-area: 1 / 1; width: 45px; height: 45px; pointer-events: none; }
+#pots button:active canvas { transform: scale(.94); }
+#pots svg { grid-area: 1 / 1; width: 25px; height: 25px; }
+#pots #mixBtn i { background: none; box-shadow: none; border: 2px dashed var(--quiet); }
+#pots #mixBtn[aria-pressed="true"] i { border: 0; background: var(--rim); }
+#pots #mixBtn[aria-pressed="true"] svg { color: var(--on-rim); }
+#hands { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
+#hands button { display: grid; justify-items: center; align-content: center; gap: 1px; height: 50px; border-radius: 9px; font: 700 15px/1 var(--cond); }
+#hands svg { width: 26px; height: 26px; }
+#hands button[aria-pressed="true"] { background: var(--rim); color: var(--on-rim); }
+#sizeBtn .dot { fill: currentColor; stroke: none; }
+#held { position: fixed; z-index: 4; left: 0; top: 0; pointer-events: none; }
+
+/* a computer or a big tablet: the tray stands along the right */
+@media (min-width: 900px) and (min-height: 560px) {
+  #tray { left: auto; right: 14px; top: 14px; bottom: auto; width: 316px; max-height: calc(100% - 28px); overflow-y: auto; scrollbar-width: thin; padding: 14px; gap: 14px; border-radius: 20px; border-bottom: 4px solid var(--rim); }
+  #kinds { display: grid; gap: 2px; }
+  #kinds button { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 38px; padding: 0 11px; font-size: 22px; text-align: left; }
+  #kinds small { display: block; font: 500 14.5px/1 "Sofia Sans", "Helvetica Neue", Arial, sans-serif; color: var(--quiet); }
+  #kinds button[aria-pressed="true"] small { color: inherit; }
+  #says { padding: 0 11px; min-height: 57px; font-size: 15px; }
+  #pots { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 54px; overflow: visible; }
+  #pots i { width: 50px; height: 50px; }
+  #pots canvas { width: 53px; height: 53px; }
+  #hands { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  #hands button { height: 58px; font-size: 17px; }
+  #hands svg { width: 28px; height: 28px; }
+  #top { top: 14px; left: 14px; right: 344px; }
+  #top h1 { font-size: 40px; padding: 7px 14px 5px; border-width: 4px; border-radius: 12px; }
+  #hint { bottom: 20px; left: calc(50% - 165px); max-width: 480px; }
+}
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 720px) {
+  #says { display: none; }
+  #tray { gap: 10px; }
+}
+/* a phone on its side */
+@media (max-height: 559px) and (min-width: 560px) {
+  #tray { left: auto; right: 0; top: 0; width: min(348px, 50vw); overflow-y: auto; scrollbar-width: none; padding: 8px calc(var(--right) + 6px) calc(var(--bottom) + 6px) 6px; border-radius: 18px 0 0 18px; border-right: 0; align-content: start; }
+  #says { display: none; }
+  #kinds button { font-size: 18px; padding: 0 3px; }
+  #pots { grid-template-rows: repeat(2, 42px); grid-auto-columns: minmax(42px, 1fr); }
+  #hands { grid-template-columns: repeat(4, 1fr); }
+  #hands button { height: 46px; }
+  #top { right: calc(min(348px, 50vw) + 10px); }
+  #hint { bottom: 12px; left: calc((100% - min(348px, 50vw)) / 2); max-width: 46vw; }
+}
+@media (max-height: 640px) and (max-width: 559px) {
+  #says { display: none; }
+}
+/* where the sign and its buttons are short of room, it goes on two lines */
+@media (max-width: 359px), (max-height: 559px) and (max-width: 740px) {
+  #top h1 { width: min-content; padding: 4px 7px 1px; font-size: 18px; line-height: .92; white-space: normal; }
+  #acts { gap: 3px; }
+}
+
+/* about the paints */
+#about { width: min(560px, calc(100% - 24px)); max-height: calc(100% - 40px); padding: 0; border: 4px solid var(--rim); border-radius: 18px; background: var(--enamel); color: var(--ink); overscroll-behavior: contain; }
+#about::backdrop { background: rgba(10, 14, 24, .5); }
+#about > div { padding: 18px 18px 14px; -webkit-user-select: text; user-select: text; }
+#about header { display: flex; align-items: center; justify-content: space-between; }
+#about h2 { margin: 0; font: 800 30px/1 var(--cond); color: var(--rim); }
+#about h3 { margin: 18px 0 2px; font: 800 23px/1.1 var(--cond); }
+#about p { margin: 0 0 6px; }
+#about dl { margin: 6px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+#about dt { font-size: 14px; line-height: 1.2; color: var(--quiet); }
+#about dd { grid-row: 2; margin: 0; font: 700 20px/1.15 var(--cond); }
+#boards { display: flex; gap: 8px; margin: 8px 0 4px; }
+#boards button { flex: 1; min-height: 48px; border-radius: 10px; border: 3px solid var(--well); font: 700 20px/1 var(--cond); }
+#boards button[aria-pressed="true"] { border-color: var(--rim); }
+kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit; }
+#feedback { margin: 16px 0 0; font-size: 15px; }
+#feedback a { color: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="A board on a studio table, in 3D. Drag on it to use a tool on the paint. Drag the table to look around, and pinch or scroll to zoom. With a keyboard: the arrows move your finger, holding space presses it down, shift and the arrows look around, and plus and minus zoom."></canvas>
+<header id="top">
+  <h1>Wet Paint</h1>
+  <div id="acts">
+    <button id="undoBtn" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5L4 9.5 8.5 14"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+    <button id="cleanBtn" aria-label="Fresh board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h9l5 5V19H5z"/><path d="M14 5.5v5h5"/></svg></button>
+    <button id="saveBtn" aria-label="Save a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10.5M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg></button>
+    <button id="soundBtn" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button id="aboutBtn" aria-label="About the paints"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v5"/><path d="M12 7.8v.1" stroke-width="2.8"/></svg></button>
+  </div>
+</header>
+<div id="hint" role="status">Opening the paints</div>
+<div id="oops" role="alert" hidden>
+  <p id="oopsText"></p>
+  <button id="again" class="go" hidden>Try again</button>
+</div>
+
+<section id="tray" aria-label="Paints and tools">
+  <div id="kinds" role="group" aria-label="Kind of paint"></div>
+  <p id="says"></p>
+  <div id="pots" role="group" aria-label="Colours: press one to drop a glob, or drag it onto the board"></div>
+  <div id="hands" role="group" aria-label="Tools"></div>
+</section>
+
+<dialog id="about" aria-labelledby="aboutTitle">
+  <div>
+    <header><h2 id="aboutTitle">About the paints</h2><button id="shutBtn" class="go">Done</button></header>
+    <div id="facts"></div>
+    <h3>Colour</h3>
+    <p>Every colour is real pigments, and each one soaks up its own part of the rainbow. That’s why yellow and blue make green here, as they do in a tube, and not the grey a screen would make of them. Keep a colour you’ve mixed with the dropper beside the pots, and it says what’s in it.</p>
+    <h3>Start a fresh board</h3>
+    <div id="boards" role="group" aria-label="Start a fresh board"></div>
+    <div id="keys"><h3>Keys</h3>
+    <p><kbd>arrows</kbd> move your finger, <kbd>space</kbd> presses it down for as long as you hold it. <kbd>shift</kbd> and the arrows look around, <kbd>+</kbd> and <kbd>−</kbd> zoom, <kbd>0</kbd> goes back. <kbd>1</kbd> to <kbd>7</kbd> pick a tool, and <kbd>Z</kbd> undoes.</p></div>
+    <p id="feedback">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
+  </div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+/*
+ * Paint, simulated as pigment and what carries it, and drawn with WebGL 2. No libraries.
+ *
+ *   PAINT            the pigments' colours, and the kinds of paint
+ *   WEBGL HELPERS
+ *   SIMULATION       how paint moves, mixes and dries, on the graphics chip
+ *   THE ROOM         how it's lit and drawn
+ *   SOUND            made from filtered noise
+ *   CONTROLS AND MAIN LOOP
+ */
+
+// ---- BEGIN STATE MACHINE ----
+// The same in every page that has one (tests/test_state_machines.py checks).
+// An explicit state machine, as "State machines" in AGENTS.md describes: the
+// states something can be in, and the moves it may make from each. go(to)
+// makes a listed move and nothing else. It shows the new state as el's
+// data-<name> attribute (on <html> unless el says otherwise), for CSS, tests
+// and anyone reading the page, then calls onMove(to, from, ...args). Any
+// other move, like a state the table doesn't name, is a bug: it's refused
+// with a console error, which fails the tests, and the player carries on as
+// if it had never been tried. seq counts the moves made, so a timer or a
+// reply that waited can tell whether anything moved in the meantime.
+function machine(name, moves, state, { el = document.documentElement, onMove } = {}) {
+  const known = (s) => s in moves || (console.error(`${name}: no state called ${s}`), false);
+  Object.values(moves).flat().forEach(known);
+  known(state);
+  let seq = 0;
+  if (el) el.dataset[name] = state;
+  return {
+    get state() { return state; },
+    get seq() { return seq; },
+    is: (...states) => states.filter(known).includes(state),
+    can: (to) => known(to) && moves[state].includes(to),
+    go(to, ...args) {
+      if (!moves[state].includes(to)) {
+        console.error(`${name}: no move from ${state} to ${to}`);
+        return false;
+      }
+      const from = state;
+      state = to;
+      seq += 1;
+      if (el) el.dataset[name] = to;
+      if (onMove) onMove(to, from, ...args);
+      return true;
+    },
+  };
+}
+// ---- END STATE MACHINE ----
+
+/* ------------------------------------------------------------------ *
+ *  PAINT
+ *  A paint is pigment in a vehicle. The pigments decide its colour and the vehicle decides how it moves, so any of them
+ *  can be put in any other and both kinds of mixing come out right on their own.
+ * ------------------------------------------------------------------ */
+
+/* ---- colour ---- */
+// Mixing red, green and blue numbers makes grey of blue and yellow. Paint makes green of them, because each pigment
+// takes its own share of the light at every wavelength. So a pigment here is two curves over the spectrum: how much
+// light a centimetre of it absorbs (K) and how much it scatters back (S). In a mixture both simply add up, and
+// Kubelka and Munk's formula (1931) gives the light that comes back from a layer of it, over whatever is underneath.
+const BANDS = 12; // slices of the spectrum, 25 nm each from 400 to 700
+const NM = Array.from({ length: BANDS }, (_, i) => 412.5 + 25 * i);
+const rise = (nm, at, width) => 1 / (1 + Math.exp(-(nm - at) / width));
+const hump = (nm, from, w0, to, w1) => rise(nm, from, w0) * (1 - rise(nm, to, w1));
+// In the order the simulation stores them: four to a texture, white to magenta, then blue to gold.
+const PIGMENTS = {
+  white: { k: (l) => 0.1 + 2.5 * (1 - rise(l, 408, 5)), s: () => 105 }, // titanium white
+  yellow: { k: (l) => 240 * (1 - rise(l, 497, 8)) + 0.4, s: (l) => 18 + 78 * rise(l, 496, 10) }, // cadmium yellow
+  red: { k: (l) => 250 * (1 - rise(l, 593, 7)) + 1, s: (l) => 10 + 78 * rise(l, 591, 9) }, // cadmium red
+  magenta: { k: (l) => 20 + 215 * hump(l, 490, 12, 592, 8) - 19 * rise(l, 600, 8), s: (l) => 11 + 28 * rise(l, 600, 10) + 11 * (1 - rise(l, 470, 12)) }, // quinacridone
+  blue: { k: (l) => 3 + 185 * hump(l, 520, 14, 690, 12), s: (l) => 7 + 32 * (1 - rise(l, 506, 16)) }, // ultramarine
+  cyan: { k: (l) => 3 + 230 * rise(l, 562, 13) + 24 * (1 - rise(l, 425, 8)), s: (l) => 7 + 27 * (1 - rise(l, 545, 18)) }, // phthalo blue
+  black: { k: () => 300, s: () => 7 }, // carbon black
+  gold: { k: (l) => 66 * (1 - rise(l, 520, 20)) + 7, s: () => 34 }, // mica, and it shines like metal (see the shaders)
+};
+const PIGMENT = Object.keys(PIGMENTS);
+const [CURVE_K, CURVE_S] = ['k', 's'].map((c) => PIGMENT.map((p) => NM.map(PIGMENTS[p][c])));
+// What the eye makes of each band, straight to linear sRGB: the CIE 1931 observer (Wyman, Sloan and Shirley's fit),
+// scaled so that a surface which sends everything back is white.
+const EYE = (() => {
+  const bell = (l, at, below, above) => Math.exp(-0.5 * ((l - at) * (l < at ? below : above)) ** 2);
+  const xyz = (l) => [
+    0.362 * bell(l, 442, 0.0624, 0.0374) + 1.056 * bell(l, 599.8, 0.0264, 0.0323) - 0.065 * bell(l, 501.1, 0.049, 0.0382),
+    0.821 * bell(l, 568.8, 0.0213, 0.0247) + 0.286 * bell(l, 530.9, 0.0613, 0.0322),
+    1.217 * bell(l, 437, 0.0845, 0.0278) + 0.681 * bell(l, 459, 0.0385, 0.0725),
+  ];
+  const toRgb = [
+    [3.2406, -1.5372, -0.4986],
+    [-0.9689, 1.8758, 0.0415],
+    [0.0557, -0.204, 1.057],
+  ];
+  return toRgb.map((row) => {
+    const w = NM.map((nm) => [-10, -5, 0, 5, 10].reduce((sum, d) => sum + xyz(nm + d).reduce((t, v, i) => t + v * row[i], 0), 0));
+    const all = w.reduce((a, b) => a + b);
+    return w.map((v) => v / all);
+  });
+})();
+// Paint that has dried is kept as three numbers, not twelve: how much of a blue, a green and a red spectrum it is.
+const DRY = [(l) => rise(l, 588, 10), (l) => rise(l, 492, 10) - rise(l, 588, 10), (l) => 1 - rise(l, 492, 10)].map((f) => NM.map(f));
+const dot = (a, b) => a.reduce((t, v, i) => t + v * b[i], 0);
+const DRY_TO_RGB = EYE.map((eye) => DRY.map((d) => dot(eye, d)));
+const RGB_TO_DRY = (([[a, b, c], [d, e, f], [g, h, i]]) => {
+  const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  return [
+    [e * i - f * h, c * h - b * i, b * f - c * e],
+    [f * g - d * i, a * i - c * g, c * d - a * f],
+    [d * h - e * g, b * g - a * h, a * e - b * d],
+  ].map((r) => r.map((v) => v / det));
+})(DRY_TO_RGB);
+
+// The colour of `deep` centimetres of a paint on a board, as linear RGB: what the shaders work out for every point of
+// the board, done here for one, for the pots.
+function colourOf(recipe, deep = 1, board = 0.9, foam = 0) {
+  const seen = NM.map((_, i) => {
+    let k = 0;
+    let s = foam * deep + 1e-4;
+    PIGMENT.forEach((p, n) => {
+      k += (recipe[p] || 0) * deep * CURVE_K[n][i];
+      s += (recipe[p] || 0) * deep * CURVE_S[n][i];
+    });
+    const a = 1.00001 + k / s;
+    const b = Math.sqrt(a * a - 1);
+    const t = Math.tanh(Math.min(12, b * s));
+    return (t - board * (a * t - b)) / (a * t - board * t + b);
+  });
+  return EYE.map((eye) => Math.min(1, Math.max(0, dot(eye, seen))));
+}
+const toScreen = (v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+const css = (rgb) => `rgb(${rgb.map(toScreen).join(' ')})`;
+
+// What's in the pots. A recipe is parts of each pigment.
+const POTS = [
+  { id: 'white', name: 'White', recipe: { white: 1 } },
+  { id: 'yellow', name: 'Yellow', recipe: { yellow: 1 } },
+  { id: 'orange', name: 'Orange', recipe: { yellow: 0.68, red: 0.32 } },
+  { id: 'red', name: 'Red', recipe: { red: 1 } },
+  { id: 'magenta', name: 'Magenta', recipe: { magenta: 1 } },
+  { id: 'violet', name: 'Violet', recipe: { magenta: 0.42, blue: 0.5, white: 0.08 } },
+  { id: 'blue', name: 'Ultramarine', recipe: { blue: 1 } },
+  { id: 'cyan', name: 'Phthalo blue', recipe: { cyan: 1 } },
+  { id: 'green', name: 'Green', recipe: { yellow: 0.66, cyan: 0.34 } },
+  { id: 'brown', name: 'Brown', recipe: { yellow: 0.42, red: 0.42, black: 0.16 } },
+  { id: 'black', name: 'Black', recipe: { black: 1 } },
+  { id: 'gold', name: 'Gold', recipe: { gold: 1 } },
+  { id: 'clear', name: 'Clear', recipe: {} },
+];
+
+/* ---- kinds ---- */
+// Centimetres, grams and seconds. `thick` is viscosity in cm²/s (water's is 0.01) and `holds` how hard paint must be
+// pushed before it moves at all, in cm²/s² (ten is one pascal): what lets oil stand in peaks. They're near the real
+// ones, but for watercolour, which would run faster than a screen can show, and drying, which would take all day.
+//   blend   how fast stirring turns streaks into one colour    load       how much of it is pigment
+//   sets    how much of its drying it does in a second         wet, dry   how rough its surface is: 0 a mirror, 1 chalk
+//   pushes  how far a drop shoves aside what it lands in, instead of sitting on top
+const KINDS = {
+  oil: { name: 'Oil', thick: 2600, holds: 1500, blend: 0.03, load: 1, sets: 0, wet: 0.19, dry: 0.3, pushes: 0 },
+  acrylic: { name: 'Acrylic', thick: 420, holds: 330, blend: 0.16, load: 0.9, sets: 1 / 50, wet: 0.24, dry: 0.42, pushes: 0.15 },
+  water: { name: 'Watercolour', thick: 0.05, holds: 1.2, blend: 0.3, load: 0.055, sets: 0, wet: 0.06, dry: 0.95, pushes: 0.7 },
+  pour: { name: 'Pouring', thick: 11, holds: 0.4, blend: 0.004, load: 0.8, sets: 1 / 400, wet: 0.05, dry: 0.09, pushes: 1 },
+  puff: { name: 'Puffy', thick: 1500, holds: 1100, blend: 0.07, load: 0.4, sets: 0, wet: 0.6, dry: 0.85, pushes: 0 },
+};
+const KIND = Object.keys(KINDS); // in the order the simulation stores them
+const FOAM = 42; // how much light the bubbles in a centimetre of puffy paint scatter back: it's why it comes out pastel
+const PUFFED = 1.7; // how much bigger warm air makes it
+const EVAPORATES = 0.0011; // watercolour's water, cm a second
+
+/* ------------------------------------------------------------------ *
+ *  WEBGL HELPERS
+ * ------------------------------------------------------------------ */
+let gl;
+const GLSL = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+`;
+const FULL = `${GLSL}
+out vec2 vUv;
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUv = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+
+class Program {
+  constructor(fragment, vertex = FULL) {
+    const p = (this.p = gl.createProgram());
+    for (const [type, src] of [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, GLSL + fragment],
+    ]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`Shader: ${gl.getShaderInfoLog(s)}`);
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`Program: ${gl.getProgramInfoLog(p)}`);
+    this.at = {};
+    for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
+      const { name, type } = gl.getActiveUniform(p, i);
+      this.at[name.replace('[0]', '')] = { type, where: gl.getUniformLocation(p, name) };
+    }
+  }
+  // Uses the program with these uniforms: a number, a list of them, or a texture. Any it doesn't have are skipped.
+  use(values) {
+    gl.useProgram(this.p);
+    let unit = 0;
+    for (const name in values) {
+      const u = this.at[name];
+      if (!u) continue;
+      const v = values[name];
+      if (u.type === gl.SAMPLER_2D) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, v);
+        gl.uniform1i(u.where, unit++);
+      } else if (u.type === gl.FLOAT) gl.uniform1f(u.where, v);
+      else if (u.type === gl.FLOAT_VEC2) gl.uniform2fv(u.where, v);
+      else if (u.type === gl.FLOAT_VEC3) gl.uniform3fv(u.where, v);
+      else if (u.type === gl.FLOAT_VEC4) gl.uniform4fv(u.where, v);
+      else if (u.type === gl.FLOAT_MAT3) gl.uniformMatrix3fv(u.where, false, v);
+      else if (u.type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(u.where, false, v);
+    }
+  }
+}
+
+// Something to draw into: `n` textures of half floats, all written at once.
+class Layer {
+  constructor(w, h, n = 1) {
+    this.w = w;
+    this.h = h;
+    this.fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    this.t = Array.from({ length: n }, (_, i) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+      return t;
+    });
+    gl.drawBuffers(this.t.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+    this.ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    this.clear();
+  }
+  clear() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.disable(gl.SCISSOR_TEST);
+    this.t.forEach((_, i) => gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0]));
+  }
+}
+// Fills a layer, or a box of it ([left, bottom, right, top] in its pixels), with what a program makes.
+function fill(program, layer, values, box = null, add = false) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo);
+  gl.viewport(0, 0, layer.w, layer.h);
+  if (box) {
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(box[0], box[1], Math.max(0, box[2] - box[0]), Math.max(0, box[3] - box[1]));
+  } else gl.disable(gl.SCISSOR_TEST);
+  if (add) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+  } else gl.disable(gl.BLEND);
+  gl.disable(gl.DEPTH_TEST);
+  program.use(values);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.disable(gl.BLEND);
+}
+
+/* ---- vectors and matrices ---- */
+const sub = (a, b) => a.map((v, i) => v - b[i]);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => {
+  const l = Math.hypot(...a) || 1;
+  return a.map((v) => v / l);
+};
+const mul4 = (a, b) => {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+  return o;
+};
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/* ------------------------------------------------------------------ *
+ *  SIMULATION
+ *  The paint is a sheet of wet stuff on a flat board, so each point of the board holds how much of each pigment and
+ *  each vehicle stands there, and the graphics chip moves all of it at once. A stroke, gravity, a tipped board, warm
+ *  air and a landing drop only ever say where paint goes; one shader (MOVE) carries it, and what leaves one place
+ *  arrives at another, which is why a finger ploughs a furrow and piles up a rim.
+ * ------------------------------------------------------------------ */
+const decimal = (v) => Number(v).toFixed(6);
+// One of the numbers in KINDS for the mixture `m`, as GLSL: each kind's share of it times that kind's number.
+const byKind = (key, of = (v) => v) => {
+  const n = KIND.map((k) => decimal(of(KINDS[k][key])));
+  return `(dot(vec4(${n.slice(0, 4)}), m.f) + ${n[4]} * m.p)`;
+};
+const PAINT_GLSL = `
+const float PUFFED = ${decimal(PUFFED)};
+// The paint at a point: h how high it stands, v how much there is, f and p the share of each kind, and how set and how
+// puffed up it is.
+struct Paint { float h; float v; vec4 f; float p; float set; float rise; };
+Paint paintOf(vec4 a, vec4 b) {
+  Paint m;
+  m.v = a.x + a.y + a.z + a.w + b.x;
+  float q = 1. / max(m.v, 1e-5);
+  m.f = a * q; m.p = b.x * q; m.set = clamp(b.y * q, 0., 1.); m.rise = clamp(b.z * q, 0., 1.);
+  m.h = m.v + PUFFED * b.z;
+  return m;
+}
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+// The board's surface: primed, with a tooth like watercolour paper's. 0 to 1.
+float tooth(vec2 cm) { return .5 * noise(cm * 4.1) + .32 * noise(cm * 9.3 + 7.) + .18 * noise(cm * 17. + 3.); }
+const float TOOTH = .014; // how deep that goes, cm
+`;
+// Where a tool touches: 1 under the middle of it, 0 away from it. uShape: half its width, half its length along the
+// stroke, how square it is, and how far off the board it rides.
+const TOOL_GLSL = `
+uniform vec2 uAt, uMove, uDir;
+uniform vec4 uShape;
+vec3 under(vec2 x) { // how much, then across and along the stroke
+  if (uShape.x <= 0.) return vec3(0.);
+  vec2 q = x - uAt, side = vec2(-uDir.y, uDir.x);
+  vec2 at = vec2(dot(q, side), dot(q, uDir));
+  vec2 e = abs(at) / uShape.xy;
+  float rho = pow(pow(e.x, uShape.z) + pow(e.y, uShape.z), 1. / uShape.z);
+  return vec3(1. - smoothstep(.55, 1.15, rho), at);
+}
+`;
+
+const SIM = {
+  // What the paint is like at each point: how high it stands, the height of its surface, viscosity and hold.
+  LIKE: `in vec2 vUv; out vec4 o; ${PAINT_GLSL}
+uniform sampler2D uV0, uV1, uD0; uniform vec2 uSize; uniform vec4 uWarm;
+void main() {
+  Paint m = paintOf(texture(uV0, vUv), texture(uV1, vUv));
+  float thick = ${byKind('thick', Math.log)} + 5. * m.set * m.set;
+  float holds = ${byKind('holds')} + 2500. * m.set * m.set;
+  // heat doesn't dry oil, but it does make it run
+  vec2 q = (vUv * uSize - uWarm.xy) / max(uWarm.z, .01);
+  float warm = uWarm.w * exp(-dot(q, q)) * m.f.x;
+  o = vec4(m.h, texture(uD0, vUv).a + m.h, min(exp(thick - 3. * warm), 6e4), min(holds * (1. - .985 * warm), 6e4));
+}`,
+  // What pushes it: the slope of a tipped board, moving air, and whatever stirs it. Also how freely it answers.
+  DRIVE: `in vec2 vUv; out vec4 o; ${TOOL_GLSL}
+uniform sampler2D uS, uU; uniform vec2 uSize, uTip; uniform float uDt, uDx; uniform vec4 uAir;
+vec4 at(ivec2 p) { return texelFetch(uS, clamp(p, ivec2(0), textureSize(uS, 0) - 1), 0); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 s = at(p);
+  float h = s.x;
+  if (h < 1e-4) { o = vec4(0.); return; }
+  vec2 u = texture(uU, vUv - texelFetch(uU, p, 0).xy * uDt / uSize).xy; // it carries its own swirl along
+  vec2 slope = vec2(at(p + ivec2(1, 0)).y - at(p - ivec2(1, 0)).y, at(p + ivec2(0, 1)).y - at(p - ivec2(0, 1)).y) / (2. * uDx);
+  vec2 q = vUv * uSize - uAir.xy;
+  vec2 push = 981. * uTip + q / max(uAir.z, .01) * uAir.w * exp(-dot(q, q) / max(uAir.z * uAir.z, .01));
+  // it moves only as far as it's pushed harder than it holds
+  float gives = clamp(1. - s.w / (h * length(push - 981. * slope) + 1e-3), 0., 1.);
+  float free = 1. / (1. + uDt * 3. * s.z / (h * h)); // the board drags on it, thin paint most of all
+  vec2 v = (u + uDt * gives * push) * free;
+  v = mix(v, uMove, under(vUv * uSize).x * free);
+  // a puddle's edge stays where it is until it's this deep: water creeps, honey doesn't
+  float edge = mix(.15, .03, 1. - smoothstep(-1.5, 1.2, log(max(s.z, 1e-3))));
+  o = vec4(v, uDt * 981. * gives * free, h / edge);
+}`,
+  // Its own weight levels it. Solved for the surface at the end of the step, so runny paint can't overshoot.
+  LEVEL: `in vec2 vUv; out vec4 o; uniform sampler2D uA, uS; uniform float uDt, uDx;
+vec2 flux(ivec2 p) { p = clamp(p, ivec2(0), textureSize(uS, 0) - 1); return texelFetch(uA, p, 0).xy * texelFetch(uS, p, 0).x; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(uA, p, 0), s = texelFetch(uS, p, 0);
+  float div = (flux(p + ivec2(1, 0)).x - flux(p - ivec2(1, 0)).x + flux(p + ivec2(0, 1)).y - flux(p - ivec2(0, 1)).y) / (2. * uDx);
+  o = vec4(s.y - uDt * div, s.y, uDt * a.z * s.x / (uDx * uDx), a.w);
+}`,
+  SOLVE: `in vec2 vUv; out vec4 o; uniform sampler2D uB;
+vec4 at(ivec2 p) { return texelFetch(uB, clamp(p, ivec2(0), textureSize(uB, 0) - 1), 0); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 c = at(p);
+  float top = c.x, all = 1.;
+  for (int i = 0; i < 4; i++) {
+    vec4 n = at(p + ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5));
+    float k = .5 * (c.z + n.z) * mix(smoothstep(.6, 1., max(c.w, n.w)), 1., smoothstep(0., .15, min(c.w, n.w)));
+    top += k * n.y; all += k;
+  }
+  o = vec4(c.x, top / all, c.zw);
+}`,
+  FLOW: `in vec2 vUv; out vec4 o; uniform sampler2D uA, uB; uniform float uDx;
+vec4 at(ivec2 p) { return texelFetch(uB, clamp(p, ivec2(0), textureSize(uB, 0) - 1), 0); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(uA, p, 0), c = at(p);
+  vec4 n[4] = vec4[4](at(p + ivec2(1, 0)), at(p - ivec2(1, 0)), at(p + ivec2(0, 1)), at(p - ivec2(0, 1)));
+  float g[4]; float most = c.w, least = c.w;
+  for (int i = 0; i < 4; i++) {
+    g[i] = (n[i].y - c.y) * mix(smoothstep(.6, 1., max(c.w, n[i].w)), 1., smoothstep(0., .15, min(c.w, n[i].w)));
+    most = max(most, n[i].w); least = min(least, n[i].w);
+  }
+  vec2 v = a.xy - a.z * vec2(g[0] - g[1], g[2] - g[3]) / (2. * uDx);
+  v *= mix(smoothstep(.6, 1., most), 1., smoothstep(0., .15, least));
+  float speed = length(v), limit = 3. * uDx * 60.;
+  o = vec4(v * min(1., limit / max(speed, 1e-4)), 0., 0.);
+}`,
+  // Paint drags on the paint beside it, and what's about to be covered needs to know what's coming.
+  DRAG: `in vec2 vUv; out vec4 o; uniform sampler2D uU, uS; uniform float uDt, uDx;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), hi = textureSize(uS, 0) - 1;
+  vec4 s = texelFetch(uS, p, 0);
+  vec2 sum = vec2(0.), wet = vec2(0.); float w = 0.;
+  for (int i = 0; i < 4; i++) {
+    ivec2 q = clamp(p + ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5), ivec2(0), hi);
+    vec2 u = texelFetch(uU, q, 0).xy; float h = texelFetch(uS, q, 0).x;
+    sum += u; wet += u * h; w += h;
+  }
+  vec2 u = texelFetch(uU, p, 0).xy;
+  if (s.x < 1e-4) { o = vec4(w > 1e-4 ? wet / w : u, 0., 0.); return; }
+  float k = min(3., s.z * uDt / (uDx * uDx) / (1. + uDt * 3. * s.z / (s.x * s.x)));
+  o = vec4((u + k * sum) / (1. + 4. * k), 0., 0.);
+}`,
+  // How far each point's paint has come this step, in cells: from the flow, a tool or a landing drop. Then how hard
+  // it's being worked, and how thick a film stays behind on the board.
+  WHENCE: `in vec2 vUv; out vec4 o; ${PAINT_GLSL} ${TOOL_GLSL}
+uniform sampler2D uS, uU; uniform vec2 uSize; uniform float uCell, uDt, uPoke, uSeed, uFilm; uniform vec4 uGrip, uDrop;
+float rough(float c) { return noise(vec2(c * 5., uSeed)) * .6 + noise(vec2(c * 13., uSeed + 9.)) * .4; }
+vec2 dragged(vec2 x) {
+  vec3 t = under(x);
+  vec4 s = texture(uS, x / uSize);
+  float wide = uShape.x, move = length(uMove), c = t.y;
+  float loose = 1. - smoothstep(8.4, 9.6, log(max(s.z, 1e-3))); // paint that has nearly set won't be pushed about
+  float dig = smoothstep(uShape.w * .5, uShape.w * 3., s.x) * loose;
+  float heap = 1. - smoothstep(.45, 1.3, s.x / min(wide, 1.6)); // it can only be piled so high before it slides back
+  bool comb = uGrip.z > 0.;
+  float grab = uGrip.x * (comb ? mix(1., .5 + .5 * cos(c * uGrip.z * 6.2832), uGrip.w) : 1. - uGrip.w * rough(c));
+  vec2 side = vec2(-uDir.y, uDir.x), d = uMove * t.x * grab * loose * (.35 + .65 * heap);
+  // it's shoved off to both sides, and by a comb into the gaps between its teeth
+  float e = c / wide;
+  d += side * move * uGrip.y * e * exp(-e * e * .8) * exp(-pow(t.z / uShape.y, 2.)) * dig * heap;
+  if (comb) d += side * move * t.x * dig * heap * .1 / (uGrip.z * uShape.y) * sin(c * uGrip.z * 6.2832);
+  vec2 q = (x - uAt) / wide;
+  d += q * uPoke * exp(-dot(q, q) * 1.1) * dig * heap;
+  return d;
+}
+void main() {
+  vec2 x = vUv * uSize;
+  vec4 s = texture(uS, vUv);
+  vec3 t = under(x);
+  vec2 d = uDt > 0. ? texture(uU, vUv).xy * uDt * (1. - t.x) : vec2(0.);
+  float worked = 0., film = .0025, move = length(uMove) + uPoke * .5;
+  if (uShape.x > 0. && move > 0.) {
+    d += dragged(x - .5 * dragged(x)); // from halfway back, or each little step would leave its mark
+    vec2 q = t.yz / uShape.xy;
+    worked = move / min(uShape.x, uShape.y) * exp(-dot(q, q) * .45);
+    film = uFilm * (.35 + 1.3 * rough(t.y)) * mix(1., .6 + .8 * tooth(x), .8);
+  }
+  if (uDrop.z > 0.) {
+    vec2 q = x - uDrop.xy; float r = length(q);
+    float gives = 1. - smoothstep(3., 6.5, log(max(s.z, 1e-3)));
+    d += q / max(r, 1e-3) * (r - sqrt(max(r * r - uDrop.z, 0.))) * gives;
+  }
+  o = vec4(d / uCell, worked, film);
+}`,
+  // Carries everything from where it was. Squeezed together it stands higher, and spread out lower.
+  MOVE: `in vec2 vUv; ${PAINT_GLSL}
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+uniform sampler2D uP0, uP1, uV0, uV1, uW;
+vec2 cell; ivec2 lo; vec2 w0, w12, w3, at0, at12, at3; // Catmull and Rom's curve through sixteen cells, in five looks
+void aim(vec2 x) {
+  vec2 c = floor(x - .5) + .5, f = x - c;
+  w0 = f * (-.5 + f * (1. - .5 * f));
+  vec2 w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f));
+  w3 = f * f * (-.5 + .5 * f);
+  w12 = w1 + w2;
+  at0 = (c - 1.) * cell; at12 = (c + w2 / w12) * cell; at3 = (c + 2.) * cell;
+  lo = ivec2(c - .5);
+}
+vec4 look(sampler2D t) {
+  ivec2 hi = textureSize(t, 0) - 1;
+  vec4 a = texelFetch(t, clamp(lo, ivec2(0), hi), 0), b = texelFetch(t, clamp(lo + ivec2(1, 0), ivec2(0), hi), 0);
+  vec4 c = texelFetch(t, clamp(lo + ivec2(0, 1), ivec2(0), hi), 0), d = texelFetch(t, clamp(lo + 1, ivec2(0), hi), 0);
+  float wa = w12.x * w0.y, wb = w0.x * w12.y, wc = w12.x * w12.y, wd = w3.x * w12.y, we = w12.x * w3.y;
+  vec4 s = texture(t, vec2(at12.x, at0.y)) * wa + texture(t, vec2(at0.x, at12.y)) * wb + texture(t, at12) * wc
+         + texture(t, vec2(at3.x, at12.y)) * wd + texture(t, vec2(at12.x, at3.y)) * we;
+  return clamp(s / (wa + wb + wc + wd + we), min(min(a, b), min(c, d)), max(max(a, b), max(c, d)));
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), hi = textureSize(uW, 0) - 1;
+  vec4 d = texelFetch(uW, p, 0);
+  vec2 l = texelFetch(uW, max(p - ivec2(1, 0), ivec2(0)), 0).xy, r = texelFetch(uW, min(p + ivec2(1, 0), hi), 0).xy;
+  vec2 b = texelFetch(uW, max(p - ivec2(0, 1), ivec2(0)), 0).xy, t = texelFetch(uW, min(p + ivec2(0, 1), hi), 0).xy;
+  float j = (1. - .5 * (r.x - l.x)) * (1. - .5 * (t.y - b.y)) - .25 * (r.y - l.y) * (t.x - b.x);
+  o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0);
+  if (abs(d.x) + abs(d.y) + d.z < 1e-3 && abs(j - 1.) < 1e-4) return;
+  j = clamp(j, 0., 1.9);
+  cell = 1. / vec2(textureSize(uW, 0));
+  vec2 x = gl_FragCoord.xy - d.xy;
+  if (any(lessThan(x, vec2(0.))) || any(greaterThan(x, vec2(textureSize(uW, 0))))) j = 0.;
+  aim(x);
+  vec4 q0 = look(uP0), q1 = look(uP1), q2 = look(uV0), q3 = look(uV1);
+  Paint here = paintOf(o2, o3), m = paintOf(q2, q3);
+  float stays = min(d.w / max(here.v, 1e-5), 1.), goes = (1. - min(d.w / max(m.v, 1e-5), 1.)) * j;
+  // Working paint smooths it, as its own skin pulls it flat, and blends it with what's beside it.
+  if (d.z > .002) {
+    vec4 s0 = vec4(0.), s1 = vec4(0.), s2 = vec4(0.), s3 = vec4(0.);
+    for (int i = 0; i < 4; i++) {
+      vec2 y = (x + 1.4 * vec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5)) * cell;
+      s0 += texture(uP0, y); s1 += texture(uP1, y); s2 += texture(uV0, y); s3 += texture(uV1, y);
+    }
+    float there = s2.x + s2.y + s2.z + s2.w + s3.x, k = min(.5, d.z * ${byKind('blend')});
+    if (there > 1e-5) {
+      float f = m.v / there;
+      q0 = mix(q0, s0 * f, k); q1 = mix(q1, s1 * f, k); q2 = mix(q2, s2 * f, k); q3 = mix(q3, s3 * f, k);
+      // the same paint, but as high as the paint around it
+      float level = mix(1., .25 * there / max(m.v, 1e-5), min(.5, d.z * .9) * smoothstep(.0, .02, m.v));
+      q0 *= level; q1 *= level; q2 *= level; q3 *= level;
+    }
+  }
+  o0 = o0 * stays + q0 * goes; o1 = o1 * stays + q1 * goes; o2 = o2 * stays + q2 * goes; o3 = o3 * stays + q3 * goes;
+}`,
+  // What's steeper than it can hold slides down to what's beside it, paint and all. Runny paint holds next to nothing,
+  // so it comes out smooth, and oil keeps its ridges but not a needle.
+  SLUMP: `in vec2 vUv; ${PAINT_GLSL}
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+uniform sampler2D uP0, uP1, uV0, uV1, uD0; uniform float uCell;
+vec2 like(Paint m) { // how hard it holds, and how deep a puddle of it is at the edge
+  return vec2(${byKind('holds')} * (1. + 1.5 * m.rise * m.p) + 2500. * m.set * m.set, mix(.15, .03, m.f.z));
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), hi = textureSize(uV0, 0) - 1;
+  o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0);
+  Paint m = paintOf(o2, o3);
+  float top = texelFetch(uD0, p, 0).a + m.h, goes = 0.;
+  vec2 me = like(m);
+  vec4 a0 = vec4(0.), a1 = vec4(0.), a2 = vec4(0.), a3 = vec4(0.);
+  for (int i = 0; i < 4; i++) {
+    ivec2 q = p + ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5);
+    if (any(lessThan(q, ivec2(0))) || any(greaterThan(q, hi))) continue;
+    vec4 b2 = texelFetch(uV0, q, 0), b3 = texelFetch(uV1, q, 0);
+    Paint n = paintOf(b2, b3);
+    if (m.h + n.h < 1e-4) continue;
+    float fall = texelFetch(uD0, q, 0).a + n.h - top; // from there to here
+    vec2 it = like(n), hold = fall > 0. ? it : me; // whichever is higher does the sliding
+    float high = fall > 0. ? n.h : m.h, low = fall > 0. ? m.h : n.h;
+    float past = max(0., abs(fall) - uCell * hold.x / (981. * max(high, .02)));
+    past *= mix(smoothstep(.6, 1., high / hold.y), 1., smoothstep(0., .15, low / hold.y));
+    // foam that's moving draws itself smooth, as its bubbles do
+    past += .3 * abs(fall) * min(m.p, n.p) * (1. - max(m.set, n.set)) * smoothstep(0., .1, low);
+    float moved = min(.17 * past, .2 * high) / max(high, 1e-5);
+    if (fall > 0.) {
+      a0 += texelFetch(uP0, q, 0) * moved; a1 += texelFetch(uP1, q, 0) * moved; a2 += b2 * moved; a3 += b3 * moved;
+    } else goes += moved;
+  }
+  o0 = o0 * (1. - goes) + a0; o1 = o1 * (1. - goes) + a1; o2 = o2 * (1. - goes) + a2; o3 = o3 * (1. - goes) + a3;
+}`,
+  COPY: `in vec2 vUv; uniform sampler2D uP0, uP1, uV0, uV1;
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+void main() { ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0); }`,
+  // New paint, added to what's there. uBlob: where, how wide and how high.
+  ADD: `in vec2 vUv; ${PAINT_GLSL}
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+uniform vec2 uSize; uniform vec4 uBlob, uPig0, uPig1, uVeh0, uVeh1; uniform float uLumpy, uSeed;
+void main() {
+  vec2 q = (vUv * uSize - uBlob.xy) / uBlob.z;
+  float a = atan(q.y, q.x);
+  float r = length(q) / (1. + uLumpy * (noise(vec2(cos(a), sin(a)) * 1.1 + uSeed) - .5) * .34);
+  float h = pow(max(0., 1. - r * r), .75) * (1. + uLumpy * .22 * (noise(q * 1.5 + uSeed) - .5));
+  h *= 1. + uLumpy * .16 * sin(6. * r + a * 1. + uSeed) * exp(-r * r * 3.); // a turn of the wrist
+  vec2 tail = q - .2 * sin(vec2(uSeed, uSeed * 1.7));
+  h += uLumpy * .34 * exp(-dot(tail, tail) * 30.); // and the tail it trailed as it let go
+  h *= uBlob.w;
+  o0 = uPig0 * h; o1 = uPig1 * h; o2 = uVeh0 * h; o3 = uVeh1 * h;
+}`,
+};
+const CHEM_GLSL = `
+uniform sampler2D uP0, uP1, uV0, uV1;
+// Paint that's done being wet: set hard, or watercolour with the water gone.
+bool dried(vec4 a, vec4 b) {
+  float v = a.x + a.y + a.z + a.w + b.x;
+  return v > 0. && (b.y / v >= .995 || (a.z / v > .5 && v < .0022) || (v < 1e-4 && a.x / v < .5));
+}
+`;
+// Light through a layer of paint: Kubelka and Munk's formula, four bands at a time (see colourOf).
+const LIGHT_GLSL = `
+uniform vec4 uK[24], uSc[24], uEye[9], uDry[9];
+vec3 cover(vec4 p0, vec4 p1, float foam, vec3 under) {
+  vec3 rgb = vec3(0.);
+  for (int j = 0; j < 3; j++) {
+    vec4 K = p0.x * uK[j] + p0.y * uK[3 + j] + p0.z * uK[6 + j] + p0.w * uK[9 + j] + p1.x * uK[12 + j] + p1.y * uK[15 + j] + p1.z * uK[18 + j] + p1.w * uK[21 + j];
+    vec4 S = p0.x * uSc[j] + p0.y * uSc[3 + j] + p0.z * uSc[6 + j] + p0.w * uSc[9 + j] + p1.x * uSc[12 + j] + p1.y * uSc[15 + j] + p1.z * uSc[18 + j] + p1.w * uSc[21 + j];
+    S += foam + 1e-4;
+    vec4 a = 1.00001 + K / S, b = sqrt(a * a - 1.), T = tanh(min(b * S, 12.));
+    vec4 g = under.x * uDry[j] + under.y * uDry[3 + j] + under.z * uDry[6 + j];
+    vec4 R = (T - g * (a * T - b)) / (a * T - g * T + b);
+    rgb += vec3(dot(uEye[j], R), dot(uEye[3 + j], R), dot(uEye[6 + j], R));
+  }
+  return clamp(rgb, 0., 1.);
+}
+`;
+const SKIN = {
+  // Paint that has dried joins the board, as a colour and a height, and the next coat goes over it.
+  BAKE: `in vec2 vUv; ${PAINT_GLSL} ${CHEM_GLSL} ${LIGHT_GLSL}
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+uniform sampler2D uD0, uD1; uniform mat3 uToDry; uniform vec2 uSize;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(uV0, p, 0), b = texelFetch(uV1, p, 0);
+  o0 = texelFetch(uD0, p, 0); o1 = texelFetch(uD1, p, 0);
+  if (!dried(a, b)) return;
+  Paint m = paintOf(a, b);
+  vec4 p0 = texelFetch(uP0, p, 0), p1 = texelFetch(uP1, p, 0);
+  float grain = 1. + m.f.z * .8 * (.5 - tooth(vUv * uSize));
+  vec3 c = cover(p0 * grain, p1 * grain, b.x * ${decimal(FOAM)}, o0.rgb);
+  float covers = smoothstep(0., .006, m.v);
+  o0 = vec4(uToDry * c, o0.a + (m.f.z > .5 ? 0. : m.h));
+  float gold = p1.w / max(dot(p0, vec4(1.)) + dot(p1, vec4(1.)), 1e-6);
+  o1 = mix(o1, vec4(${byKind('dry')}, gold, 0., m.rise * m.p), covers);
+}`,
+  // Drying, and what else goes on in paint that's left alone.
+  CHEM: `in vec2 vUv; ${PAINT_GLSL} ${CHEM_GLSL}
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+uniform float uDt; uniform vec2 uSize; uniform vec4 uWarm;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), hi = textureSize(uV0, 0) - 1;
+  o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0);
+  if (dried(o2, o3)) { o0 = o1 = o2 = o3 = vec4(0.); return; }
+  Paint m = paintOf(o2, o3);
+  if (m.v <= 0.) return;
+  vec2 q = (vUv * uSize - uWarm.xy) / max(uWarm.z, .01);
+  float warm = uWarm.w * exp(-dot(q, q));
+  if (m.f.z > .05) {
+    // Wet in wet: pigment wanders through the water, and rides it out to the edge, where it dries first.
+    vec4 s0 = vec4(0.), s1 = vec4(0.); float all = 0.;
+    vec4 e0 = vec4(0.), e1 = vec4(0.);
+    float ride = min(.21, uDt * 4.) * m.f.z;
+    for (int i = 0; i < 4; i++) {
+      ivec2 n = clamp(p + ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5), ivec2(0), hi);
+      vec4 a = texelFetch(uV0, n, 0), b = texelFetch(uV1, n, 0), n0 = texelFetch(uP0, n, 0), n1 = texelFetch(uP1, n, 0);
+      float v = a.x + a.y + a.z + a.w + b.x;
+      if (v < 1e-5) continue;
+      float w = min(v, m.v) * (a.z / v);
+      s0 += (n0 / v - o0 / m.v) * w; s1 += (n1 / v - o1 / m.v) * w;
+      float out_ = clamp((m.v - v) * 90., 0., 1.), in_ = clamp((v - m.v) * 90., 0., 1.) * (a.z / v);
+      e0 += n0 * in_ - o0 * out_; e1 += n1 * in_ - o1 * out_;
+    }
+    o0 = max(vec4(0.), o0 + s0 * min(.2, uDt * 1.9) * m.f.z + e0 * ride);
+    o1 = max(vec4(0.), o1 + s1 * min(.2, uDt * 1.9) * m.f.z + e1 * ride);
+  }
+  o2.z = max(0., o2.z - uDt * ${decimal(EVAPORATES)} * (1. + 9. * warm));
+  o3.z = min(o3.x, o3.z + o3.x * uDt * (.004 + .55 * warm)); // puffy paint rises, slowly unless it's warm
+  float sets = ${byKind('sets')} * (1. + 9. * warm) + m.p * (m.rise > .97 ? .05 + .3 * warm : 0.);
+  o3.y = min(m.v, o3.y + uDt * sets * m.v / (.3 + 2.2 * m.v)); // thin paint first
+}`,
+  // What there is to see at each point of the board: the paint's colour and height, then how rough it is, how much
+  // like metal, whether it's wet, and how foamy.
+  COLOUR: `in vec2 vUv; ${PAINT_GLSL} ${LIGHT_GLSL}
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+uniform sampler2D uP0, uP1, uV0, uV1, uD0, uD1; uniform vec2 uSize;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(uV0, p, 0), b = texelFetch(uV1, p, 0), d = texelFetch(uD0, p, 0), e = texelFetch(uD1, p, 0);
+  vec4 p0 = texelFetch(uP0, p, 0), p1 = texelFetch(uP1, p, 0);
+  Paint m = paintOf(a, b);
+  vec2 x = vUv * uSize;
+  float t = tooth(x), grain = 1. + m.f.z * .8 * (.5 - t);
+  // acrylic is milky until it sets, so it dries a little darker than it goes on
+  float foam = b.x * ${decimal(FOAM)} + a.y * 7. * (1. - m.set);
+  vec3 c = cover(p0 * grain, p1 * grain, foam, d.rgb);
+  float covers = smoothstep(0., .006, m.v);
+  c *= 1. - .1 * covers * m.f.z; // wet paper is darker than dry
+  float gold = p1.w / max(dot(p0, vec4(1.)) + dot(p1, vec4(1.)), 1e-6);
+  float rough = mix(${byKind('wet')}, ${byKind('dry')}, m.set * m.set);
+  // bubbles break its surface as it rises
+  float puffy = m.rise * m.p;
+  float h = d.a + m.h + puffy * .05 * (noise(x * 6.) + .6 * noise(x * 13.) - .8) * smoothstep(0., .2, m.h);
+  o0 = vec4(c, h);
+  o1 = vec4(mix(e.x, rough, covers), mix(e.y, gold, covers), covers, mix(e.w, m.p, covers));
+}`,
+  // Which way each point faces, how much of the room it sees, and how much of the window.
+  RELIEF: `in vec2 vUv; out vec4 o; ${PAINT_GLSL} uniform sampler2D uC; uniform vec2 uSize; uniform float uCell; uniform vec3 uKey;
+float H(vec2 uv) { return textureLod(uC, uv, 0.).a; }
+void main() {
+  vec2 px = uCell / uSize;
+  float l = H(vUv - vec2(px.x, 0.)), r = H(vUv + vec2(px.x, 0.)), b = H(vUv - vec2(0., px.y)), t = H(vUv + vec2(0., px.y));
+  float bl = H(vUv - px), tr = H(vUv + px), br = H(vUv + vec2(px.x, -px.y)), tl = H(vUv + vec2(-px.x, px.y));
+  vec2 g = vec2((r - l) * 2. + tr - tl + br - bl, (t - b) * 2. + tl - bl + tr - br) / (8. * uCell);
+  float h = H(vUv), sky = 0.;
+  for (int i = 0; i < 12; i++) {
+    float a = float(i) * 2.399, d = .16 + .13 * float(i);
+    sky += clamp((H(vUv + vec2(cos(a), sin(a)) * d / uSize) - h) / d, 0., 1.3);
+  }
+  float lit = 1.;
+  vec2 way = normalize(uKey.xy); float up = uKey.z / length(uKey.xy);
+  float off = hash(gl_FragCoord.xy) - .5; // each point looks at places of its own, or a long shadow comes out striped
+  for (int i = 1; i <= 18; i++) {
+    float j = float(i) + off, d = .055 * j + .009 * j * j;
+    lit = min(lit, 1. - clamp((H(vUv + way * d / uSize) - h - up * d) / (.05 + d * .3), 0., 1.));
+  }
+  o = vec4(g, 1. - clamp(sky / 12. * 1.25, 0., .85), lit);
+}`,
+};
+
+// The board and everything on it.
+const Sim = {
+  alive: 0, // seconds for which paint could still be moving by itself
+  drying: 0, // and for which it could still be drying
+  since: 0, // seconds since the chemistry last ran
+  warm: [0, 0, 0, 0], // where the dryer blows: x, y, how wide and how hot
+  tip: [0, 0], // how far the board leans, as the sine of the angle each way
+  tool: null, // what's touching the paint now
+  dirty: null, // the box that needs painting again
+
+  // size: the board in centimetres. fine: cells to a centimetre.
+  init(size, fine, undos) {
+    this.size = size;
+    this.W = Math.round((size[0] * fine) / 2) * 2;
+    this.H = Math.round((size[1] * fine) / 2) * 2;
+    this.cell = size[0] / this.W;
+    this.make = {};
+    for (const [name, src] of Object.entries({ ...SIM, ...SKIN })) this.make[name] = new Program(src);
+    const half = () => new Layer(this.W / 2, this.H / 2);
+    const whole = (n) => new Layer(this.W, this.H, n);
+    this.wet = [whole(4), whole(4)]; // pigments, pigments, vehicles, and puffy with how set and puffed it all is
+    this.dry = [whole(2), whole(2)];
+    this.like = half();
+    this.drive = half();
+    this.level = [half(), half()];
+    this.flow = [half(), half()];
+    this.whence = whole(1);
+    this.look = whole(2);
+    this.relief = whole(1);
+    if (![this.wet[0], this.dry[0], this.like].every((l) => l.ok)) return false;
+    this.past = Array.from({ length: undos }, () => ({ wet: whole(4), dry: whole(2), kept: false }));
+    this.light = {
+      uK: CURVE_K.flat(),
+      uSc: CURVE_S.flat(),
+      uEye: EYE.flat(),
+      uDry: DRY.flat(),
+    };
+    return true;
+  },
+  paints(from = this.wet[0]) {
+    const [uP0, uP1, uV0, uV1] = from.t;
+    return { uP0, uP1, uV0, uV1 };
+  },
+  // A clean board of one colour, given in linear light.
+  fresh(rgb) {
+    this.wet[0].clear();
+    this.flow[0].clear();
+    this.primed ??= new Program(`in vec2 vUv; ${PAINT_GLSL} uniform vec2 uSize; uniform vec3 uRgb;
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0., 0.); }`);
+    fill(this.primed, this.dry[0], { uSize: this.size, uRgb: RGB_TO_DRY.map((row) => dot(row, rgb)) });
+    this.alive = this.drying = 0;
+    this.touch();
+  },
+
+  /* ---- undo ---- */
+  copy(from, to) {
+    const [uP0, uP1, uV0 = uP0, uV1 = uP1] = from.t;
+    fill(this.make.COPY, to, { uP0, uP1, uV0, uV1 });
+  },
+  keep() {
+    const old = this.past.pop();
+    if (!old) return;
+    this.copy(this.wet[0], old.wet);
+    this.copy(this.dry[0], old.dry);
+    old.kept = true;
+    old.drying = this.drying;
+    this.past.unshift(old);
+  },
+  canUndo() {
+    return Boolean(this.past?.[0]?.kept);
+  },
+  undo() {
+    if (!this.canUndo()) return;
+    const last = this.past.shift();
+    this.copy(last.wet, this.wet[0]);
+    this.copy(last.dry, this.dry[0]);
+    this.flow[0].clear();
+    last.kept = false;
+    this.past.push(last);
+    this.drying = last.drying;
+    this.alive = Math.min(3, this.drying);
+    this.touch();
+  },
+
+  /* ---- boxes, in cells ---- */
+  box([x, y], reach) {
+    const at = (v, most) => clamp(v, 0, most);
+    return [
+      at(Math.floor((x - reach) / this.cell), this.W),
+      at(Math.floor((y - reach) / this.cell), this.H),
+      at(Math.ceil((x + reach) / this.cell), this.W),
+      at(Math.ceil((y + reach) / this.cell), this.H),
+    ];
+  },
+  grow: (b, by) => [Math.max(0, b[0] - by), Math.max(0, b[1] - by), Math.min(Sim.W, b[2] + by), Math.min(Sim.H, b[3] + by)],
+  touch(b = [0, 0, this.W, this.H]) {
+    const d = this.dirty;
+    this.dirty = d ? [Math.min(d[0], b[0]), Math.min(d[1], b[1]), Math.max(d[2], b[2]), Math.max(d[3], b[3])] : b;
+  },
+  // Paint of this kind may go on moving and drying for a while.
+  wake(kind, seconds = 1) {
+    const { sets } = KINDS[kind];
+    this.alive = Math.max(this.alive, { water: 30, pour: 45 }[kind] ?? 2.5, seconds);
+    this.drying = Math.max(this.drying, kind === 'water' ? 150 : kind === 'puff' ? 400 : sets ? 5 / sets : 0);
+  },
+
+  /* ---- paint goes on ---- */
+  // A round of paint `wide` across its radius and `high` in the middle. shove pushes aside what's there to make room.
+  add(at, wide, high, paint, { lumpy = 0, seed = 0, shove = 0 } = {}) {
+    const kind = KINDS[paint.kind];
+    if (shove > 0) {
+      const values = { uDt: 0, uDrop: [at[0], at[1], shove, 0], uShape: [0, 0, 2, 0.01], uAt: at, uMove: [0, 0], uDir: [1, 0] };
+      this.move(values, null);
+    }
+    const pig = PIGMENT.map((p) => (paint.recipe[p] || 0) * kind.load);
+    const veh = KIND.map((k) => (k === paint.kind ? 1 : 0));
+    const b = this.box(at, wide * 1.5);
+    fill(this.make.ADD, this.wet[0], {
+      uSize: this.size,
+      uBlob: [at[0], at[1], wide, high],
+      uPig0: pig.slice(0, 4),
+      uPig1: pig.slice(4),
+      uVeh0: veh.slice(0, 4),
+      uVeh1: [veh[4], 0, 0, 0],
+      uLumpy: lumpy,
+      uSeed: seed,
+    }, b, true);
+    this.touch(b);
+    this.wake(paint.kind);
+  },
+
+  /* ---- paint moves ---- */
+  // One step of moving it all, over the whole board or a box of it.
+  move(values, b) {
+    fill(this.make.WHENCE, this.whence, {
+      uS: this.like.t[0],
+      uU: this.flow[0].t[0],
+      uSize: this.size,
+      uCell: this.cell,
+      uPoke: 0,
+      uSeed: 0,
+      uFilm: 0.003,
+      uGrip: [0, 0, 0, 0],
+      uDrop: [0, 0, 0, 0],
+      ...values,
+    }, b && this.grow(b, 2));
+    fill(this.make.MOVE, this.wet[1], { ...this.paints(), uW: this.whence.t[0] }, b);
+    if (b) fill(this.make.COPY, this.wet[0], this.paints(this.wet[1]), b);
+    else this.wet.reverse();
+    this.touch(b || undefined);
+  },
+  measure() {
+    const [uV0, uV1] = this.wet[0].t.slice(2);
+    fill(this.make.LIKE, this.like, { uV0, uV1, uD0: this.dry[0].t[0], uSize: this.size, uWarm: this.warm });
+  },
+  // A tool goes from one place to another, both in centimetres on the board. `poke` presses it in where it stands.
+  stroke(tool, from, to, dir, poke = 0) {
+    const uMove = sub(to, from);
+    const uAt = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    this.move({
+      uDt: 0,
+      uAt,
+      uMove,
+      uDir: dir,
+      uShape: tool.shape,
+      uGrip: tool.grip,
+      uFilm: tool.film,
+      uSeed: tool.seed,
+      uPoke: poke,
+    }, this.box(uAt, Math.max(tool.shape[0], tool.shape[1]) * 2.1 + Math.hypot(...uMove)));
+  },
+  // Gravity, momentum and moving air, for one step of dt seconds.
+  run(dt, air) {
+    const { DRIVE, LEVEL, SOLVE, FLOW, DRAG } = this.make;
+    const uS = this.like.t[0];
+    const uDx = this.cell * 2;
+    const tool = this.tool || { at: [0, 0], speed: [0, 0], dir: [1, 0], shape: [0, 0, 2, 1] };
+    const about = { uS, uSize: this.size, uDt: dt, uDx, uAt: tool.at, uDir: tool.dir, uShape: tool.shape };
+    fill(DRIVE, this.drive, { ...about, uU: this.flow[0].t[0], uTip: this.tip, uAir: air, uMove: tool.speed });
+    fill(LEVEL, this.level[0], { ...about, uA: this.drive.t[0] });
+    for (let i = 0; i < 12; i++) {
+      fill(SOLVE, this.level[1], { uB: this.level[0].t[0] });
+      this.level.reverse();
+    }
+    fill(FLOW, this.flow[0], { uA: this.drive.t[0], uB: this.level[0].t[0], uDx });
+    for (let i = 0; i < 2; i++) {
+      fill(DRAG, this.flow[1], { ...about, uU: this.flow[0].t[0] });
+      this.flow.reverse();
+    }
+    this.move({ uDt: dt, uAt: tool.at, uMove: [0, 0], uDir: tool.dir, uShape: tool.shape }, null);
+    for (let i = 0; i < 2; i++) {
+      fill(this.make.SLUMP, this.wet[1], { ...this.paints(), uD0: this.dry[0].t[0], uCell: this.cell });
+      this.wet.reverse();
+    }
+  },
+  react(dt) {
+    const { BAKE, CHEM } = this.make;
+    const values = { ...this.paints(), uSize: this.size, uDt: dt, uWarm: this.warm };
+    const [uD0, uD1] = this.dry[0].t;
+    fill(BAKE, this.dry[1], { ...values, ...this.light, uD0, uD1, uToDry: [0, 1, 2].flatMap((c) => RGB_TO_DRY.map((r) => r[c])) });
+    this.dry.reverse();
+    fill(CHEM, this.wet[1], values);
+    this.wet.reverse();
+    this.touch();
+  },
+  step(dt, air = [0, 0, 0, 0]) {
+    const pushed = this.tip[0] || this.tip[1] || air[3] || this.warm[3];
+    if (pushed && this.drying + this.alive > 0) this.alive = Math.max(this.alive, 2);
+    if (this.alive > 0) {
+      this.measure();
+      this.run(dt, air);
+      this.alive -= dt;
+    }
+    if (this.warm[3]) this.drying = Math.max(this.drying, 1);
+    this.since += dt;
+    // paint that's only sitting there drying can be looked in on less often
+    if (this.drying > 0 && this.since > (this.alive > 0 ? 0.066 : 0.19)) {
+      this.react(Math.min(this.since, 0.2));
+      this.drying -= this.since;
+      this.since = 0;
+    } else if (this.drying <= 0) this.since = 0;
+  },
+
+  /* ---- what it looks like ---- */
+  // Works out the colour and relief of whatever changed. Says whether anything had.
+  paint(key) {
+    if (!this.dirty) return false;
+    const [uD0, uD1] = this.dry[0].t;
+    fill(this.make.COLOUR, this.look, { ...this.paints(), ...this.light, uD0, uD1, uSize: this.size }, this.grow(this.dirty, 2));
+    fill(this.make.RELIEF, this.relief, { uC: this.look.t[0], uSize: this.size, uCell: this.cell, uKey: key }, this.grow(this.dirty, Math.ceil(4 / this.cell)));
+    this.dirty = null;
+    return true;
+  },
+  // The numbers in a small box around a place, averaged: each texture of a layer in turn.
+  read(layer, [x, y], reach = 0) {
+    const n = Math.max(1, Math.round((reach * 2) / this.cell));
+    const at = [Math.floor(x / this.cell - (n - 1) / 2), Math.floor(y / this.cell - (n - 1) / 2)];
+    const px = new Float32Array(n * n * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo);
+    const all = layer.t.map((_, i) => {
+      gl.readBuffer(gl.COLOR_ATTACHMENT0 + i);
+      gl.readPixels(clamp(at[0], 0, layer.w - n), clamp(at[1], 0, layer.h - n), n, n, gl.RGBA, gl.FLOAT, px);
+      return [0, 1, 2, 3].map((c) => px.reduce((t, v, j) => (j % 4 === c ? t + v : t), 0) / (n * n));
+    });
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
+    return all;
+  },
+};
+
+/* ------------------------------------------------------------------ *
+ *  THE ROOM
+ *  A board on a studio table by a tall window. The window is the light and what shines in the wet paint.
+ *  Centimetres: x to the right, y up the board and away from you, z up.
+ * ------------------------------------------------------------------ */
+const THICK = 1.3; // the board
+const KEY = unit([-0.62, 0.66, 0.78]); // the way to the window
+const PANE = [unit(cross([0, 0, 1], KEY)), unit(cross(KEY, unit(cross([0, 0, 1], KEY))))]; // across it, and up it
+
+const ROOM_GLSL = `
+uniform vec3 uKey, uPaneX, uPaneY, uUp; uniform float uDark;
+// What's in the room in one direction, seen in something this rough: walls, and a window with bars in it.
+vec3 room(vec3 r, float rough) {
+  float up = dot(r, uUp);
+  vec3 c = mix(vec3(.20, .19, .18), mix(vec3(.42, .42, .42), vec3(.66, .67, .69), smoothstep(0., .9, up)), smoothstep(-.25, .2, up));
+  c *= mix(1., .32, uDark);
+  float d = dot(r, uKey);
+  if (d > .05) {
+    vec2 q = vec2(dot(r, uPaneX), dot(r, uPaneY)) / d;
+    float e = .02 + rough * .75;
+    vec2 size = vec2(.36, .5);
+    vec2 m = smoothstep(size + e, size - e, abs(q));
+    float b = .022 + e * .4, soft = 1. / (1. + rough * 9.);
+    float bars = (1. - soft * (1. - smoothstep(.012, b, abs(q.x)))) * (1. - soft * (1. - smoothstep(.012, b, abs(abs(q.y) - .17))));
+    c += mix(vec3(1.02, 1.03, 1.06), vec3(1.12, .92, .66), uDark) * 5.2 * m.x * m.y * bars / (1. + rough * rough * 22.);
+  }
+  return c;
+}
+vec3 shade(vec3 n, vec3 v, vec3 rgb, float rough, float metal, float lit, float open) {
+  float nl = dot(n, uKey), nv = max(dot(n, v), .02);
+  float day = max(0., (nl + .12) / 1.12);
+  vec3 key = mix(vec3(1.0, .995, .98), vec3(1.0, .84, .62), uDark) * 1.02 * day * lit;
+  float up = .5 + .5 * dot(n, uUp);
+  vec3 sky = mix(vec3(.34, .335, .33), vec3(.13, .15, .2), uDark) * mix(.55, 1., up * (2. - up)) * open;
+  // light that's been through the paint and out again warms the creases
+  vec3 c = rgb * (key + sky * mix(vec3(1.), .6 + .8 * rgb, 1. - open)) * (1. - .75 * metal);
+  vec3 f0 = mix(vec3(.04), rgb * 1.15, metal);
+  vec3 F = f0 + (1. - f0) * pow(1. - nv, 5.) * (1. - rough) * .8;
+  vec3 r = reflect(-v, n);
+  float hidden = mix(open, 1., .25) * (.35 + .65 * lit);
+  return c + room(r, rough) * F * hidden;
+}
+vec3 screen(vec3 c) {
+  c = min(c, vec3(1.) - exp(-c * 2.2) * .16); // bright parts roll off instead of clipping
+  c = clamp(c, 0., 1.);
+  return mix(12.92 * c, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c));
+}
+`;
+
+const VIEW = {
+  // The table, and the board's shadow on it.
+  TABLE: `in vec2 vUv; out vec4 o; ${PAINT_GLSL} ${ROOM_GLSL}
+uniform vec3 uEye, uRay0, uRayX, uRayY, uMid; uniform mat3 uLean; uniform vec2 uSize; uniform vec4 uGlobs[4];
+float outside(vec2 q, vec2 half_) { vec2 d = abs(q) - half_; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+void main() {
+  vec3 ray = normalize(uRay0 + uRayX * (vUv.x * 2. - 1.) + uRayY * (vUv.y * 2. - 1.));
+  float t = (-${decimal(THICK)} - uEye.z) / min(ray.z, -.001);
+  vec3 p = uEye + ray * t;
+  // linoleum: flecks of two sizes in a plain ground
+  float big = noise(p.xy * 1.7) - .5, fleck = smoothstep(.74, .8, noise(p.xy * 5.3 + 40.)), dark_ = smoothstep(.77, .83, noise(p.xy * 6.1));
+  vec3 rgb = mix(vec3(.205, .262, .252), vec3(.028, .036, .042), uDark) * (1. + .1 * big);
+  rgb = mix(rgb, rgb * 1.5 + .015, fleck * .5); rgb = mix(rgb, rgb * .55, dark_ * .5);
+  // straight up at the window from here, does the board get in the way?
+  vec3 n = uLean[2];
+  float up = dot(uMid - p, n) / dot(uKey, n);
+  vec3 q = (p + uKey * up - uMid) * uLean;
+  float soft = .5 + .16 * max(up, 0.);
+  float lit = smoothstep(-soft, soft, outside(q.xy, uSize * .5));
+  float open = 1. - .6 * exp(-max(outside(((p - uMid) * uLean).xy, uSize * .5), 0.) / (1.2 + uMid.z)) / (1. + uMid.z * .3);
+  for (int i = 0; i < 4; i++) if (uGlobs[i].w > 0.) {
+    vec3 g = uGlobs[i].xyz + vec3(0., 0., 0.) - p; vec2 s = g.xy - uKey.xy / uKey.z * g.z;
+    lit *= mix(1., smoothstep(uGlobs[i].w * .3, uGlobs[i].w * 1.8, length(s)), .7);
+  }
+  vec3 c = shade(uUp, -ray, rgb, .55, 0., lit, open);
+  c *= mix(1., .55, smoothstep(26., 95., length(p.xy - uKey.xy * 14.)));
+  o = vec4(screen(c), 1.);
+}`,
+  // The board, raised by the paint on it. aAt.z is 1 around the skirt that makes its sides.
+  BOARD_V: `${GLSL}
+in vec3 aAt; out vec2 vUv; out vec3 vAt; out float vSide; out float vTop;
+uniform sampler2D uC; uniform vec2 uSize; uniform mat4 uSee; uniform mat3 uLean; uniform vec3 uMid;
+void main() {
+  vUv = aAt.xy; vSide = aAt.z;
+  // softened, or a cliff in the paint would show the grid it's made on
+  vec2 px = 1. / vec2(textureSize(uC, 0));
+  vTop = 0.;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * .7854;
+    vTop += .125 * textureLod(uC, vUv + px * vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.1 : 1.9), 0.).a;
+  }
+  vAt = vec3((vUv - .5) * uSize, aAt.z > .5 ? -${decimal(THICK)} : vTop);
+  gl_Position = uSee * vec4(uLean * vAt + uMid, 1.);
+}`,
+  BOARD: `in vec2 vUv; in vec3 vAt; in float vSide; in float vTop; out vec4 o; ${PAINT_GLSL} ${ROOM_GLSL}
+uniform sampler2D uC, uL, uR; uniform vec3 uEye; uniform vec2 uSize; uniform vec4 uGlobs[4], uRing;
+// A cubic B-spline through the grid's points, so the edge of a glob is a curve and not the stairs it's stored as.
+vec4 curved(sampler2D s, vec2 uv) {
+  vec2 size = vec2(textureSize(s, 0)), x = uv * size - .5, f = fract(x), g = 1. - f;
+  x -= f;
+  vec2 a = g * g * g / 6., d = f * f * f / 6., b = 2. / 3. - f * f * (1. - f * .5), c = 1. - a - b - d;
+  vec2 p = a + b, q = c + d, l = (x - .5 + b / p) / size, h = (x + 1.5 + d / q) / size;
+  return p.y * (p.x * texture(s, l) + q.x * texture(s, vec2(h.x, l.y))) + q.y * (p.x * texture(s, vec2(l.x, h.y)) + q.x * texture(s, h));
+}
+void main() {
+  vec4 c = curved(uC, vUv), l = texture(uL, vUv), r = texture(uR, vUv);
+  vec3 v = normalize(uEye - vAt);
+  if (vSide > 0.) {
+    vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt)));
+    float along = abs(n.x) > .5 ? vAt.y : vAt.x;
+    float run = l.z * (.15 + 1.1 * pow(noise(vec2(along * 1.1, 3.)), 2.) + .25 * noise(vec2(along * 3.7, 9.)));
+    float wet = smoothstep(.03, -.03, (vTop - vAt.z) - run * smoothstep(0., .25, vTop) * 1.4);
+    vec3 wood = mix(vec3(.62, .55, .45), vec3(.70, .69, .66), smoothstep(-.16, -.1, vAt.z));
+    o = vec4(screen(shade(n, v, mix(wood, c.rgb, wet), mix(.7, l.x, wet), 0., .9, .8)), 1.);
+    return;
+  }
+  vec3 n = normalize(vec3(-r.xy, 1.));
+  float metal = l.y, rough = l.x;
+  if (metal > .01) { // flakes of mica, each lying its own way
+    vec2 f = floor(vAt.xy * 24.);
+    n = normalize(n + (vec3(hash(f), hash(f + 31.), .5) - .5) * .5 * metal);
+    rough = mix(rough, max(rough, .3), metal);
+  }
+  float lit = r.w;
+  for (int i = 0; i < 4; i++) if (uGlobs[i].w > 0.) {
+    vec3 g = uGlobs[i].xyz - vAt; vec2 s = g.xy - uKey.xy / uKey.z * g.z;
+    lit *= mix(1., smoothstep(uGlobs[i].w * .35, uGlobs[i].w * (1.1 + .1 * g.z), length(s)), .8);
+  }
+  // foam lets light in, so its shadows are never dark
+  lit = mix(lit, max(lit, .45), l.w * .6);
+  vec3 rgb = shade(n, v, c.rgb, rough, metal, lit, r.z);
+  if (uRing.z > 0.) { // where the mouse, or the keyboard's finger, is
+    float d = abs(length(vAt.xy - uRing.xy) - uRing.z), w = uRing.w;
+    rgb = mix(rgb, vec3(.02), .5 * smoothstep(w * 2.2, w, d));
+    rgb = mix(rgb, vec3(1.), .9 * smoothstep(w, w * .4, d));
+  }
+  o = vec4(screen(rgb), 1.);
+}`,
+  // A glob on its way down.
+  GLOB_V: `${GLSL}
+in vec2 aAt; out vec3 vAt; out vec3 vN; ${PAINT_GLSL}
+uniform mat4 uSee; uniform vec4 uGlob; uniform vec3 uPull; uniform float uWobble, uSeed;
+vec3 skin(vec2 a) {
+  vec3 n = vec3(cos(a.x) * sin(a.y), sin(a.x) * sin(a.y), cos(a.y));
+  float r = 1. + uWobble * (noise(n.xy * 1.7 + n.z * 1.3 + uSeed) + .5 * noise(n.yz * 3.1 + n.x * 2. + uSeed) - .75);
+  vec3 p = n * r;
+  float k = dot(p, uPull);
+  return p + uPull * (k > 0. ? k * k * .8 : k * .25) - .1 * length(uPull) * (p - uPull * k);
+}
+void main() {
+  vec2 a = aAt * vec2(6.28319, 3.14159);
+  vec3 p = skin(a);
+  vec3 n = cross(skin(a + vec2(0., .02)) - p, skin(a + vec2(.02, 0.)) - p);
+  vec3 out_ = vec3(cos(a.x) * sin(a.y), sin(a.x) * sin(a.y), cos(a.y));
+  vN = length(n) < 1e-6 ? out_ : normalize(n) * sign(dot(n, out_) + 1e-6);
+  vAt = uGlob.xyz + p * uGlob.w;
+  gl_Position = uSee * vec4(vAt, 1.);
+}`,
+  GLOB: `in vec3 vAt; in vec3 vN; out vec4 o; ${ROOM_GLSL}
+uniform vec3 uEye, uRgb; uniform vec2 uSkin; uniform float uClear;
+void main() {
+  vec3 n = normalize(vN), v = normalize(uEye - vAt);
+  vec3 c = screen(shade(n, v, uRgb, uSkin.x, uSkin.y, 1., .55 + .45 * smoothstep(-1., .6, n.z)));
+  // with no pigment in it there's only its shine to see, and its edge
+  float a = mix(1., clamp(.12 + .7 * pow(1. - max(dot(n, v), 0.), 2.) + 1.6 * max(0., c.g - .82), 0., 1.), uClear);
+  o = vec4(c * a, a);
+}`,
+};
+
+const Eye = { az: 0, el: 1.05, zoom: 1, fov: 0.5, dist: 60, off: [0, 0], see: null, at: [0, 0, 0] };
+const HOME = { az: 0, el: 1.05, zoom: 1 };
+const Show = {
+  scale: 1,
+  stale: true, // whether what's on screen is out of date
+  globs: [], // [x, y, z, radius] of what's in the air, for its shadow
+  ring: [0, 0, 0, 0],
+  dark: 0,
+
+  init(canvas) {
+    gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    if (!gl) return false;
+    // drawing to half floats, which every phone that has WebGL 2 can do by one name or the other
+    if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return false;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const who = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    this.soft = /swiftshader|llvmpipe|software|basic render/i.test(who); // no graphics hardware
+    return true;
+  },
+  build() {
+    this.table = new Program(VIEW.TABLE);
+    this.board = new Program(VIEW.BOARD, VIEW.BOARD_V);
+    this.glob = new Program(VIEW.GLOB, VIEW.GLOB_V);
+    const grid = (w, h, skirt) => {
+      const at = [];
+      const tri = [];
+      for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) at.push(x / w, y / h, 0);
+      const i = (x, y) => y * (w + 1) + x;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) tri.push(i(x, y), i(x + 1, y), i(x, y + 1), i(x + 1, y), i(x + 1, y + 1), i(x, y + 1));
+      if (skirt) {
+        // its own copy of each edge, top and bottom, so a side is flat to its corner
+        for (const [n, to] of [
+          [w, (k) => [k / w, 0]],
+          [h, (k) => [1, k / h]],
+          [w, (k) => [1 - k / w, 1]],
+          [h, (k) => [0, 1 - k / h]],
+        ]) {
+          const first = at.length / 3;
+          for (let k = 0; k <= n; k++) at.push(...to(k), 0.001, ...to(k), 1);
+          for (let k = 0; k < n; k++) {
+            const a = first + k * 2;
+            tri.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+          }
+        }
+      }
+      return [at, tri];
+    };
+    const mesh = (program, size, [at, tri]) => {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const data = size === 3 ? at : at.filter((_, i) => i % 3 !== 2);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+      const where = gl.getAttribLocation(program.p, 'aAt');
+      gl.enableVertexAttribArray(where);
+      gl.vertexAttribPointer(where, size, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(tri), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, count: tri.length };
+    };
+    const step = 1;
+    this.sheet = mesh(this.board, 3, grid(Math.round(Sim.W / step), Math.round(Sim.H / step), true));
+    this.ball = mesh(this.glob, 2, grid(48, 32, false));
+  },
+  resize(w, h, ratio) {
+    const most = this.soft ? 0.5 : Math.min(ratio, 2) * this.scale;
+    const [W, H] = [Math.round(w * most), Math.round(h * most)];
+    if (view.width !== W || view.height !== H) {
+      view.width = W;
+      view.height = H;
+      this.stale = true;
+    }
+  },
+
+  // Which way the board's own axes point, as it leans.
+  lean() {
+    const [tx, ty] = Sim.tip;
+    const n = [tx, ty, Math.sqrt(Math.max(0.05, 1 - tx * tx - ty * ty))];
+    const x = unit(cross([0, 1, 0], n));
+    const y = cross(n, x);
+    // it's picked up as it's tipped, so no corner goes through the table
+    const up = (Math.abs(x[2]) * Sim.size[0] + Math.abs(y[2]) * Sim.size[1]) / 2;
+    return { axes: [x, y, n], mid: [0, 0, up * 0.9] };
+  },
+  // Stands the camera where it's asked for: far enough back that the board fills the part of the screen the controls
+  // leave free, given as left, top, right, bottom from 0 to 1.
+  aim(free, aspect) {
+    const { az, el, fov, zoom } = Eye;
+    const back = [Math.sin(az) * Math.cos(el), -Math.cos(az) * Math.cos(el), Math.sin(el)];
+    const f = back.map((v) => -v);
+    const s = unit([Math.cos(az), Math.sin(az), 0]);
+    const u = cross(s, f);
+    const k = 1 / Math.tan(fov / 2);
+    const [w, h] = [(free[2] - free[0]) * 0.94, (free[3] - free[1]) * 0.94];
+    const corners = [-0.5, 0.5].flatMap((x) => [-0.5, 0.5].map((y) => [x * Sim.size[0], y * Sim.size[1], 0]));
+    const spread = (dist) => {
+      const px = corners.map((c) => [(dot(c, s) * k) / aspect / (dist + dot(c, f)), (dot(c, u) * k) / (dist + dot(c, f))]);
+      const [xs, ys] = [0, 1].map((i) => px.map((p) => p[i]));
+      return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    };
+    let [lo, hi] = [30, 400];
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) / 2;
+      const [x0, x1, y0, y1] = spread(mid);
+      if ((x1 - x0) / 2 > w || (y1 - y0) / 2 > h) lo = mid;
+      else hi = mid;
+    }
+    Eye.dist = hi / zoom;
+    const [x0, x1, y0, y1] = spread(hi);
+    const off = [free[0] + free[2] - 1 - ((x0 + x1) / 2) * zoom ** 0.5, 1 - free[1] - free[3] - ((y0 + y1) / 2) * zoom ** 0.5];
+    const { mid: lifted } = this.lean();
+    const at = back.map((v, i) => v * Eye.dist + lifted[i] * 0.8); // it follows the board up as it's tipped
+    const [n, m] = [Eye.dist * 0.2, Eye.dist * 3 + 100];
+    const project = new Float32Array([k / aspect, 0, 0, 0, 0, k, 0, 0, -off[0], -off[1], (m + n) / (n - m), -1, 0, 0, (2 * m * n) / (n - m), 0]);
+    const place = new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, at), -dot(u, at), dot(f, at), 1]);
+    const see = mul4(project, place);
+    if (Eye.see && see.every((v, i) => v === Eye.see[i])) return;
+    // the ray through each point of the screen
+    const ray = (x, y) => f.map((v, i) => v + ((x - off[0]) * aspect * s[i]) / k + ((y - off[1]) * u[i]) / k);
+    const mid = ray(0, 0);
+    Object.assign(Eye, { see, at, rays: [mid, sub(ray(1, 0), mid), sub(ray(0, 1), mid)] });
+    this.stale = true;
+  },
+  // Where a point of the screen (0 to 1, from the top left) falls on the board, or on a plane `up` above it, in the
+  // board's own centimetres from its bottom left corner.
+  onBoard(x, y, up = 0.15) {
+    const [mid, across, over] = Eye.rays;
+    const ray = mid.map((v, i) => v + across[i] * (x * 2 - 1) + over[i] * (1 - y * 2));
+    const { axes, mid: centre } = this.lean();
+    const from = sub(Eye.at, centre);
+    const [a, d] = [axes.map((n) => dot(n, from)), axes.map((n) => dot(n, ray))];
+    const t = (up - a[2]) / Math.min(-1e-4, d[2]);
+    return [a[0] + d[0] * t + Sim.size[0] / 2, a[1] + d[1] * t + Sim.size[1] / 2];
+  },
+  // And the other way: where a point above the board is on the screen.
+  onScreen([x, y], up = 0) {
+    const { axes, mid } = this.lean();
+    const p = [x - Sim.size[0] / 2, y - Sim.size[1] / 2, up];
+    const w = mid.map((v, i) => v + axes.reduce((t, n, j) => t + n[i] * p[j], 0));
+    const c = [0, 1, 3].map((r) => Eye.see[r] * w[0] + Eye.see[4 + r] * w[1] + Eye.see[8 + r] * w[2] + Eye.see[12 + r]);
+    return [(c[0] / c[2] + 1) / 2, (1 - c[1] / c[2]) / 2];
+  },
+
+  ballOf(paint, values) {
+    const { recipe, kind } = paint;
+    const { wet, load } = KINDS[kind];
+    const parts = Object.values(recipe).reduce((a, b) => a + b, 0);
+    this.glob.use({
+      ...values,
+      uRgb: colourOf(recipe, load * (kind === 'water' ? 0.35 : 1.5), 0.62, kind === 'puff' ? FOAM : 0),
+      uSkin: [wet, (recipe.gold || 0) / Math.max(parts, 1e-6)],
+      uClear: parts ? 0 : 1,
+    });
+    gl.bindVertexArray(this.ball.vao);
+    gl.drawElements(gl.TRIANGLES, this.ball.count, gl.UNSIGNED_INT, 0);
+  },
+  // A picture of a glob of each of these paints, for the pots: the real thing, drawn as it would be on the board.
+  portraits(paints, px) {
+    if (this.studio?.px !== px) {
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      for (const [format, where] of [
+        [gl.RGBA8, gl.COLOR_ATTACHMENT0],
+        [gl.DEPTH_COMPONENT16, gl.DEPTH_ATTACHMENT],
+      ]) {
+        const r = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, r);
+        gl.renderbufferStorage(gl.RENDERBUFFER, format, px, px);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, where, gl.RENDERBUFFER, r);
+      }
+      this.studio = { px, fbo };
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.studio.fbo);
+    gl.viewport(0, 0, px, px);
+    gl.enable(gl.DEPTH_TEST);
+    // looking down at it, as the camera does, from far enough off that nothing gets smaller with distance (and upside
+    // down, since pixels are read from the bottom up)
+    const [c, s] = [Math.cos(HOME.el), Math.sin(HOME.el)];
+    const uSee = new Float32Array([0.8, 0, 0, 0, 0, -0.8 * s, 0.2 * c, 0, 0, -0.8 * c, -0.2 * s, 0, 0, 0.06, 0, 1]);
+    const values = { uKey: KEY, uPaneX: PANE[0], uPaneY: PANE[1], uUp: [0, 0, 1], uDark: this.dark * 0.4, uEye: [0, -60 * c, 60 * s] };
+    return paints.map((paint, i) => {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      this.ballOf(paint, { ...values, uSee, uGlob: [0, 0, 0, 1], uPull: [0.12, 0.1, 0.22], uWobble: 0.13, uSeed: i * 7.3 });
+      const image = new ImageData(px, px);
+      gl.readPixels(0, 0, px, px, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(image.data.buffer));
+      for (let j = 0; j < image.data.length; j += 4) {
+        const a = image.data[j + 3] / 255 || 1;
+        for (let c = 0; c < 3; c++) image.data[j + c] /= a;
+      }
+      const el = document.createElement('canvas');
+      el.width = el.height = px;
+      const to = el.getContext('2d');
+      to.putImageData(image, 0, 0);
+      return el;
+    });
+  },
+
+  draw(globs) {
+    const { axes, mid } = this.lean();
+    const into = (v) => axes.map((n) => dot(n, v)); // the room as the leaning board sees it
+    Sim.paint(into(KEY));
+    this.stale = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, view.width, view.height);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    const four = (list) => Array.from({ length: 4 }, (_, i) => list[i] || [0, 0, 0, 0]).flat();
+    const spots = globs.map((g) => [g.at[0] - Sim.size[0] / 2, g.at[1] - Sim.size[1] / 2, g.up, g.r]);
+    const world = { uKey: KEY, uPaneX: PANE[0], uPaneY: PANE[1], uUp: [0, 0, 1], uDark: this.dark, uEye: Eye.at };
+    const [uRay0, uRayX, uRayY] = Eye.rays;
+    const uGlobs = four(spots);
+    this.table.use({ ...world, uRay0, uRayX, uRayY, uMid: mid, uLean: axes.flat(), uSize: Sim.size, uGlobs });
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.DEPTH_TEST);
+    this.board.use({
+      uC: Sim.look.t[0],
+      uL: Sim.look.t[1],
+      uR: Sim.relief.t[0],
+      uSize: Sim.size,
+      uSee: Eye.see,
+      uLean: axes.flat(),
+      uMid: mid,
+      uKey: into(KEY),
+      uPaneX: into(PANE[0]),
+      uPaneY: into(PANE[1]),
+      uUp: into([0, 0, 1]),
+      uDark: this.dark,
+      uEye: into(sub(Eye.at, mid)),
+      uGlobs,
+      uRing: [this.ring[0] - Sim.size[0] / 2, this.ring[1] - Sim.size[1] / 2, this.ring[2], this.ring[3]],
+    });
+    gl.bindVertexArray(this.sheet.vao);
+    gl.drawElements(gl.TRIANGLES, this.sheet.count, gl.UNSIGNED_INT, 0);
+    if (spots.length) {
+      // a clear one lets what's behind it through
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      globs.forEach((g, i) => this.ballOf(g.paint, { ...world, uSee: Eye.see, uGlob: spots[i], uPull: g.pull, uWobble: g.wobble, uSeed: g.seed }));
+      gl.disable(gl.BLEND);
+    }
+    gl.bindVertexArray(null);
+  },
+};
+
+/* ------------------------------------------------------------------ *
+ *  SOUND
+ *  Squelches, plops and a hair dryer, all made from the same noise through filters.
+ * ------------------------------------------------------------------ */
+const Sound = {
+  ctx: null,
+  tapped: false, // browsers let a page make a sound only once somebody has tapped or pressed a key
+  // off: switched off. waiting: switched on, but nobody has tapped yet, or the tab is hidden. playing: you can hear it.
+  state: machine('sound', { off: ['waiting'], waiting: ['playing', 'off'], playing: ['waiting', 'off'] }, 'off', {
+    onMove(to, from) {
+      if (to === 'playing') Sound.play();
+      else if (from === 'playing') Sound.hush();
+    },
+  }),
+
+  // Brings the sound to where it should be: called when the switch is thrown, at a tap, and as the page starts or stops.
+  follow() {
+    const { state } = this;
+    if (!S.sound) {
+      if (!state.is('off')) state.go('off');
+      return;
+    }
+    if (state.is('off')) state.go('waiting');
+    const can = this.tapped && Screen.is('playing');
+    if (can && state.is('waiting')) state.go('playing');
+    else if (!can && state.is('playing')) state.go('waiting');
+  },
+  tap() {
+    this.tapped = true;
+    this.follow();
+    if (this.state.is('playing') && this.ctx.state !== 'running') this.ctx.resume(); // a phone call can stop it
+  },
+  play() {
+    if (!this.ctx) this.build();
+    this.ctx.resume();
+    this.out.gain.setTargetAtTime(0.9, this.ctx.currentTime, 0.1);
+  },
+  // Fades away, then stops the audio's clock, so a silent page does no work for sound.
+  hush() {
+    const at = this.state.seq;
+    this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+    setTimeout(() => {
+      if (this.state.seq === at) this.ctx.suspend();
+    }, 250);
+  },
+  build() {
+    const A = (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    this.noise = A.createBuffer(1, A.sampleRate * 2, A.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.out = A.createGain();
+    this.out.gain.value = 0;
+    this.out.connect(A.destination);
+    // an endless noise through one filter; how loud it is starts at nothing
+    const loop = (type, hz, q) => {
+      const [src, f, g] = [A.createBufferSource(), A.createBiquadFilter(), A.createGain()];
+      src.buffer = this.noise;
+      src.loop = true;
+      f.type = type;
+      f.frequency.value = hz;
+      f.Q.value = q;
+      g.gain.value = 0;
+      src.connect(f).connect(g).connect(this.out);
+      src.start();
+      return { f, g };
+    };
+    this.squelch = loop('bandpass', 500, 3.5);
+    this.slick = loop('lowpass', 260, 0.7);
+    this.blow = loop('bandpass', 900, 0.6);
+  },
+  // Every frame: how fast something's being pushed through paint, in cm/s, how runny that is (0 to 1), and whether the
+  // dryer's on.
+  update(speed, runny, blowing) {
+    if (!this.state.is('playing')) return;
+    const t = this.ctx.currentTime;
+    const v = Math.min(1, speed / 45);
+    const burble = 0.5 + 0.5 * Math.sin(t * 31) * Math.sin(t * 17.3 + 1); // it sticks and slips
+    this.squelch.f.frequency.setTargetAtTime(lerp(330, 900, runny) * (0.7 + 0.7 * v + 0.35 * burble), t, 0.03);
+    this.squelch.g.gain.setTargetAtTime(v ** 0.8 * lerp(0.34, 0.2, runny) * (0.35 + 0.65 * burble), t, 0.025);
+    this.slick.g.gain.setTargetAtTime(v * 0.2, t, 0.05);
+    this.blow.g.gain.setTargetAtTime(blowing ? 0.16 : 0, t, blowing ? 0.15 : 0.08);
+  },
+  // A glob lands. The bigger it is, the lower it sounds, and runny paint rings where thick paint thuds.
+  plop(size, runny) {
+    if (!this.state.is('playing')) return;
+    const A = this.ctx;
+    const t = A.currentTime;
+    const hz = lerp(190, 520, runny) / Math.sqrt(size);
+    const [o, g] = [A.createOscillator(), A.createGain()];
+    o.frequency.setValueAtTime(hz * (runny > 0.5 ? 0.7 : 1.5), t);
+    o.frequency.exponentialRampToValueAtTime(hz * (runny > 0.5 ? 1.7 : 0.45), t + 0.09);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0004, t + lerp(0.14, 0.2, runny));
+    o.connect(g).connect(this.out);
+    o.start(t);
+    o.stop(t + 0.25);
+    const [src, f, n] = [A.createBufferSource(), A.createBiquadFilter(), A.createGain()];
+    src.buffer = this.noise;
+    f.type = 'lowpass';
+    f.frequency.value = hz * 3;
+    n.gain.setValueAtTime(0.3, t);
+    n.gain.exponentialRampToValueAtTime(0.0004, t + 0.1);
+    src.connect(f).connect(n).connect(this.out);
+    src.start(t, Math.random());
+    src.stop(t + 0.12);
+  },
+};
+
+/* ------------------------------------------------------------------ *
+ *  CONTROLS AND MAIN LOOP
+ * ------------------------------------------------------------------ */
+const $ = (id) => document.getElementById(id);
+const view = $('view');
+const DEBUG = location.hash === '#debug'; // hooks for tests, and nothing moves until one moves it (see the end)
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const night = matchMedia('(prefers-color-scheme: dark)');
+
+// What the page is doing. starting: setting the graphics up. playing: the loop runs. paused: the tab is hidden, so
+// everything waits. failed: there's no WebGL 2, or it stopped, and a card says so.
+const Screen = machine(
+  'screen',
+  {
+    starting: ['playing', 'paused', 'failed'],
+    playing: ['paused', 'failed'],
+    paused: ['playing', 'failed'],
+    failed: [],
+  },
+  'starting',
+  {
+    onMove(to) {
+      if (to === 'failed') work = null; // whatever was being done may be what went wrong
+      if (to === 'playing') run();
+      else handsOff();
+      Sound.follow();
+    },
+  },
+);
+// What the fingers, or the mouse, are doing: carrying a glob from a pot, working the paint with a tool, tipping the
+// board, looking round, or pinching to zoom.
+const Hand = machine(
+  'hand',
+  {
+    idle: ['holding', 'working', 'tipping', 'looking'],
+    holding: ['idle'],
+    working: ['idle', 'pinching'],
+    tipping: ['idle', 'pinching'],
+    looking: ['idle', 'pinching'],
+    pinching: ['looking', 'idle'],
+  },
+  'idle',
+  {
+    onMove(to, from) {
+      if (from === 'working') endWork();
+      if (from === 'tipping') lean = [0, 0];
+      if (to === 'idle') showRing();
+    },
+  },
+);
+// What you're holding. The dropper takes one colour, then hands back whatever you had before.
+const TOOLS = ['finger', 'brush', 'knife', 'comb', 'tube', 'dryer', 'tip', 'dropper'];
+let toolBefore = 'finger';
+const Tool = machine('tool', Object.fromEntries(TOOLS.map((t) => [t, TOOLS.filter((o) => o !== t)])), 'finger', {
+  onMove(to, from) {
+    if (to === 'dropper') toolBefore = from;
+    changed();
+  },
+});
+
+/* ---- what there is to choose from ---- */
+// What each kind of paint says about itself: beside its name, under the row of them, and on the About page.
+const ABOUT = {
+  oil: {
+    short: 'stands in peaks',
+    says: 'Butter-thick pigment in linseed oil. It keeps every ridge you leave in it, and stays wet all day.',
+    like: 'peanut butter',
+    dries: 'Not today',
+    more: 'Oil doesn’t dry, it takes oxygen from the air and turns solid, which takes days. So the dryer only makes it runnier.',
+  },
+  acrylic: {
+    short: 'sets in a minute',
+    says: 'Creamy at first, then it sets in about a minute. After that, new paint goes over it instead of into it.',
+    like: 'ketchup',
+    dries: 'About a minute',
+    more: 'It’s tiny beads of plastic in water. As the water goes they join into one clear film, so it dries a touch darker than it goes on. Thin paint sets first, and the dryer hurries it.',
+  },
+  water: {
+    short: 'spreads and blooms',
+    says: 'A little pigment in a lot of water. It wanders while it’s wet and dries into the paper with a darker edge.',
+    like: 'milk',
+    dries: 'With its water',
+    more: 'The edge of a puddle dries first, and water flows out to replace it, carrying pigment along. That’s the dark line around a wash, and the ring under a coffee cup.',
+  },
+  pour: {
+    short: 'runs and levels',
+    says: 'It runs like syrup and levels to a mirror. Drop one colour into another for rings, then tip the board.',
+    like: 'warm syrup',
+    dries: 'In a while',
+    more: 'A drop shoves aside what it lands in, instead of sitting on it, and the colours hardly mix unless you make them. So you can comb and tip them into marble.',
+  },
+  puff: {
+    short: 'rises when warm',
+    says: 'Pigment whipped into foam. Warm it with the dryer and it rises like bread, then sets.',
+    like: 'shaving foam',
+    dries: 'Once it’s risen',
+    more: 'The bubbles scatter white light, which is why it comes out in pastels. Heat makes the gas in them expand until the paint around them sets.',
+  },
+};
+const HANDS = {
+  finger: ['Finger', '<path d="M9.4 13V5a1.75 1.75 0 0 1 3.5 0v6l4.7 1.1a2 2 0 0 1 1.5 2.3l-.9 4.1a3 3 0 0 1-2.9 2.3h-3.5a3.6 3.6 0 0 1-2.9-1.5l-3.2-4.5a1.5 1.5 0 0 1 2.3-1.9z"/>'],
+  brush: ['Brush', '<path d="M14.2 9.8L20.5 3.5M10.4 10.2l3.4 3.4c-.9 4.4-4 6.9-9.6 6.900 1.600-1.300 1.200-2.800 1.800-4.700.7-2.200 2.300-5.100 4.400-5.600z"/>'],
+  knife: ['Knife', '<path d="M3.500 20.500l5-5M8 13.500l2.500 2.500c5-1.500 9-6 10-12.500-6.500 1.500-11 5.500-12.500 10z"/>'],
+  comb: ['Comb', '<path d="M4 5h16v5H4zM6 10v9M10 10v9M14 10v9M18 10v9"/>'],
+  tube: ['Tube', '<path d="M7.500 3.500h9L15 15H9zM10 15h4v2.500h-4zM12 20v1"/>'],
+  dryer: ['Dryer', '<path d="M7 5.500h7a4 4 0 0 1 0 8H7zM10 13.500l1.200 6.500h3l-1-6.500M3.500 6.500v6M20.500 9.500h.1"/>'],
+  tip: ['Tip', '<path d="M3 15.500l13.500-5.500 4.500 4.500L7.500 20z"/><path d="M7 9.500C8 6.500 10.500 5 14 5M11.800 2.500L14.300 5l-2.500 2.500"/>'],
+};
+const DROPPER = '<path d="M11.800 8.200l4 4-7.600 7.600-3.900 1.100 1.100-3.900zM10.300 6.700l7 7M14 6l2.600-2.600a2.120 2.120 0 0 1 3 3L17 9"/>';
+const SIZES = [
+  { name: 'Small', of: 0.75 },
+  { name: 'Medium', of: 1.15 },
+  { name: 'Large', of: 1.75 },
+];
+const BOARDS = {
+  white: { name: 'White', rgb: [0.86, 0.855, 0.835] },
+  kraft: { name: 'Kraft', rgb: [0.46, 0.31, 0.18] },
+  black: { name: 'Black', rgb: [0.022, 0.022, 0.025] },
+};
+const MOST_MIXES = 7;
+
+/* ---- settings ---- */
+// Everything that's kept for next time. The painting itself isn't: that's what saving a picture is for.
+const S = { kind: 'oil', colour: 'red', size: 1, board: 'white', sound: true, mixes: [] };
+const STORE = 'wet-paint:settings';
+let held = 'finger'; // the tool that was in hand last time
+function restore() {
+  let kept = null;
+  try {
+    kept = JSON.parse(localStorage.getItem(STORE));
+  } catch (e) {
+    /* storage unavailable, or what's there isn't ours */
+  }
+  if (!kept || typeof kept !== 'object') return;
+  if (KIND.includes(kept.kind)) S.kind = kept.kind;
+  if (SIZES[kept.size]) S.size = kept.size;
+  if (Object.keys(BOARDS).includes(kept.board)) S.board = kept.board;
+  S.sound = kept.sound !== false;
+  const whole = (m) => m && PIGMENT.reduce((t, p) => t + (Number.isFinite(m[p]) && m[p] >= 0 ? m[p] : 0), 0);
+  S.mixes = (Array.isArray(kept.mixes) ? kept.mixes : [])
+    .filter((m) => whole(m) > 0)
+    .slice(0, MOST_MIXES)
+    .map((m) => Object.fromEntries(PIGMENT.filter((p) => m[p] > 0).map((p) => [p, m[p] / whole(m)])));
+  if (potOf(kept.colour)) S.colour = kept.colour;
+  if (TOOLS.includes(kept.tool) && kept.tool !== 'dropper') held = kept.tool;
+}
+let saving = 0;
+function save() {
+  clearTimeout(saving);
+  saving = setTimeout(() => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ ...S, tool: Tool.is('dropper') ? toolBefore : Tool.state }));
+    } catch (e) {
+      /* storage unavailable */
+    }
+  }, 300);
+}
+
+/* ---- the pots ---- */
+// What went into a mixture, in small whole parts: "3 yellow, 1 phthalo".
+function partsOf(recipe) {
+  const all = PIGMENT.reduce((t, p) => t + (recipe[p] || 0), 0);
+  const some = PIGMENT.map((p) => [p, Math.round(((recipe[p] || 0) / all) * 8) || ((recipe[p] || 0) / all > 0.03 ? 1 : 0)]).filter(([, n]) => n);
+  const common = (a, b) => (b ? common(b, a % b) : a);
+  const by = some.reduce((t, [, n]) => common(t, n), 0) || 1;
+  const names = { blue: 'ultramarine', cyan: 'phthalo' };
+  const say = ([p, n]) => (some.length > 1 ? `${n / by} ${names[p] || p}` : names[p] || p);
+  return some.sort((a, b) => b[1] - a[1]).map(say).join(', ');
+}
+const pots = () => [...POTS, ...S.mixes.map((recipe, i) => ({ id: `mix${i}`, name: partsOf(recipe), recipe, mixed: true }))];
+const potOf = (id) => pots().find((p) => p.id === id);
+const paintNow = () => ({ kind: S.kind, recipe: potOf(S.colour).recipe });
+
+/* ---- settings -> controls ---- */
+// These write only what changed. A write that changes nothing is still work for anything watching the page, such as a
+// session replay (tests/page_changes.py).
+const setText = (el, text) => {
+  if (el.textContent !== text) el.textContent = text;
+};
+const setAttr = (el, name, value) => {
+  if (el.getAttribute(name) !== String(value)) el.setAttribute(name, value);
+};
+const button = (attrs, html) => {
+  const b = document.createElement('button');
+  for (const k in attrs) b.setAttribute(k, attrs[k]);
+  b.innerHTML = html;
+  return b;
+};
+const icon = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+
+function buildControls() {
+  for (const k of KIND) $('kinds').append(button({ 'data-kind': k }, `${KINDS[k].name}<small>${ABOUT[k].short}</small>`));
+  for (const t in HANDS) $('hands').append(button({ 'data-hand': t }, `${icon(HANDS[t][1])}${HANDS[t][0]}`));
+  $('hands').append(button({ id: 'sizeBtn' }, `${icon('<circle cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="4"/>')}<span></span>`));
+  for (const b in BOARDS) $('boards').append(button({ 'data-board': b }, BOARDS[b].name));
+  $('facts').innerHTML = KIND.map((k) => {
+    const { thick, holds } = KINDS[k];
+    const { says, more, like, dries } = ABOUT[k];
+    const pascals = thick / 10 >= 10 ? Math.round(thick / 10) : +(thick / 10).toPrecision(1);
+    const stands = Math.round((holds / 981) * 10);
+    return `<h3>${KINDS[k].name}</h3><p>${says} ${more}</p>
+      <dl><dt>As thick as ${like}</dt><dd>${pascals} Pa·s</dd><dt>Stands up to</dt><dd>${stands ? `${stands} mm` : 'It lies flat'}</dd><dt>Dries here</dt><dd>${dries}</dd></dl>`;
+  }).join('');
+  buildPots();
+}
+let shown = ''; // which pots are out, so they're only built again when that changes
+function buildPots() {
+  const now = JSON.stringify(S.mixes);
+  if (now === shown && $('pots').children.length) return;
+  shown = now;
+  const out = pots().map((p) => {
+    const b = button({ 'data-pot': p.id, 'aria-label': p.mixed ? `Your mix: ${p.name}` : p.name, title: p.name }, '<i></i>');
+    b.firstChild.style.background = css(colourOf(p.recipe, 0.6, 0.62));
+    return b;
+  });
+  out.splice(POTS.length, 0, button({ id: 'mixBtn', 'aria-label': 'Keep a colour you’ve mixed', title: 'Keep a colour you’ve mixed' }, `<i></i>${icon(DROPPER)}`));
+  $('pots').replaceChildren(...out);
+  painted = '';
+  portray();
+}
+let painted = ''; // what the pictures in the pots were drawn for
+// Puts the real paint in each pot, once there are graphics to draw it with.
+function portray() {
+  if (!Show.ball || Screen.is('failed')) return;
+  const now = `${S.kind} ${shown} ${Show.dark}`;
+  if (now === painted) return;
+  painted = now;
+  const all = pots();
+  const pictures = Show.portraits(all.map((p) => ({ kind: S.kind, recipe: p.recipe })), Show.soft ? 90 : 160);
+  all.forEach((p, i) => {
+    const b = $('pots').querySelector(`[data-pot="${p.id}"]`);
+    b.firstChild.style.background = '';
+    b.querySelector('canvas')?.remove();
+    b.append(pictures[i]);
+  });
+  Show.stale = true;
+}
+
+function show() {
+  for (const b of $('kinds').children) setAttr(b, 'aria-pressed', b.dataset.kind === S.kind);
+  setText($('says'), ABOUT[S.kind].says);
+  buildPots();
+  for (const b of $('pots').querySelectorAll('[data-pot]')) setAttr(b, 'aria-pressed', b.dataset.pot === S.colour);
+  setAttr($('mixBtn'), 'aria-pressed', Tool.is('dropper'));
+  for (const b of $('hands').querySelectorAll('[data-hand]')) setAttr(b, 'aria-pressed', Tool.is(b.dataset.hand));
+  setText($('sizeBtn').querySelector('span'), SIZES[S.size].name);
+  setAttr($('sizeBtn'), 'aria-label', `Size: ${SIZES[S.size].name}`);
+  setAttr($('sizeBtn').querySelector('.dot'), 'r', [2.2, 4, 6.2][S.size]);
+  for (const b of $('boards').children) setAttr(b, 'aria-pressed', b.dataset.board === S.board);
+  setAttr($('soundBtn'), 'aria-pressed', S.sound);
+}
+function changed() {
+  show();
+  portray();
+  showRing();
+  save();
+}
+function showUndo() {
+  const none = !Sim.canUndo();
+  if ($('undoBtn').disabled !== none) $('undoBtn').disabled = none;
+}
+let hinting = 0;
+function hint(text, ms = 3500) {
+  clearTimeout(hinting);
+  setText($('hint'), text);
+  $('hint').classList.remove('off');
+  hinting = setTimeout(() => $('hint').classList.add('off'), ms);
+}
+
+/* ---- tools ---- */
+// How each one meets the paint, at a size in centimetres: see `under` and `dragged` in the shaders.
+//   shape   half its width, half its length along the stroke, how square it is, how far off the board it rides
+//   grip    how much of its speed the paint takes on, how hard it shoves paint aside, teeth to the centimetre, and how
+//           uneven it is (or for teeth, how deep)
+//   film    what it leaves stuck to the board, cm
+const RUBS = {
+  finger: (s) => ({ shape: [s, s, 2, 0.05], grip: [1, 0.55, 0, 0.35], film: 0.011 }),
+  brush: (s) => ({ shape: [s * 1.25, s * 0.8, 2.4, 0.09], grip: [0.82, 0.28, 0, 0.85], film: 0.02 }),
+  knife: (s) => ({ shape: [s * 1.9, s * 0.42, 6, 0.035], grip: [1.02, 0.5, 0, 0.1], film: 0.007 }),
+  comb: (s) => ({ shape: [s * 1.9, s * 0.5, 6, 0.03], grip: [0.9, 0.3, 1.35 / s, 0.85], film: 0.01 }),
+};
+const reach = () => {
+  const s = SIZES[S.size].of;
+  return { knife: s * 1.9, comb: s * 1.9, brush: s * 1.25, tube: s * 0.5, dryer: s * 2.6, dropper: 0.35 }[Tool.state] ?? s;
+};
+let work = null; // the stroke being made: where the tool is, and the path it has still to go
+let lean = [0, 0]; // how far the board is asked to tip
+let speed = 0; // how fast the tool is going, for the sound of it
+
+function startWork(at) {
+  if (Tool.is('dropper')) {
+    pickUp(at);
+    return;
+  }
+  Sim.keep();
+  showUndo();
+  Hand.go('working');
+  const rub = RUBS[Tool.state]?.(SIZES[S.size].of);
+  work = { since: performance.now(), at, path: [], last: at, dir: null, left: 0, pressed: 0, tool: rub && { ...rub, seed: Math.random() * 90 }, paint: paintNow() };
+  $('hint').classList.add('off');
+}
+function moveWork(at) {
+  // through the middles of what the finger sent, so the corners come out round
+  work.path.push([(work.last[0] + at[0]) / 2, (work.last[1] + at[1]) / 2]);
+  work.last = at;
+}
+function endWork() {
+  if (work) work.path.push(work.last);
+  if (work?.tool || Tool.is('tube')) doWork(1 / 60);
+  work = null;
+  Sim.tool = null;
+  Sim.warm = [0, 0, 0, 0];
+}
+// Takes the tool on along its path, in steps short enough for the paint to follow.
+function doWork(dt) {
+  const { tool, path } = work;
+  speed = 0;
+  if (Tool.is('dryer')) {
+    work.at = path.at(-1) || work.at;
+    path.length = 0;
+    Sim.warm = [...work.at, reach(), 1];
+    return;
+  }
+  if (!tool && !Tool.is('tube')) return;
+  if (tool) Sim.measure();
+  let long = 0;
+  let from = work.at;
+  for (const p of path) {
+    long += Math.hypot(p[0] - from[0], p[1] - from[1]);
+    from = p;
+  }
+  const s = SIZES[S.size].of;
+  const wide = tool ? Math.min(...tool.shape.slice(0, 2)) : s * 0.5;
+  const step = Math.max(wide * 0.22, long / 60);
+  const started = work.at;
+  while (path.length) {
+    const to = path[0];
+    const far = Math.hypot(to[0] - work.at[0], to[1] - work.at[1]);
+    if (far < 1e-3) {
+      path.shift();
+      continue;
+    }
+    const go = Math.min(far, step);
+    const way = [(to[0] - work.at[0]) / far, (to[1] - work.at[1]) / far];
+    const turn = work.dir ? Math.min(1, (go / wide) * 1.1) : 1;
+    // a tool doesn't spin round when you go back the way you came
+    const same = work.dir && dot(work.dir, way) < -0.75 ? -1 : 1;
+    work.dir = unit([lerp(work.dir?.[0] ?? way[0], way[0] * same, turn), lerp(work.dir?.[1] ?? way[1], way[1] * same, turn)]);
+    const next = [work.at[0] + way[0] * go, work.at[1] + way[1] * go];
+    if (tool) Sim.stroke(tool, work.at, next, work.dir);
+    else squeeze(next, wide, go / (wide * 1.6));
+    work.at = next;
+  }
+  const v = [0, 1].map((i) => (work.at[i] - started[i]) / dt);
+  speed = long / dt;
+  if (tool) {
+    if (!long && work.pressed < 8) Sim.stroke(tool, work.at, work.at, work.dir || [1, 0], 0.035 * s); // a finger pressed in
+    work.pressed++;
+    Sim.tool = { at: work.at, speed: v, dir: work.dir || [1, 0], shape: tool.shape };
+    Sim.alive = Math.max(Sim.alive, 2.5);
+  } else if (!long) squeeze(work.at, wide, dt * 3.2);
+}
+function squeeze(at, wide, much) {
+  const runny = KINDS[work.paint.kind].pushes > 0.5;
+  const high = wide * (runny ? 0.5 : 1.15) * much;
+  Sim.add(at, wide, high, work.paint, { shove: runny ? (wide * wide * 0.25 * high) / 0.3 : 0 });
+}
+function pickUp(at) {
+  const [p0, p1] = Sim.read(Sim.wet[0], at, 0.3);
+  const found = [...p0, ...p1];
+  const all = found.reduce((a, b) => a + b, 0);
+  if (all < 2e-4) {
+    hint('That’s dry, or bare board. Try some wet paint.');
+    return;
+  }
+  const recipe = Object.fromEntries(PIGMENT.map((p, i) => [p, Math.round((found[i] / all) * 1000) / 1000]).filter(([, v]) => v > 0.012));
+  const full = S.mixes.length >= MOST_MIXES;
+  S.mixes = [recipe, ...S.mixes].slice(0, MOST_MIXES);
+  S.colour = 'mix0';
+  Tool.go(toolBefore);
+  $('pots').scrollTo({ left: 1e4, behavior: still.matches ? 'auto' : 'smooth' });
+  hint(`Kept: ${partsOf(recipe)}.${full ? ' Your oldest mix made room for it.' : ''}`);
+}
+
+/* ---- globs ---- */
+// A glob is held over the board, falls, and lands, which takes a moment: thick paint sits down and runny paint pours.
+const globs = [];
+const HOVER = 3.2; // how far over the board it's held, cm
+function newGlob(pot, at, state = 'falling') {
+  const r = SIZES[S.size].of * (S.kind === 'water' ? 0.72 : 0.98); // water goes a long way
+  const g = {
+    paint: { kind: S.kind, recipe: potOf(pot).recipe },
+    at,
+    up: still.matches && state === 'falling' ? r * 0.5 : HOVER,
+    r,
+    size: r,
+    pull: [0, 0, 0.22],
+    wobble: { oil: 0.16, puff: 0.2, acrylic: 0.12 }[S.kind] ?? 0.04,
+    seed: Math.random() * 50,
+    speed: 0,
+    done: 0,
+    from: at,
+    state: machine('glob', { held: ['falling', 'gone'], falling: ['landing'], landing: ['gone'], gone: [] }, state, { el: null }),
+  };
+  globs.push(g);
+  return g;
+}
+function moveGlobs(dt) {
+  for (const g of globs) {
+    const runny = KINDS[g.paint.kind].pushes > 0.5;
+    if (g.state.is('held')) {
+      // it lags behind the finger and stretches after it
+      const v = [0, 1].map((i) => (g.at[i] - g.from[i]) / Math.max(dt, 1e-3));
+      g.from = [...g.at];
+      g.pull = [-v[0] * 0.012, -v[1] * 0.012, 0.22].map((x, i) => lerp(g.pull[i], clamp(x, -0.5, 0.5), 0.25));
+    } else if (g.state.is('falling')) {
+      g.speed += 340 * dt;
+      g.up -= g.speed * dt;
+      g.pull = g.pull.map((x, i) => lerp(x, i === 2 ? 0.4 : 0, 0.2));
+      if (g.up <= g.r * 0.55) {
+        g.up = g.r * 0.55;
+        g.state.go('landing');
+        Sound.plop(g.size, runny ? 1 : 0);
+      }
+    } else if (g.state.is('landing')) {
+      const last = g.done;
+      g.done = Math.min(1, g.done + dt / (runny ? 0.45 : 0.13));
+      const volume = 4.19 * g.size ** 3 * (g.done - last);
+      const wide = g.size * (runny ? 0.8 : 1.5);
+      const { pushes } = KINDS[g.paint.kind];
+      Sim.add(g.at, wide, volume / ((Math.PI / 1.75) * wide * wide), g.paint, {
+        lumpy: runny ? 0 : 1,
+        seed: g.seed,
+        shove: runny ? (pushes * volume) / Math.PI / (g.paint.kind === 'water' ? 0.1 : 0.34) : 0,
+      });
+      g.r = g.size * Math.cbrt(Math.max(0.001, 1 - g.done));
+      g.up = g.r * 0.5;
+      if (g.done >= 1) g.state.go('gone');
+    }
+  }
+  for (let i = globs.length - 1; i >= 0; i--) if (globs[i].state.is('gone')) globs.splice(i, 1);
+}
+const dropped = []; // where the last few went, so the next finds a place of its own
+function drop(pot, at) {
+  Sim.keep();
+  showUndo();
+  S.colour = pot;
+  changed();
+  dropped.unshift(at);
+  dropped.length = Math.min(dropped.length, 9);
+}
+function freeSpot() {
+  const [w, h] = Sim.size;
+  const tries = Array.from({ length: 24 }, () => [w * lerp(0.2, 0.8, Math.random()), h * lerp(0.2, 0.8, Math.random())]);
+  const room = (p) => Math.min(99, ...dropped.map((d, i) => Math.hypot(d[0] - p[0], d[1] - p[1]) + i * 0.6));
+  return tries.reduce((a, b) => (room(b) > room(a) ? b : a));
+}
+
+/* ---- the camera ---- */
+const free = [0, 0, 1, 1]; // the part of the screen the tray leaves, left, top, right and bottom
+let trayTop = -1;
+function place(dt) {
+  const [W, H] = [innerWidth, innerHeight];
+  const tray = $('tray').getBoundingClientRect();
+  const beside = tray.left > W * 0.4;
+  const head = Math.min(76, H * 0.11);
+  const to = beside ? [0, H < 560 ? 0.12 : 0.02, tray.left / W, 0.985] : [0, head / H, 1, (tray.top - 4) / H];
+  const ease = dt ? 1 - Math.exp(-dt * 9) : 1;
+  free.forEach((v, i) => (free[i] = Math.abs(to[i] - v) < 1e-4 ? to[i] : lerp(v, to[i], ease)));
+  const top = Math.round(H - tray.top);
+  if (!beside && top !== trayTop) {
+    trayTop = top;
+    document.body.style.setProperty('--tray-top', `${top}px`);
+  }
+  if (Hand.is('idle') && still.matches) Eye.spin = [0, 0];
+  if (Hand.is('idle') && Eye.spin && Math.hypot(...Eye.spin) > 1e-4) {
+    look(Eye.spin[0] * dt, Eye.spin[1] * dt); // a flick carries on for a moment
+    Eye.spin = Eye.spin.map((v) => v * Math.exp(-dt * 5));
+  }
+  Show.resize(W, H, devicePixelRatio || 1);
+  Show.aim(free, W / H);
+}
+function look(az, el) {
+  Eye.az = clamp(Eye.az + az, -1.2, 1.2);
+  Eye.el = clamp(Eye.el + el, 0.32, 1.52);
+}
+const zoom = (by) => (Eye.zoom = clamp(Eye.zoom * by, 0.7, 4));
+
+/* ---- fingers and the mouse ---- */
+const touching = new Map(); // each pointer that's down on the scene, by id: where it is, in pixels
+let apart = 0; // how far apart two fingers last were
+let cursor = null; // where the keyboard's finger is, or the mouse, on the board
+let carried = null; // the glob being carried from a pot: which finger has it, and its picture over the tray
+const onBoard = (x, y, up) => Show.onBoard(x / innerWidth, y / innerHeight, up);
+const within = ([x, y], by) => x > -by && y > -by && x < Sim.size[0] + by && y < Sim.size[1] + by;
+const inside = ([x, y]) => [clamp(x, 0.3, Sim.size[0] - 0.3), clamp(y, 0.3, Sim.size[1] - 0.3)];
+
+function showRing() {
+  const on = Boolean(cursor) && !Tool.is('tip') && !Hand.is('holding', 'looking', 'pinching') && Screen.is('playing');
+  const ring = on ? [...cursor, reach(), 0.055 / Math.max(1, Eye.zoom ** 0.6)] : [0, 0, 0, 0];
+  if (ring.some((v, i) => v !== Show.ring[i])) {
+    Show.ring = ring;
+    Show.stale = true;
+  }
+}
+function hover(at) {
+  cursor = at && within(at, 0) ? at : null;
+  const over = cursor ? 'board' : 'table';
+  if (document.documentElement.dataset.over !== over) document.documentElement.dataset.over = over;
+  showRing();
+}
+// Lets go of everything, wherever it was: the tab was hidden, or the page has failed.
+function handsOff() {
+  touching.clear();
+  pressing.clear();
+  if (carried) letGo(false);
+  if (!Hand.is('idle')) Hand.go('idle');
+}
+
+function wire() {
+  const down = (e) => {
+    if (!Screen.is('playing') || carried) return;
+    view.setPointerCapture(e.pointerId);
+    touching.set(e.pointerId, [e.clientX, e.clientY]);
+    Eye.spin = [0, 0];
+    if (touching.size === 2 && Hand.can('pinching')) {
+      const slip = Hand.is('working') && performance.now() - work.since < 300;
+      Hand.go('pinching');
+      if (slip) {
+        // the first of two fingers only looked like a stroke
+        Sim.undo();
+        showUndo();
+      }
+      apart = gap();
+    } else if (touching.size === 1 && Hand.is('idle')) {
+      const at = onBoard(e.clientX, e.clientY);
+      const about = e.button === 2 || e.button === 1 || e.shiftKey || !within(at, 0.6);
+      hover(e.pointerType === 'mouse' && !about ? at : null); // a finger needs no ring to show where it is
+      if (about) Hand.go('looking');
+      else if (Tool.is('tip')) Hand.go('tipping');
+      else startWork(at);
+    }
+  };
+  const gap = () => {
+    const [a, b] = [...touching.values()];
+    return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  };
+  let began = null; // where a tip started
+  const move = (e) => {
+    const was = touching.get(e.pointerId);
+    if (!was) {
+      if (e.pointerType === 'mouse' && Screen.is('playing') && Hand.is('idle')) hover(onBoard(e.clientX, e.clientY));
+      return;
+    }
+    const now = [e.clientX, e.clientY];
+    touching.set(e.pointerId, now);
+    const by = sub(now, was);
+    if (Hand.is('working')) {
+      for (const c of e.getCoalescedEvents?.() || []) moveWork(onBoard(c.clientX, c.clientY));
+      moveWork(onBoard(...now));
+      if (e.pointerType === 'mouse') hover(onBoard(...now));
+    } else if (Hand.is('tipping')) {
+      began ??= was;
+      const wide = Math.min(innerWidth, innerHeight) * 0.42;
+      const t = [(now[0] - began[0]) / wide, (began[1] - now[1]) / wide];
+      const k = Math.min(1, 0.52 / Math.max(0.01, Math.hypot(...t)));
+      lean = t.map((v) => v * k);
+    } else if (Hand.is('looking')) {
+      const turn = [-by[0] * 0.0055, by[1] * 0.0055];
+      look(...turn);
+      Eye.spin = turn.map((v, i) => lerp(Eye.spin?.[i] || 0, v * 60, 0.4));
+    } else if (Hand.is('pinching')) {
+      const g = gap();
+      zoom(g / apart);
+      apart = g;
+      look(-by[0] * 0.0028, by[1] * 0.0028);
+    }
+  };
+  const up = (e) => {
+    if (!touching.delete(e.pointerId)) return;
+    began = null;
+    if (Hand.is('pinching') && touching.size === 1) {
+      Hand.go('looking');
+      Eye.spin = [0, 0];
+    } else if (touching.size === 0 && Hand.is('working', 'tipping', 'looking', 'pinching')) Hand.go('idle');
+  };
+  view.addEventListener('pointerdown', down);
+  view.addEventListener('pointermove', move);
+  view.addEventListener('pointerup', up);
+  view.addEventListener('pointercancel', up);
+  view.addEventListener('pointerleave', () => {
+    if (Hand.is('idle')) hover(null);
+  });
+  view.addEventListener('contextmenu', (e) => e.preventDefault());
+  view.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (!Screen.is('playing')) return;
+    zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+  }, { passive: false });
+
+  /* the pots: press one, and a glob drops where there's room. Drag it, and you carry the glob to where you want it. */
+  const box = $('pots');
+  let press = null; // a finger down on a pot that hasn't gone anywhere yet
+  box.addEventListener('pointerdown', (e) => {
+    const pot = e.target.closest('[data-pot]');
+    if (!pot || e.button || carried || !Screen.is('playing') || !Hand.is('idle')) return;
+    press = { id: e.pointerId, pot: pot.dataset.pot, x: e.clientX, y: e.clientY };
+  });
+  addEventListener('pointermove', (e) => {
+    if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 7 && Hand.is('idle')) {
+      carry(press.pot, e);
+      press = null;
+    }
+    if (carried?.id === e.pointerId) carryTo(e);
+  });
+  addEventListener('pointerup', (e) => {
+    press = null;
+    if (carried?.id === e.pointerId) letGo(true);
+  });
+  addEventListener('pointercancel', (e) => {
+    press = null;
+    if (carried?.id === e.pointerId) letGo(false);
+  });
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('#mixBtn')) {
+      Tool.go(Tool.is('dropper') ? toolBefore : 'dropper');
+      if (Tool.is('dropper')) hint('Press the colour on the board you want to keep.');
+      return;
+    }
+    const pot = e.target.closest('[data-pot]')?.dataset.pot;
+    if (!pot || !Screen.is('playing') || !Hand.is('idle') || Date.now() - letGoAt < 60) return;
+    const at = e.detail === 0 && cursor ? cursor : freeSpot(); // from the keyboard, it goes where the keyboard's finger is
+    drop(pot, at);
+    newGlob(pot, at);
+    hint(potOf(pot).name, 1300);
+  });
+
+  for (const b of $('kinds').children) {
+    b.onclick = () => {
+      S.kind = b.dataset.kind;
+      changed();
+    };
+  }
+  for (const b of $('hands').querySelectorAll('[data-hand]')) {
+    b.onclick = () => {
+      if (Tool.is(b.dataset.hand)) return;
+      Tool.go(b.dataset.hand);
+      const say = { tube: 'Draw with it, straight from the tube.', dryer: 'Hold it over the paint. It dries some, moves some and puffs some up.', tip: 'Drag the board to tip it, and let go to set it down.' }[b.dataset.hand];
+      if (say) hint(say);
+    };
+  }
+  $('sizeBtn').onclick = () => {
+    S.size = (S.size + 1) % SIZES.length;
+    changed();
+  };
+  $('soundBtn').onclick = () => {
+    if (!(window.AudioContext || window.webkitAudioContext)) {
+      hint('Sound isn’t available here.');
+      return;
+    }
+    S.sound = !S.sound;
+    changed();
+    Sound.follow();
+  };
+  for (const type of ['pointerup', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
+  $('undoBtn').onclick = undo;
+  $('cleanBtn').onclick = () => freshBoard(S.board);
+  $('saveBtn').onclick = savePicture;
+  $('aboutBtn').onclick = () => $('about').showModal();
+  $('shutBtn').onclick = () => $('about').close();
+  $('about').addEventListener('click', (e) => {
+    if (e.target === $('about')) $('about').close();
+  });
+  for (const b of $('boards').children) {
+    b.onclick = () => {
+      freshBoard(b.dataset.board);
+      $('about').close();
+    };
+  }
+  $('again').onclick = () => location.reload();
+  addEventListener('keydown', keyDown);
+  addEventListener('keyup', keyUp);
+  addEventListener('blur', () => {
+    pressing.clear();
+    if (Hand.is('working', 'tipping') && !touching.size) Hand.go('idle');
+  });
+  night.addEventListener('change', () => {
+    Show.dark = night.matches ? 1 : 0;
+    Show.stale = true;
+    portray();
+  });
+}
+
+/* ---- carrying a glob from its pot ---- */
+let letGoAt = 0; // when a carried one was last let go, so the click that follows isn't taken for a press on the pot
+function carry(pot, e) {
+  Hand.go('holding');
+  const glob = newGlob(pot, [0, 0], 'held');
+  const picture = Show.portraits([glob.paint], 160)[0];
+  picture.id = 'held';
+  document.body.append(picture);
+  carried = { id: e.pointerId, pot, glob, picture };
+  hint(potOf(pot).name, 1300);
+  hover(null);
+  carryTo(e);
+}
+function carryTo(e) {
+  const { glob, picture } = carried;
+  const lift = e.pointerType === 'touch' ? 44 : 0; // so a finger doesn't hide it
+  const [x, y] = [e.clientX, e.clientY - lift];
+  glob.at = onBoard(x, y, HOVER);
+  // over the tray it's a picture, since the tray is in front of the scene
+  const above = document.elementFromPoint(clamp(x, 0, innerWidth - 1), clamp(y, 0, innerHeight - 1));
+  const over = Boolean(above?.closest?.('#tray'));
+  const at = [Sim.size[0] / 2, Sim.size[1] / 2];
+  const [a, b] = [Show.onScreen(at, HOVER), Show.onScreen([at[0] + glob.r, at[1]], HOVER)];
+  const px = (Math.abs(b[0] - a[0]) * innerWidth * 2) / 0.8;
+  picture.style.width = `${px}px`;
+  picture.style.transform = `translate(${x - px / 2}px, ${y - px / 2}px)`;
+  if (picture.hidden === over) picture.hidden = !over;
+  glob.hidden = over;
+  carried.ok = !over && within(glob.at, 1.5);
+}
+function letGo(meant) {
+  const { glob, picture, pot, ok } = carried;
+  carried = null;
+  letGoAt = Date.now();
+  picture.remove();
+  if (meant && ok) {
+    glob.at = inside(glob.at);
+    drop(pot, glob.at);
+    if (still.matches) glob.up = glob.r * 0.5;
+    glob.state.go('falling');
+  } else {
+    glob.state.go('gone');
+    if (meant) hint('Let go of it over the board.');
+  }
+  if (Hand.is('holding')) Hand.go('idle');
+  Show.stale = true;
+}
+
+/* ---- the keyboard ---- */
+const pressing = new Set(); // the arrows that are down
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+function keyDown(e) {
+  if (!Screen.is('playing') || $('about').open || e.metaKey || e.altKey || e.target.closest?.('dialog')) return;
+  const key = e.key.toLowerCase();
+  if (key === 'z') {
+    if (!e.repeat) undo();
+    return;
+  }
+  if (e.ctrlKey) return;
+  const tool = Object.keys(HANDS)[e.key - 1];
+  if (tool && !e.repeat) {
+    if (!Tool.is(tool) && !Hand.is('working')) Tool.go(tool);
+    return;
+  }
+  if (document.activeElement !== view) return;
+  if (ARROWS[e.key]) {
+    if (e.shiftKey) look(-ARROWS[e.key][0] * 0.06, ARROWS[e.key][1] * 0.05);
+    else {
+      pressing.add(e.key);
+      if (!cursor) hover([Sim.size[0] / 2, Sim.size[1] / 2]);
+    }
+    e.preventDefault();
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    if (e.repeat || !Hand.is('idle')) return;
+    if (!cursor) hover([Sim.size[0] / 2, Sim.size[1] / 2]);
+    if (Tool.is('tip')) Hand.go('tipping');
+    else startWork(cursor);
+  } else if (key === '+' || key === '=') zoom(1.12);
+  else if (key === '-') zoom(1 / 1.12);
+  else if (key === '0') Object.assign(Eye, HOME, { spin: [0, 0] });
+}
+function keyUp(e) {
+  pressing.delete(e.key);
+  if (e.key === ' ' && !touching.size && Hand.is('working', 'tipping')) Hand.go('idle');
+}
+function moveKeys(dt) {
+  if (!pressing.size || touching.size) return;
+  const way = [...pressing].reduce((t, k) => [t[0] + ARROWS[k][0], t[1] + ARROWS[k][1]], [0, 0]);
+  if (Hand.is('tipping')) {
+    lean = lean.map((v, i) => clamp(v + way[i] * dt * 0.9, -0.37, 0.37));
+    return;
+  }
+  if (!cursor || !(way[0] || way[1])) return;
+  const go = unit(way).map((v) => v * dt * 13);
+  hover(inside([cursor[0] + go[0], cursor[1] + go[1]]));
+  if (Hand.is('working')) moveWork(cursor);
+}
+
+/* ---- the buttons along the top ---- */
+function undo() {
+  if (!Screen.is('playing') || !Hand.is('idle') || !Sim.canUndo()) return;
+  globs.length = 0;
+  Sim.undo();
+  showUndo();
+}
+function freshBoard(which) {
+  if (!Screen.is('playing') || !Hand.is('idle')) return;
+  Sim.keep();
+  globs.length = 0;
+  dropped.length = 0;
+  S.board = which;
+  Sim.fresh(BOARDS[which].rgb);
+  showUndo();
+  changed();
+  hint('A fresh board. Undo brings the last one back.');
+}
+// The board from above, on its own, as big as it's worth having.
+function savePicture() {
+  if (!Screen.is('playing')) return;
+  const was = [view.width, view.height, { az: Eye.az, el: Eye.el, zoom: Eye.zoom }, Show.ring];
+  const most = Show.soft ? 500 : 1600;
+  const [w, h] = Sim.size;
+  [view.width, view.height] = [Math.round((most * w) / Math.max(w, h)), Math.round((most * h) / Math.max(w, h))];
+  Object.assign(Eye, { az: 0, el: 1.56, zoom: 1 });
+  Show.ring = [0, 0, 0, 0];
+  Show.aim([0, 0, 1, 1], view.width / view.height);
+  Show.draw([]);
+  const picture = new Promise((done) => view.toBlob(done, 'image/png'));
+  [view.width, view.height] = was;
+  Object.assign(Eye, was[2]);
+  Show.ring = was[3];
+  Show.stale = true;
+  place(0);
+  picture.then(async (blob) => {
+    if (!blob) {
+      hint('The picture couldn’t be made.');
+      return;
+    }
+    const file = new File([blob], 'wet-paint.png', { type: 'image/png' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return; // they changed their mind
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    hint('Saved a picture of the board.');
+  });
+}
+
+/* ---- the loop ---- */
+// Moves the world on by dt seconds.
+function advance(dt) {
+  moveKeys(dt);
+  const to = Hand.is('tipping') ? lean : [0, 0];
+  if (Sim.tip.some((v, i) => v !== to[i])) {
+    const k = 1 - Math.exp(-dt * (still.matches ? 30 : 9));
+    Sim.tip = Sim.tip.map((v, i) => (Math.abs(to[i] - v) < 5e-4 ? to[i] : lerp(v, to[i], k)));
+    Show.stale = true;
+    Sim.touch(); // the light falls on it another way
+  }
+  speed = 0;
+  if (work) doWork(dt);
+  moveGlobs(dt);
+  const air = work && Tool.is('dryer') ? [...work.at, reach() * 0.8, 420] : [0, 0, 0, 0];
+  if (work || Sim.alive > 0 || Sim.drying > 0) Sim.step(dt, air);
+  Sound.update(speed, KINDS[S.kind].pushes > 0.5 ? 1 : 0, Boolean(work) && Tool.is('dryer'));
+}
+// Draws it, if there's anything new to see.
+function paint(dt) {
+  place(dt);
+  const flying = globs.filter((g) => !g.hidden);
+  if (!Show.stale && !Sim.dirty && !globs.length) return false;
+  Show.draw(flying);
+  return true;
+}
+// A picture for the session replay (telemetry.js), which would send megabytes a minute if it copied this canvas twice a
+// second as it does other games'. It has to be handed over straight after it's drawn: a WebGL canvas may be blank again
+// once the frame is over.
+let replayIn = 0;
+function showReplay(dt, drawn) {
+  replayIn -= dt;
+  if (!drawn || replayIn > 0 || !window.Sentry?.getReplay?.()?.getRecordingMode()) return;
+  replayIn = 2;
+  const replay = window.Sentry.getClient().getIntegrationByName('ReplayCanvas');
+  replay?.snapshot(view, { skipRequestAnimationFrame: true }).catch(() => {});
+}
+// Sharpness. When frames run long, fewer pixels are drawn. If that doesn't help, it wasn't the pixels (a phone in Low
+// Power Mode draws 30 frames a second whatever they are), so they go back, and only longer frames are worth another try.
+const Q = { t: -1, frames: 0, before: 0, was: 1, floor: 0 };
+function quality(raw, drawn) {
+  if (Show.soft || !drawn) return;
+  Q.t += raw; // from a second in, once everything's set up
+  if (Q.t <= 0) return;
+  Q.frames++;
+  if (Q.t < 1.3 || Q.frames < 12) return;
+  const ms = (Q.t / Q.frames) * 1000;
+  Q.t = Q.frames = 0;
+  if (Q.before && ms > Q.before * 0.9) {
+    Show.scale = Q.was;
+    Q.floor = ms;
+    Q.before = 0;
+  } else if (ms > Math.max(24, Q.floor * 1.25) && Show.scale > 0.5) {
+    Q.before = ms;
+    Q.was = Show.scale;
+    Show.scale = Math.max(0.5, Show.scale * 0.8);
+  } else Q.before = 0;
+}
+const GAP = 12; // milliseconds from one frame to the next, at least: a 120 Hz screen gets 60 frames a second
+const SOFT_GAP = 90; // and when there's no graphics hardware
+let rolling = !DEBUG; // whether the scene moves by itself
+function run() {
+  if (!rolling) return;
+  const at = Screen.seq;
+  let last = 0;
+  const frame = (now) => {
+    if (Screen.seq !== at) return; // it paused or failed; if it's playing again, that has a loop of its own
+    requestAnimationFrame(frame);
+    if (now - last < (Show.soft ? SOFT_GAP : GAP)) return;
+    const raw = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+    last = now;
+    try {
+      advance(Math.min(raw, 1 / 24));
+      const drawn = paint(raw);
+      showReplay(raw, drawn);
+      quality(raw, drawn);
+    } catch (e) {
+      fail('The paint stopped working.', true);
+      throw e;
+    }
+  };
+  requestAnimationFrame(frame);
+}
+
+/* ---- starting up, and what can go wrong ---- */
+// Puts a card over everything, with the page's one feedback link in it.
+function fail(text, again = false) {
+  if (Screen.is('failed')) return;
+  if ($('about').open) $('about').close();
+  setText($('oopsText'), text);
+  $('again').hidden = !again;
+  $('oops').append($('feedback'));
+  $('oops').hidden = false;
+  Screen.go('failed');
+}
+function begin() {
+  try {
+    const none = 'This needs WebGL 2, which this browser doesn’t offer. Any recent phone or computer browser should work.';
+    if (!Show.init(view)) {
+      fail(none);
+      return;
+    }
+    const small = Math.min(innerWidth, innerHeight) < 620 || (navigator.maxTouchPoints > 1 && innerWidth < 1100);
+    const wide = $('tray').getBoundingClientRect().left > innerHeight; // room for a board on its side
+    if (!Sim.init(wide ? [28, 22] : [22, 28], Show.soft ? 7 : small ? 17 : 22, Show.soft ? 2 : small ? 4 : 6)) {
+      fail(none);
+      return;
+    }
+    Show.dark = night.matches ? 1 : 0;
+    Show.build();
+    Sim.fresh(BOARDS[S.board].rgb);
+    place(0);
+  } catch (e) {
+    fail('The studio couldn’t open.', true);
+    throw e;
+  }
+  view.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    fail('The graphics were interrupted, and the painting with them.', true);
+  });
+  $('hint').classList.add('off');
+  Screen.go(document.hidden ? 'paused' : 'playing');
+  portray();
+  if (DEBUG) return;
+  // something to get a finger into straight away
+  const [w, h] = Sim.size;
+  [
+    ['yellow', 0.36, 0.63],
+    ['cyan', 0.64, 0.66],
+    ['magenta', 0.52, 0.4],
+  ].forEach(([pot, x, y], i) => {
+    const at = [w * x, h * y];
+    dropped.push(at);
+    setTimeout(() => {
+      if (!Screen.is('failed')) newGlob(pot, at);
+    }, (still.matches ? 0 : 350) * i);
+  });
+  setTimeout(() => {
+    if (Screen.is('playing') && Hand.is('idle')) hint('Get your finger in it. Drag more colours from the pots.', 5000);
+  }, 1500);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && Screen.is('playing')) Screen.go('paused');
+  else if (!document.hidden && Screen.is('paused')) Screen.go('playing');
+});
+
+restore();
+buildControls();
+show();
+wire();
+if (!Tool.is(held)) Tool.go(held);
+// The controls are drawn before the slow part begins.
+requestAnimationFrame(() => setTimeout(begin, 30));
+
+/* ---- hooks for tests ---- */
+// In #debug the scene holds still and starts with a bare board, and step(seconds) moves it on by that much at once,
+// however slow the machine, then draws it. roll() lets it run by itself, as it does for players.
+if (DEBUG) {
+  window.__paint = {
+    // The page: every state machine, the settings, and the view.
+    state: () => ({
+      screen: Screen.state,
+      hand: Hand.state,
+      tool: Tool.state,
+      sound: Sound.state.state,
+      settings: JSON.parse(JSON.stringify(S)),
+      eye: { az: Eye.az, el: Eye.el, zoom: Eye.zoom },
+      board: Sim.size,
+      tip: [...Sim.tip],
+      globs: globs.map((g) => ({ state: g.state.state, at: g.at, up: g.up })),
+      canvas: { width: view.width, height: view.height, scale: Show.scale, soft: Show.soft },
+    }),
+    step(seconds, dt = 1 / 60) {
+      for (let n = Math.round(seconds / dt); n > 0; n--) advance(dt);
+      paint(1 / 60);
+      return this.state();
+    },
+    roll() {
+      rolling = true;
+      run();
+    },
+    // Paint of this kind straight onto the board, in centimetres from its bottom left corner.
+    glob(kind, recipe, x, y, r = 1.1) {
+      const wide = r * 1.5;
+      Sim.keep();
+      Sim.add([x, y], wide, (4.19 * r ** 3) / ((Math.PI / 1.75) * wide * wide), { kind, recipe });
+      showUndo();
+    },
+    // What's at a place: how high the wet paint stands and the dry, how much of each pigment and kind there is, and the
+    // colour it shows, 0 to 255.
+    at(x, y) {
+      const [p0, p1, v0, v1] = Sim.read(Sim.wet[0], [x, y]);
+      const [dry] = Sim.read(Sim.dry[0], [x, y]);
+      Sim.paint(Show.lean().axes.map((n) => dot(n, KEY)));
+      const [[r, g, b, top]] = Sim.read(Sim.look, [x, y]);
+      const wet = v0[0] + v0[1] + v0[2] + v0[3] + v1[0];
+      return {
+        wet,
+        dry: dry[3],
+        top,
+        set: wet > 0 ? v1[1] / wet : 0,
+        pigments: Object.fromEntries(PIGMENT.map((p, i) => [p, [...p0, ...p1][i]])),
+        kinds: Object.fromEntries(KIND.map((k, i) => [k, [...v0, v1[0]][i]])),
+        colour: [r, g, b].map(toScreen),
+      };
+    },
+    // All the wet paint there is, in cubic centimetres, and how high the highest of it stands.
+    all() {
+      const px = new Float32Array(Sim.W * Sim.H * 4);
+      const sums = new Float32Array(Sim.W * Sim.H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, Sim.wet[0].fbo);
+      for (const i of [2, 3]) {
+        gl.readBuffer(gl.COLOR_ATTACHMENT0 + i);
+        gl.readPixels(0, 0, Sim.W, Sim.H, gl.RGBA, gl.FLOAT, px);
+        for (let j = 0; j < sums.length; j++) sums[j] += i === 2 ? px[j * 4] + px[j * 4 + 1] + px[j * 4 + 2] + px[j * 4 + 3] : px[j * 4];
+      }
+      gl.readBuffer(gl.COLOR_ATTACHMENT0);
+      const covered = sums.filter((v) => v > 0.003).length;
+      return { volume: sums.reduce((a, b) => a + b, 0) * Sim.cell ** 2, highest: sums.reduce((a, b) => Math.max(a, b)), covered: covered * Sim.cell ** 2 };
+    },
+    // Where a place on the board is on screen, in CSS pixels.
+    where(x, y) {
+      const [a, b] = Show.onScreen([x, y]);
+      return { x: a * innerWidth, y: b * innerHeight };
+    },
+    colourOf: (recipe, deep) => colourOf(recipe, deep).map(toScreen),
+  };
+}
+})();
+</script>
+</body>
+</html>

@@ -153,10 +153,13 @@ def test_errors_reach_sentry_with_a_replay(page: Page, production, sentry, error
     assert errors == ["Uncaught: bucket overflow"], "the SDK shouldn't log errors of its own"
 
 
-def test_a_scene_thats_new_every_frame_hands_replays_a_picture_now_and_then(page: Page, production, sentry, errors):
-    """Copied twice a second, as other games' canvases are, Wacky Balloon Guys' would come to megabytes a minute."""
+@pytest.mark.parametrize("game", ["wacky-balloon-guys", "wet-paint"])
+def test_a_scene_thats_new_every_frame_hands_replays_a_picture_now_and_then(
+    page: Page, production, sentry, errors, game
+):
+    """Copied twice a second, as other games' canvases are, a 3D scene would come to megabytes a minute."""
     page.add_init_script("Math.random = () => 0")  # inside every sample, so the replay is sent as it goes
-    page.goto(f"{production}/wacky-balloon-guys")
+    page.goto(f"{production}/{game}")
     expect(page.locator("html")).to_have_attribute("data-screen", "playing", timeout=30_000)
     page.wait_for_function("window.Sentry?.getReplay()?.getRecordingMode() === 'session'")
     page.wait_for_timeout(5_000)
