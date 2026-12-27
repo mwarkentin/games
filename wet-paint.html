@@ -323,6 +323,8 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
     <p>Every colour is real pigments, and each one soaks up its own part of the rainbow. That’s why yellow and blue make green here, as they do in a tube, and not the grey a screen would make of them. Keep a colour you’ve mixed with the dropper beside the pots, and it says what’s in it.</p>
     <h3>Your paintings</h3>
     <p>What you paint is kept as you go, and it’s the paint that’s kept, so it’s still wet when you come back. My paintings, at the top, has them all, and it’s where to start a fresh board. The pen up there gives one a title, and signs it. None of them leave this device unless you share one: a link you get from Share keeps a copy on this site’s server, for anyone who has the link, until you remove it.</p>
+    <div id="tilting" hidden><h3>Tilting</h3>
+    <p>Pick Tip, hold a finger on the board and tilt what you’re holding, and the paint runs the way it would. Let go to set the board down. Press Tip again to turn that off, or back on. Dragging the board always works.</p></div>
     <div id="keys"><h3>Keys</h3>
     <p><kbd>arrows</kbd> move your finger, <kbd>space</kbd> presses it down for as long as you hold it. <kbd>shift</kbd> and the arrows look around, <kbd>+</kbd> and <kbd>−</kbd> zoom, <kbd>0</kbd> goes back. <kbd>1</kbd> to <kbd>7</kbd> pick a tool, and <kbd>Z</kbd> undoes.</p></div>
     <p id="feedback">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
@@ -623,6 +625,11 @@ const mul4 = (a, b) => {
   const o = new Float32Array(16);
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
   return o;
+};
+// The same way, but no longer than this.
+const short = (a, most) => {
+  const k = Math.min(1, most / Math.max(1e-9, Math.hypot(...a)));
+  return a.map((v) => v * k);
 };
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -1973,6 +1980,7 @@ const Hand = machine(
     onMove(to, from) {
       if (from === 'working') endWork();
       if (from === 'tipping') lean = [0, 0];
+      if (to === 'tipping') Tilt.from = null;
       if (to === 'idle') showRing();
     },
   },
@@ -1983,6 +1991,7 @@ let toolBefore = 'finger';
 const Tool = machine('tool', Object.fromEntries(TOOLS.map((t) => [t, TOOLS.filter((o) => o !== t)])), 'finger', {
   onMove(to, from) {
     if (to === 'dropper') toolBefore = from;
+    Tilt.follow();
     changed();
   },
 });
@@ -2050,7 +2059,7 @@ const MOST_MIXES = 7;
 
 /* ---- settings ---- */
 // Everything that's kept for next time, but for the paintings: see PAINTINGS.
-const S = { kind: 'oil', colour: 'red', size: 1, board: 'white', sound: true, mixes: [], signature: null };
+const S = { kind: 'oil', colour: 'red', size: 1, board: 'white', sound: true, tilt: true, mixes: [], signature: null };
 const STORE = 'wet-paint:settings';
 let held = 'finger'; // the tool that was in hand last time
 function restore() {
@@ -2065,6 +2074,7 @@ function restore() {
   if (SIZES[kept.size]) S.size = kept.size;
   if (Object.keys(BOARDS).includes(kept.board)) S.board = kept.board;
   S.sound = kept.sound !== false;
+  S.tilt = kept.tilt !== false;
   if (isSignature(kept.signature)) S.signature = kept.signature;
   const whole = (m) => m && PIGMENT.reduce((t, p) => t + (Number.isFinite(m[p]) && m[p] >= 0 ? m[p] : 0), 0);
   S.mixes = (Array.isArray(kept.mixes) ? kept.mixes : [])
@@ -2223,7 +2233,8 @@ const reach = () => {
   return { knife: s * 1.9, comb: s * 1.9, brush: s * 1.25, tube: s * 0.5, dryer: s * 2.6, dropper: 0.35 }[Tool.state] ?? s;
 };
 let work = null; // the stroke being made: where the tool is, and the path it has still to go
-let lean = [0, 0]; // how far the board is asked to tip
+const MOST_LEAN = 0.52; // about 31 degrees, as the sine of it
+let lean = [0, 0]; // how far a drag or the arrows ask the board to tip, to the right of the screen and away from you
 let speed = 0; // how fast the tool is going, for the sound of it
 
 function startWork(at) {
@@ -2427,6 +2438,106 @@ function look(az, el) {
 }
 const zoom = (by) => (Eye.zoom = clamp(Eye.zoom * by, 0.7, 4));
 
+/* ---- the phone's own tilt ---- */
+// With Tip in hand and a finger holding the board, tilting the phone tips the board the same way. It counts from however
+// the phone was held as the finger came down, so it works lying on a sofa as well as at a table. Dragging tips it too,
+// with this or without.
+const SLACK = 3; // degrees of tilt that do nothing, since no hand is still
+const TILTED = 20; // and how many tip the board all the way: well short of where a phone turns its screen round
+const Tilt = {
+  able: 'DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches,
+  // Safari has to be asked each time the page is opened, and only from a tap. Chrome can be too, and mostly just says yes.
+  allowed: typeof window.DeviceOrientationEvent?.requestPermission !== 'function',
+  now: null, // which way is down: how much of it is to the screen's right, to its top and out of its front
+  from: null, // the same, when the board was taken hold of
+  turn: 0, // which way round the screen is
+  answered: false, // whether that's been asked and answered, or waved away, since the page opened
+  picked: false, // whether to say how it's done, once it's known that it can be
+  // off: Tip isn't in hand, or its tilt isn't wanted. asking: the question's on the screen. listening: nothing's been
+  // felt yet, and on a tablet with no sensors nothing will be. feeling: it knows how it's held.
+  state: machine(
+    'tilt',
+    { off: ['asking', 'listening'], asking: ['off'], listening: ['feeling', 'off'], feeling: ['off'] },
+    'off',
+    {
+      onMove(to) {
+        if (to === 'listening') addEventListener('deviceorientation', feel);
+        if (to === 'feeling' && Tilt.picked) hint(`Hold the board and tilt your ${Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet'}, or drag it.`, 5000);
+        if (to !== 'off') return;
+        removeEventListener('deviceorientation', feel);
+        Tilt.now = null;
+      },
+    },
+  ),
+  // Listens for as long as Tip is in hand, and no longer: the sensors use the battery.
+  follow() {
+    const want = this.able && S.tilt && Tool.is('tip');
+    if (!want && this.state.is('listening', 'feeling')) this.state.go('off');
+    if (!want || !this.state.is('off')) return;
+    if (this.allowed) this.state.go('listening');
+    else this.ask();
+  },
+  async ask() {
+    const opening = Screen.is('starting'); // with Tip in hand from last time
+    this.state.go('asking');
+    let says = '';
+    try {
+      says = await DeviceOrientationEvent.requestPermission();
+    } catch (e) {
+      /* it wasn't from a tap, so nobody was asked */
+    }
+    this.state.go('off');
+    if (says && !opening) this.answered = true;
+    if (says === 'granted') {
+      this.allowed = true;
+      this.follow();
+    } else if (says === 'denied') {
+      S.tilt = false; // so nobody's asked again until they press Tip twice
+      save();
+      if (Tool.is('tip')) hint('Your phone won’t say how it’s tilted. Drag the board to tip it.', 5000);
+    }
+  },
+  // A finger came off the board. If Tip was in hand as the page opened, this is the first chance to ask.
+  touched() {
+    if (this.answered || this.allowed) return;
+    this.picked = true;
+    this.follow();
+  },
+  // Tip was pressed when it was already in hand: that turns this off, or on again.
+  toggle() {
+    if (!this.able || this.state.is('asking', 'listening')) return;
+    S.tilt = !this.state.is('feeling');
+    this.picked = true;
+    save();
+    this.follow();
+    if (!S.tilt) hint('Tilt’s off. Drag the board to tip it, or press Tip again to have it back.', 5000);
+  },
+  // How far it asks the board to tip, in the same terms as `lean`.
+  lean() {
+    if (!this.now) return [0, 0];
+    this.from ??= this.now;
+    // The turn from one to the other. Its first two parts are the screen's sides going away from you, whichever way up
+    // you are, and the third is a phone held upright and turned like a steering wheel, which goes toward its low side.
+    const [x, y, z] = cross(this.from, this.now);
+    const far = Math.hypot(x, y, z);
+    const way = [-y - z * this.from[1], x + z * this.from[0]];
+    const degrees = ((Math.atan2(far, dot(this.from, this.now)) * 180) / Math.PI) * (Math.hypot(...way) / (far || 1));
+    const by = clamp((degrees - SLACK) / (TILTED - SLACK), 0, 1) * MOST_LEAN;
+    return unit(way).map((v) => v * by);
+  },
+};
+function feel({ beta, gamma }) {
+  if (beta === null || gamma === null) return; // there's nothing to feel with
+  const turn = screen.orientation?.angle ?? window.orientation ?? 0;
+  const [b, c, t] = [beta, gamma, turn].map((d) => (d * Math.PI) / 180);
+  // by the phone's own right, top and front, then by the screen's, which may be turned
+  const [x, y, z] = [Math.cos(b) * Math.sin(c), -Math.sin(b), -Math.cos(b) * Math.cos(c)];
+  Tilt.now = [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t), z];
+  if (turn !== Tilt.turn) Tilt.from = null;
+  Tilt.turn = turn;
+  if (Tilt.state.is('listening')) Tilt.state.go('feeling');
+}
+
 /* ---- fingers and the mouse ---- */
 const touching = new Map(); // each pointer that's down on the scene, by id: where it is, in pixels
 let apart = 0; // how far apart two fingers last were
@@ -2504,8 +2615,7 @@ function wire() {
       began ??= was;
       const wide = Math.min(innerWidth, innerHeight) * 0.42;
       const t = [(now[0] - began[0]) / wide, (began[1] - now[1]) / wide];
-      const k = Math.min(1, 0.52 / Math.max(0.01, Math.hypot(...t)));
-      lean = t.map((v) => v * k);
+      lean = short(t, MOST_LEAN);
     } else if (Hand.is('looking')) {
       const turn = [-by[0] * 0.0055, by[1] * 0.0055];
       look(...turn);
@@ -2529,6 +2639,7 @@ function wire() {
   view.addEventListener('pointermove', move);
   view.addEventListener('pointerup', up);
   view.addEventListener('pointercancel', up);
+  for (const type of ['pointerup', 'touchend']) view.addEventListener(type, () => Tilt.touched()); // either may count as a tap
   view.addEventListener('pointerleave', () => {
     if (Hand.is('idle')) hover(null);
   });
@@ -2584,7 +2695,11 @@ function wire() {
   }
   for (const b of $('hands').querySelectorAll('[data-hand]')) {
     b.onclick = () => {
-      if (Tool.is(b.dataset.hand)) return;
+      if (Tool.is(b.dataset.hand)) {
+        if (Tool.is('tip')) Tilt.toggle();
+        return;
+      }
+      Tilt.picked = true;
       Tool.go(b.dataset.hand);
       const say = { tube: 'Draw with it, straight from the tube.', dryer: 'Hold it over the paint. It dries some, moves some and puffs some up.', tip: 'Drag the board to tip it, and let go to set it down.' }[b.dataset.hand];
       if (say) hint(say);
@@ -2614,6 +2729,7 @@ function wire() {
   $('rack').onclose = () => {
     if (!Rack.is('closed')) Rack.go('closed'); // Escape
   };
+  $('tilting').hidden = !Tilt.able;
   $('appleNote').hidden = navigator.standalone !== false; // false is Safari on a phone or tablet, and not from the Home Screen
   wirePlate();
   wireShare();
@@ -4032,10 +4148,18 @@ async function findLast() {
  *  MAIN LOOP
  * ------------------------------------------------------------------ */
 
+// How far the board is asked to tip, along its own sides: a drag and a tilt go by the screen's, and you may have walked
+// round the table.
+function tipped() {
+  const tilt = Tilt.lean();
+  const [x, y] = short([lean[0] + tilt[0], lean[1] + tilt[1]], MOST_LEAN);
+  const [cos, sin] = [Math.cos(Eye.az), Math.sin(Eye.az)];
+  return [x * cos - y * sin, x * sin + y * cos];
+}
 // Moves the world on by dt seconds.
 function advance(dt) {
   moveKeys(dt);
-  const to = Hand.is('tipping') ? lean : [0, 0];
+  const to = Hand.is('tipping') ? tipped() : [0, 0];
   if (Sim.tip.some((v, i) => v !== to[i])) {
     const k = 1 - Math.exp(-dt * (still.matches ? 30 : 9));
     Sim.tip = Sim.tip.map((v, i) => (Math.abs(to[i] - v) < 5e-4 ? to[i] : lerp(v, to[i], k)));
@@ -4220,6 +4344,7 @@ if (DEBUG) {
       screen: Screen.state,
       hand: Hand.state,
       tool: Tool.state,
+      tilt: Tilt.state.state,
       sound: Sound.state.state,
       kept: Kept.state,
       rack: Rack.state,

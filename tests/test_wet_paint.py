@@ -507,6 +507,7 @@ def test_settings_are_kept(page: Page, site_url):
         "size": 2,
         "board": "white",
         "sound": False,
+        "tilt": True,
         "mixes": [],
         "signature": None,
     }
@@ -540,6 +541,7 @@ def test_kept_settings_that_make_no_sense_are_put_right(page: Page, site_url, er
         "size": 1,
         "board": "white",
         "sound": True,
+        "tilt": True,
         "mixes": [],
         "signature": None,
     }
