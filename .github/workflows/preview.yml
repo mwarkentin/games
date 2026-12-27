@@ -339,7 +339,7 @@ jobs:
 
           **Worker Preview:** $WORKER
 
-          The preview's pages use this pull request's own copy of the Worker, built from its branch: the leaderboards, War's rooms, Letterfield's shared survey, log and definitions, and Wet Paint's shared paintings. Rooms and the survey start empty and are this Preview's alone; scores the survey log and paintings go to the Previews' test databases and storage."
+          The preview's pages use this pull request's own copy of the Worker, built from its branch: the leaderboards, War's rooms, Letterfield's shared survey, log and definitions, and Wet Paint's shared paintings. Rooms and the survey start empty and are this Preview's alone; scores, the survey log and paintings go to the Previews' test databases and storage."
           if [ -n "$SHARE" ]; then
             # A word on this branch's own map, for an example card.
             slug="$(node --input-type=module -e "
