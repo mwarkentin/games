@@ -578,6 +578,7 @@ html[data-who="loading"] .who-status{animation:blink 1s infinite alternate}
 /* A recovery code is 24 characters, and wide ones in Martian Mono: sized to the card's width so it always fits on one line. */
 .pair-recovery{font-size:13px;font-size:min(17px, 4.8cqw);letter-spacing:.04em;white-space:nowrap}
 .pair-err{color:var(--danger)!important}
+.pair .pair-said{color:var(--ink)}
 /* A card's heading is an eyebrow, 10px with 8px under it, whatever size the card's paragraphs are. */
 .card p.eyebrow,.pair p.eyebrow{margin:0 0 8px;font-size:10px;line-height:1;color:var(--muted)}
 .who-mute{margin-top:8px}
@@ -1097,6 +1098,11 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAF26seIK58606ilv';  // public: the widget mw
 // host. With DEFINE_URL empty, field notes only link out to those sites.
 // ?define=<url> overrides it for testing.
 const DEFINE_URL = 'https://api.games.michaelwarkentin.com';
+
+// The accounts Worker, shared with tools.michaelwarkentin.com, for signing in
+// with a passkey ("A passkey account"). Empty hides it. There's no ?accounts=
+// to override it: a link could then send a session somewhere else.
+const ACCOUNTS_URL = 'https://account.michaelwarkentin.com';
 // One of the constants above, or for tests and previews the page's ?name= in
 // its place, when ok matches it.
 function fromQuery(name, fallback, ok) {
@@ -6748,8 +6754,8 @@ if (surveyApi) {
 /* ---------- Syncing linked devices ---------- */
 // Linked devices keep their field notes, supernovas seen and settings in
 // step through the Worker (see "Syncing linked devices" in worker/SURVEY.md).
-// Only linking or a recovery code turns it on, so a device that's done neither
-// keeps all of it here. Each sync sends what changed here since the last (the
+// Only linking, a recovery code or an account turns it on, so a device with none
+// of them keeps all of it here. Each sync sends what changed here since the last (the
 // keys of finds and supernovas waiting in `f` and `n`, and the settings with
 // when they last changed) and takes in what changed elsewhere since the
 // version it last heard (`at`, in the Worker's `epoch`). Finds merge as they
@@ -6780,7 +6786,7 @@ const Sync = machine('sync', {
   failed: ['syncing', 'off'],
 }, surveyApi && playerToken && readSync() ? 'idle' : 'off', { onMove: syncMoved });
 function syncMoved(to, from) {
-  if (to === 'off') { clearTimeout(syncTimer); syncDue = 0; }
+  if (to === 'off') { clearTimeout(syncTimer); syncDue = 0; dropAccount(); }
   if (to === 'off' && Pair.is('stop')) Pair.go('idle');  // stopped elsewhere: nothing left to ask
   if (to === 'off' || from === 'off') renderPair();  // the linking card says whether it's on
 }
@@ -6973,6 +6979,7 @@ async function stopSync(everywhere) {
   const at = Pair.seq;
   const { status } = everywhere ? await workerCall('/v1/player/forget', { token: playerToken }) : { status: 200 };
   if (status === 200) {
+    if (everywhere) dropAccount(true);
     writeSync(null);
     if (!Sync.is('off')) Sync.go('off');  // a sync answered while we waited may have stopped it already
     if (everywhere) LS.remove(K_RECOVERY);  // the Worker took the code too
@@ -7046,10 +7053,11 @@ let pairError = '', pairRetry = false, pairNote = '', codeTimer = 0;
 // The recovery code's card is here too: open (recovery), a code being made
 // (keeping) and shown once (kept), or being removed (removing). And asking
 // where to stop syncing (stop), then waiting to hear it's stopped on every
-// device (stopping). The code itself lives on in pairCode, below, when its
-// card is put away.
+// device (stopping). And the account's card (account), whose own states are
+// in the account machine. The code itself lives on in pairCode, below, when
+// its card is put away.
 const Pair = machine('pair', {
-  idle: ['making', 'showing', 'entering', 'redeeming', 'recovery', 'stop'],
+  idle: ['making', 'showing', 'entering', 'redeeming', 'recovery', 'stop', 'account'],
   making: ['showing', 'failed'],
   showing: ['used', 'making', 'idle'],
   used: ['idle'],
@@ -7063,6 +7071,7 @@ const Pair = machine('pair', {
   removing: ['recovery'],
   stop: ['idle', 'stopping'],
   stopping: ['idle'],
+  account: ['idle'],
 }, 'idle', { onMove: pairMoved });
 function pairMoved(to, from) {
   // Put away, or trying again: the last failure's words go. Each failure says
@@ -7071,6 +7080,7 @@ function pairMoved(to, from) {
   if (to !== 'idle') pairNote = '';
   if (from === 'kept') recoveryCode = '';  // shown once
   if (to === 'idle' || to === 'keeping') recoveryNote = '';
+  if (from === 'account') accountError = accountNote = '';
   renderPair();
 }
 // The link code made here, on <html data-pair-code>: none, being made,
@@ -7181,6 +7191,7 @@ async function redeemCode(code) {
   if (Pair.seq !== at) return;
   if (status === 200 && TOKEN_RE.test(data.token)) {
     LS.remove(K_LINK_CODE);  // a code made here was for the self it leaves
+    if (data.token !== playerToken) dropAccount();  // and the account names that self
     const hadCode = recovering ? await takeRecovered(data.token, data.made) : await takeLink(data.token, data.carry || {});
     Pair.go('done');
     try { sessionStorage.setItem(K_LINKED, recovering ? 'recovered' : hadCode ? 'linked-code' : 'linked'); } catch (_) {}
@@ -7372,6 +7383,366 @@ async function drawQr(box, url) {
   box.innerHTML = `<svg viewBox="0 0 ${n} ${n}" role="img" aria-label="QR code that opens Letterfield on another device and links it"><path d="${d}" fill="#000"/></svg>`;
 }
 
+/* ---------- A passkey account ---------- */
+// Signing in with a passkey makes a device your surveyor again, with no code
+// to keep (see "A passkey account" in worker/SURVEY.md). The account is the
+// one Road trip weather uses, kept by the accounts Worker (accounts/ in
+// mwarkentin/tools), and holds one thing for the games: which player you are,
+// sealed here with a key it never sees. The field notes stay with the games'
+// own Worker, which keeps them in step as it does for linked devices, so
+// being signed in means syncing: stopping one ends the other.
+const ACCOUNT_ITEM = 'games_player';  // any game can read it: they share the player, as they do initials
+const ACCOUNT_SITE = 'games', K_ACCOUNT = 'games.account', ACCOUNT_CHECK_MS = 20 * 3600000;
+const accountsOn = !!(ACCOUNTS_URL && surveyApi && playerToken && window.PublicKeyCredential && window.crypto && crypto.subtle);
+const Keys = (() => {
+// BEGIN KEYS: a copy of accounts/keys.js in mwarkentin/tools, which says why (worker/test/account-keys.test.js checks what it makes)
+// How the pages encrypt what an account keeps. The Worker never runs this: it
+// only holds what comes out. Each site's page has its own copy, since tools are
+// single files and games are another repo, and test/keys.test.js holds answers
+// that every copy must give. Changing anything here locks people out.
+//
+// An account has one key, which opens nothing by itself but gives each site a key
+// of its own. A page keeps only its site's, and holds the account's in memory for
+// a few minutes after a passkey or the recovery code is used. So what one site
+// keeps on a phone can't open what another has saved.
+
+const bytes = (text) => new TextEncoder().encode(text);
+const CONTEXT = bytes('michaelwarkentin.com account');
+
+// What to ask a passkey for, by WebAuthn's PRF extension:
+// { prf: { eval: { first: PRF_INPUT } } }.
+const PRF_INPUT = CONTEXT;
+
+async function derived(secret, info) {
+  const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: CONTEXT, info: bytes(info) }, base, 256));
+}
+
+// The key a passkey wraps the account's with, from what it gave.
+const passkeyKey = (secret) => derived(secret, 'passkey');
+
+// A site's own key: tools or games, as the Worker's SITES names them.
+const siteKey = (accountKey, site) => derived(accountKey, `site ${site}`);
+
+// A code's name, to find it by, and its key, which stays on the page. It's slow
+// on purpose, so that trying every code would take far too long.
+async function codeKeys(code) {
+  const base = await crypto.subtle.importKey('raw', bytes(code), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: CONTEXT, iterations: 600000 }, base, 384);
+  return { id: toBase64url(bits.slice(0, 16)), key: new Uint8Array(bits.slice(16)) };
+}
+
+// What each box holds is sealed in with it, so that one can't be passed off as
+// another: the account's key, for a passkey or the recovery code; a site's key,
+// for a code that adds a phone to that site; and what a site has saved.
+const WRAP = 'account key for passkey';
+const RECOVERY = 'account key for recovery';
+const joinFor = (site) => `site key for ${site}`;
+const itemFor = (site, id) => `item ${site} ${id}`;
+
+const aesKey = (key) => crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+async function seal(key, plain, purpose, iv = crypto.getRandomValues(new Uint8Array(12))) {
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: bytes(purpose) }, await aesKey(key), plain);
+  return toBase64url([...iv, ...new Uint8Array(sealed)]);
+}
+
+async function unseal(key, box, purpose) {
+  const all = fromBase64url(box);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12), additionalData: bytes(purpose) }, await aesKey(key), all.slice(12)));
+}
+
+const toBase64url = (value) => btoa(Array.from(new Uint8Array(value), (byte) => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromBase64url = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (character) => character.charCodeAt(0));
+// END KEYS
+  return { PRF_INPUT, passkeyKey, siteKey, codeKeys, WRAP, RECOVERY, joinFor, itemFor, seal, unseal, toBase64url, fromBase64url };
+})();
+// What's kept here: {id, token, key, ready, checked}. id is the account's,
+// token this device's session, key the games' own key (never the account's,
+// which opens the tools' things too, and only passes through memory), ready
+// once the account has our player and the notes behind it are kept, and
+// checked when we last heard from it.
+function readAccount() {
+  const o = readStored(K_ACCOUNT, null);
+  return o && [o.id, o.token, o.key].every(v => typeof v === 'string' && v) ? o : null;
+}
+const writeAccount = mine => LS.set(K_ACCOUNT, JSON.stringify(mine));
+let accountError = '', accountNote = '';
+// A passkey made here that the account hasn't been told of, since it hasn't
+// given its secret yet: {ceremony, answer, key, rpId}. It goes with the page.
+let unfinished = null;
+// The account, on <html data-account>: none here (out); one being made, or
+// made but its passkey to be used once more (unfinished, then finishing);
+// signing in; in; asking whether to delete it, and deleting it; or done,
+// reloading as the surveyor it named. A reply that comes back after it moved
+// on is dropped.
+const Account = machine('account', {
+  out: ['making', 'signing', 'in'],
+  making: ['unfinished', 'in', 'out'],
+  unfinished: ['finishing', 'out'],
+  finishing: ['in', 'unfinished', 'out'],
+  signing: ['in', 'out', 'done'],
+  in: ['asking', 'out'],
+  asking: ['deleting', 'in', 'out'],
+  deleting: ['asking', 'out'],
+  done: [],
+}, accountsOn && readAccount() ? 'in' : 'out', { onMove: accountMoved });
+const accountBusy = () => Account.is('making', 'finishing', 'signing', 'deleting', 'done');
+function accountMoved(to) {
+  if (['making', 'finishing', 'signing', 'deleting'].includes(to)) accountError = accountNote = '';
+  if (to !== 'unfinished' && to !== 'finishing') unfinished = null;
+  renderPair();
+}
+async function accountCall(path, body = {}, token = '', keepalive = false) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+  let res, data;
+  try {
+    res = await fetch(`${ACCOUNTS_URL}/v1/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body), signal: ctl.signal, keepalive });
+    data = await res.json();
+  } catch (_) {
+    throw new Error('Couldn’t reach your account. Try again in a moment.');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (res.ok) return data;
+  throw Object.assign(new Error(res.status === 429 ? 'That’s a lot of tries for one network: wait a minute, then try again.' : 'Your account couldn’t do that. Try again in a moment.'), { status: res.status });
+}
+const signOutOf = token => accountCall('sign-out', {}, token, true).catch(() => {});  // though the page may be reloading
+function passkeyError(e) {
+  if (e.name === 'NotAllowedError') return new Error('The passkey wasn’t used. If you didn’t cancel it, wait half a minute and try again.');
+  return e instanceof DOMException ? new Error(`The passkey didn’t work (${e.name}).`) : e;
+}
+const PRF = { prf: { eval: { first: Keys.PRF_INPUT } } };
+const passkeySecret = async cred => {
+  const first = cred.getClientExtensionResults().prf?.results?.first;
+  return first ? Keys.passkeyKey(first) : null;
+};
+// What the account is sent of a passkey's answer: never its secret.
+const passkeyAnswer = (cred, parts) => ({
+  id: cred.id, rawId: cred.id, type: cred.type, clientExtensionResults: {},
+  response: Object.fromEntries(parts.flatMap(p => (cred.response[p] ? [[p, Keys.toBase64url(cred.response[p])]] : []))),
+});
+const usePasskey = (options, ids = []) => navigator.credentials.get({
+  publicKey: { ...options, allowCredentials: ids.map(id => ({ type: 'public-key', id: Keys.fromBase64url(id) })), userVerification: 'required', extensions: PRF },
+}).catch(e => { throw passkeyError(e); });
+// Uses a passkey to open a session: {id, token, key}, key the account's own, or null if this passkey can't open it.
+async function provePasskey() {
+  const { ceremony, options } = await accountCall('sign-in/start');
+  const cred = await usePasskey({ ...options, challenge: Keys.fromBase64url(options.challenge) });
+  const secret = await passkeySecret(cred);
+  const got = await accountCall('sign-in', { ceremony, credential: passkeyAnswer(cred, ['clientDataJSON', 'authenticatorData', 'signature', 'userHandle']) })
+    .catch(e => { throw e.status === 404 ? new Error('There’s no account with that passkey. Try another, or create an account.') : e; });
+  const key = got.wrap && secret ? await Keys.unseal(secret, got.wrap, Keys.WRAP).catch(() => null) : null;
+  return { id: got.account, token: got.token, key };
+}
+const accountFor = async (id, token, key) => ({ id, token, key: Keys.toBase64url(await Keys.siteKey(key, ACCOUNT_SITE)), ready: false, checked: 0 });
+// The player an account names. One that names none is given ours: always when
+// signing in (`fresh`), otherwise only if it never had one, not if it was
+// taken out. Null if it was.
+async function playerNamed(mine, fresh) {
+  const key = Keys.fromBase64url(mine.key), purpose = Keys.itemFor(ACCOUNT_SITE, ACCOUNT_ITEM);
+  const ask = async items => (await accountCall('sync', { since: 0, items }, mine.token)).items.find(i => i.id === ACCOUNT_ITEM);
+  let item = await ask([]);
+  if (!item || (!item.box && fresh)) {
+    const box = await Keys.seal(key, new TextEncoder().encode(JSON.stringify({ token: playerToken })), purpose);
+    item = await ask([{ id: ACCOUNT_ITEM, at: Math.max(Date.now(), item ? item.at + 1 : 0), box }]);  // another device's, if it got there first
+  }
+  if (!item || !item.box) return null;
+  let token = '';
+  try { token = JSON.parse(new TextDecoder().decode(await Keys.unseal(key, item.box, purpose))).token; } catch (_) {}
+  if (!TOKEN_RE.test(token)) throw new Error('Your account’s surveyor couldn’t be read. Try again in a moment.');
+  return token;
+}
+// Has the Worker keep that player's notes for as long as the account lasts, starting their backup if there's none.
+async function keepNotes(token, on = true) {
+  const { status } = await workerCall('/v1/player/keep', { token, on });
+  if (status !== 200) throw new Error('Couldn’t reach the survey. Try again in a moment.');
+}
+// Our own surveyor is in the account, and so are the notes behind it.
+async function settleAccount(mine, fresh) {
+  const token = await playerNamed(mine, fresh);
+  if (token) await keepNotes(token);
+  return token;
+}
+// Whether a passkey that's made can still be told of: only not reaching the account, or not using it, leaves that open.
+const retriable = e => !!unfinished && !e.final && (!e.status || e.status === 429 || e.status >= 500);
+async function createAccount() {
+  if (!Account.is('out')) return;
+  Account.go('making');
+  try {
+    const { ceremony, options } = await accountCall('passkeys/start');
+    const cred = await navigator.credentials.create({
+      publicKey: { ...options, challenge: Keys.fromBase64url(options.challenge), user: { ...options.user, id: Keys.fromBase64url(options.user.id) }, excludeCredentials: [], extensions: PRF },
+    }).catch(e => { throw passkeyError(e); });
+    const answer = passkeyAnswer(cred, ['clientDataJSON', 'attestationObject']);
+    answer.response.transports = cred.response.getTransports ? cred.response.getTransports() : [];
+    unfinished = { ceremony, answer, key: crypto.getRandomValues(new Uint8Array(32)), rpId: options.rp.id };
+    const secret = await passkeySecret(cred);
+    // Not every passkey gives its secret as it's made: using it once more does.
+    if (secret) await tellAccount(secret); else Account.go('unfinished');
+  } catch (e) {
+    accountFailed(e, retriable(e) ? 'unfinished' : 'out');
+  }
+  focusAccount();
+}
+async function finishAccount() {
+  if (!Account.is('unfinished')) return;
+  Account.go('finishing');
+  const { answer, rpId } = unfinished;
+  try {
+    const secret = await passkeySecret(await usePasskey({ rpId, challenge: crypto.getRandomValues(new Uint8Array(32)) }, [answer.id]));
+    if (!secret) throw Object.assign(new Error('This passkey can’t keep your surveyor. Delete it, then try again with another app, like Apple’s or Google’s passwords.'), { final: true });
+    await tellAccount(secret);
+  } catch (e) {
+    accountFailed(e, retriable(e) ? 'unfinished' : 'out');
+  }
+  focusAccount();
+}
+// Tells the account of a passkey just made, which makes the account, then puts our surveyor in it.
+async function tellAccount(secret) {
+  const { ceremony, answer, key } = unfinished;
+  const made = await accountCall('passkeys', { ceremony, credential: answer, wrap: await Keys.seal(secret, key, Keys.WRAP) })
+    .catch(e => { throw e.status === 410 ? Object.assign(new Error('That took too long, so the account wasn’t made. Delete the passkey from your passwords, then try again.'), { status: 410 }) : e; });
+  writeAccount(await accountFor(made.account, made.token, key));
+  Account.go('in');
+  await checkAccount(true);
+}
+function accountFailed(e, to) {
+  accountError = e.message;
+  Account.go(to);
+}
+async function signIn() {
+  if (!Account.is('out')) return;
+  Account.go('signing');
+  let session = '';
+  try {
+    const { id, token, key } = await provePasskey();
+    session = token;
+    if (!key) throw new Error('That passkey can’t open your account here. Try another of yours, or link this device instead.');
+    const mine = await accountFor(id, token, key), named = await settleAccount(mine, true);
+    if (!named) throw new Error('Your account couldn’t do that. Try again in a moment.');
+    writeAccount({ ...mine, ready: true, checked: Date.now() });
+    if (named === playerToken) {
+      startSync();
+      accountNote = 'Signed in.';
+      Account.go('in');
+    } else {
+      // Another surveyor: be them, with this device's notes and guilds beside theirs, as with a recovery code.
+      LS.remove(K_LINK_CODE);
+      LS.remove(K_RECOVERY);  // it brings back the self this device leaves
+      await takeRecovered(named);
+      Account.go('done');
+      try { sessionStorage.setItem(K_LINKED, 'signed-in'); } catch (_) {}
+      return location.reload();
+    }
+  } catch (e) {
+    if (session) signOutOf(session);
+    accountFailed(e, 'out');
+  }
+  focusAccount();
+}
+// Hears from the account: when it's just been made, once a day after that, so
+// it isn't deleted as unused while we play, and until it's had our surveyor.
+// One that's gone, or names somebody else by now, is left.
+let accountChecking = false;
+async function checkAccount(now = false) {
+  const mine = readAccount();
+  if (!mine || accountChecking || !Account.is('in') || (!now && mine.ready && Date.now() - mine.checked < ACCOUNT_CHECK_MS)) return;
+  accountChecking = true;
+  accountError = '';
+  if (!mine.ready) renderPair();  // its card says so
+  try {
+    const named = mine.ready ? await playerNamed(mine, false) : await settleAccount(mine, false);
+    if (readAccount()?.token !== mine.token || LS.get(K_PLAYER) !== playerToken) return;  // signed out meanwhile, or this tab is about to reload as another surveyor
+    if (named !== playerToken) return leftAccount();
+    writeAccount({ ...mine, ready: true, checked: Date.now() });
+    if (!mine.ready) startSync();
+  } catch (e) {
+    if (readAccount()?.token !== mine.token) return;
+    if (e.status === 401) return leftAccount();
+    if (!mine.ready) accountError = e.message;
+  } finally {
+    accountChecking = false;
+    renderPair();
+  }
+}
+function leftAccount() {
+  dropAccount();
+  toast('<i></i><b>Signed out</b><span>This device is still your surveyor. Sign in again under Surveyors to keep it in your account</span>', null, 6000);
+}
+// Leaves the account on this device, which stays the surveyor it is. `out`
+// takes the surveyor out of the account too, for every device.
+function dropAccount(out = false) {
+  const mine = readAccount();
+  LS.remove(K_ACCOUNT);
+  if (mine) (out ? accountCall('sync', { since: 0, items: [{ id: ACCOUNT_ITEM, at: Date.now(), box: null }] }, mine.token).catch(() => {}) : Promise.resolve()).then(() => signOutOf(mine.token));
+  if (Account.is('in', 'asking', 'deleting')) Account.go('out');
+}
+// Deleting it needs the passkey, so nobody can with only a phone left open.
+async function deleteAccount() {
+  if (!Account.is('asking')) return;
+  Account.go('deleting');
+  const at = Account.seq, mine = readAccount();
+  let session = '';
+  try {
+    const { id, token } = await provePasskey();
+    session = token;
+    if (!mine || id !== mine.id) throw new Error('That passkey is for another account.');
+    await accountCall('forget', { what: 'account' }, token);
+    keepNotes(playerToken, false).catch(() => {});
+    LS.remove(K_ACCOUNT);  // every session went with it
+    if (Account.seq !== at) return;
+    accountNote = 'Your account is deleted. This device is still your surveyor.';
+    Account.go('out');
+  } catch (e) {
+    if (session) signOutOf(session);
+    if (Account.seq !== at) return;
+    accountFailed(e, 'asking');
+  }
+  focusAccount();
+}
+// The button pressed was disabled or gone while it waited, so focus left the card.
+function focusAccount() {
+  if (Pair.is('account') && (document.activeElement === document.body || pairCard.contains(document.activeElement))) focusQuiet(pairCard.querySelector('.pair-err, .pair-said') || pairCard.querySelector('button:not(:disabled)'));
+}
+function accountCard() {
+  const busy = accountBusy(), dis = busy ? ' disabled' : '', mine = readAccount();
+  const btn = (p, text, kind = '') => `<button type="button" class="btn${kind && ' ' + kind}" data-p="${p}"${dis}>${text}</button>`;
+  const err = accountError ? `<p class="pair-err" role="alert" tabindex="-1">${accountError}</p>` : '';
+  const note = accountNote ? `<p class="pair-said" role="status" tabindex="-1">${accountNote}</p>` : '';
+  const card = (text, acts) => `<div class="pair-box"><p class="eyebrow">Your account</p>${note}${text}${err}<div class="pair-acts">${acts}</div></div>`;
+  if (Account.is('unfinished', 'finishing')) return card('<p>Use your passkey once more to finish setting it up.</p>', btn('account-finish', Account.is('finishing') ? 'Finishing…' : 'Finish setting up') + btn('close', 'Close', 'ghost'));
+  if (Account.is('asking', 'deleting')) return card('<p><b>Delete your account?</b> It goes from every device and site, with any trips it keeps for Road trip weather. This device stays your surveyor and keeps its field notes. Your passkey confirms it.</p>', btn('account-delete-yes', Account.is('deleting') ? 'Deleting…' : 'Delete it', 'danger') + btn('account-delete-no', 'Keep it', 'ghost'));
+  if (Account.is('in')) {
+    return card(mine && !mine.ready
+      ? (accountChecking ? '<p>Putting your surveyor in your account…</p>' : '<p>Your account is made, but your surveyor isn’t in it yet.</p>')
+      : '<p>You’re signed in. Your account remembers your surveyor, and your field notes are backed up. To be you on another device, open Letterfield there, tap yourself under Surveyors and sign in.</p>',
+    (mine && !mine.ready && !accountChecking ? btn('account-retry', 'Try again') : '') + btn('close', 'Done', mine && !mine.ready ? 'ghost' : '') + btn('account-out', 'Sign out', 'ghost') + btn('account-delete', 'Delete account', 'danger'));
+  }
+  return card('<p>An account brings this surveyor back on any device: your initials, guilds and field notes. It takes a passkey, and no name, email or password.</p><p>If you made one for Road trip weather, it’s the same account: sign in. A device that signs in plays as your account’s surveyor, with field notes from both.</p>',
+    btn('account-in', Account.is('signing', 'done') ? 'Signing in…' : 'Sign in') + btn('account-new', Account.is('making') ? 'Creating…' : 'Create an account', 'ghost') + btn('close', 'Close', 'ghost'));
+}
+function onAccountClick(p) {
+  if (p === 'account' && Pair.is('idle')) { Pair.go('account'); focusQuiet(pairCard.querySelector('button')); }
+  else if (p === 'account-in') signIn();
+  else if (p === 'account-new') createAccount();
+  else if (p === 'account-finish') finishAccount();
+  else if (p === 'account-retry') { checkAccount(true).then(focusAccount); renderPair(); }
+  else if (p === 'account-out' && Account.is('in')) { accountNote = 'Signed out. This device is still your surveyor.'; dropAccount(); focusAccount(); }
+  else if (p === 'account-delete' && Account.is('in')) { accountNote = ''; Account.go('asking'); focusQuiet(pairCard.querySelector('[data-p="account-delete-no"]')); }
+  else if (p === 'account-delete-yes') deleteAccount();
+  else if (p === 'account-delete-no' && Account.is('asking')) { accountError = ''; Account.go('in'); focusAccount(); }
+}
+// Another tab signed in or out.
+window.addEventListener('storage', e => {
+  if (e.key !== K_ACCOUNT || !accountsOn) return;
+  const mine = readAccount();
+  if (mine && Account.is('out')) Account.go('in');
+  else if (!mine && Account.is('in', 'asking', 'deleting')) Account.go('out');
+  else renderPair();
+});
+if (accountsOn) setTimeout(() => { if (!document.hidden) checkAccount(); }, 3000);
+
 // Whoever has a code plays as this surveyor, and Sentry's replays record the
 // page as it's shown (telemetry.js). So whatever shows one is a .sentry-mask,
 // its QR code, which can be scanned from a picture, a .sentry-block, and no
@@ -7383,24 +7754,27 @@ function renderPair() {
   const st = Pair.state, offering = Intro.is('link');
   const made = Number(LS.get(K_RECOVERY)) || 0, madeOn = made ? new Date(made).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const err = pairError ? `<p class="pair-err" role="alert">${pairError}</p>` : '';
-  const busy = st === 'redeeming';
+  const busy = st === 'redeeming', inAccount = accountsOn && !!readAccount();
   let html = '';  // while a link's offer is over the map, it's the one card about linking
   if (offering) { /* nothing here */ }
   else if (st === 'stop') {
     // A choice between things to do, so rows, as the drawer's other choices are; then a way out.
     // Any recovery code goes too, whichever device saved it (only that one knows there is one).
     html = '<p class="pair-ask">Stop syncing where? Each device keeps its notes as they are.</p>' +
-      '<div class="group"><button type="button" class="you-item" data-p="stop-here"><span>This device<small>The others keep syncing</small></span></button>' +
-      '<button type="button" class="you-item danger" data-p="stop-all"><span>Every device<small>Also deletes the copy kept for syncing, and any recovery code</small></span></button></div>' +
+      `<div class="group"><button type="button" class="you-item" data-p="stop-here"><span>This device<small>The others keep syncing${inAccount ? '. Signs you out here' : ''}</small></span></button>` +
+      `<button type="button" class="you-item danger" data-p="stop-all"><span>Every device<small>Also deletes the copy kept for syncing, and any recovery code${inAccount ? '. Takes your surveyor out of your account too' : ''}</small></span></button></div>` +
       '<div class="pair-acts pair-keep"><button type="button" class="btn ghost" data-p="stop-no">Keep syncing</button></div>';
   }
+  else if (st === 'account') html = accountCard();
   else if (st === 'stopping') html = '<p class="pair-ask" role="status" tabindex="-1" id="pairStopping">Stopping syncing on every device…</p>';
   else if (st === 'idle') {
     // Each thing to do, named for what it does. Whether this surveyor's notes are
     // backed up shows once, on the row that stops it (or, while it's off, by the
     // recovery code's "Not saved").
     const on = !Sync.is('off');
-    html = `<div class="group"><button type="button" class="you-item" data-p="make"><span>Link another device<small>Play as the same surveyor on each</small></span>${CHEV}</button>` +
+    const mine = accountsOn ? readAccount() : null;
+    html = `<div class="group">${accountsOn ? `<button type="button" class="you-item" data-p="account"><span>Your account<small>${Account.is('unfinished') ? 'One more step to finish setting it up' : !mine ? 'Sign in with a passkey, or create one' : mine.ready ? 'Signed in: it brings you back on any device' : 'Your surveyor isn’t in it yet'}</small></span>${CHEV}</button>` : ''}` +
+      `<button type="button" class="you-item" data-p="make"><span>Link another device<small>Play as the same surveyor on each</small></span>${CHEV}</button>` +
       `<button type="button" class="you-item" data-p="enter"><span>I have a code<small>From another device, or one you saved</small></span>${CHEV}</button>` +
       `<button type="button" class="you-item" data-p="recovery"><span>Recovery code<small>${made ? `Saved ${madeOn}` : 'Not saved: one brings you back if this device is lost'}</small></span>${CHEV}</button>` +
       `${on ? '<button type="button" class="you-item danger" data-p="stop"><span>Stop syncing<small>Your notes and settings are backed up</small></span></button>' : ''}</div><p class="pair-note" aria-live="polite" tabindex="-1">${pairNote}</p>`;
@@ -7452,15 +7826,20 @@ function leaveOffer() {
   if (!Pair.is('idle')) Pair.go('idle');
   Intro.go(introNext());
 }
+function closePairCard() {
+  if (Account.is('asking')) Account.go('in');
+  Pair.go('idle');
+}
 function onPairClick(e) {
   const b = e.target.closest('button[data-p]');
   if (!b || b.disabled) return;
   const p = b.dataset.p;
-  if (p === 'make' && Pair.is('idle') && PairCode.is('waiting')) Pair.go('showing');  // the code still waiting, again
+  if (p.startsWith('account')) onAccountClick(p);
+  else if (p === 'make' && Pair.is('idle') && PairCode.is('waiting')) Pair.go('showing');  // the code still waiting, again
   else if (p === 'make') makeCode();
   else if (p === 'enter' && Pair.is('idle')) { Pair.go('entering'); focusQuiet($('#pairInput')); }
   else if (p === 'share') sharePairLink();
-  else if (p === 'close' && Pair.is('showing', 'used', 'entering', 'failed', 'recovery', 'kept')) Pair.go('idle');
+  else if (p === 'close' && Pair.is('showing', 'used', 'entering', 'failed', 'recovery', 'kept', 'account')) closePairCard();
   else if (p === 'recovery' && Pair.is('idle')) Pair.go('recovery');
   else if (p === 'keep') makeRecovery();
   else if (p === 'unkeep') removeRecovery();
@@ -7491,9 +7870,10 @@ pairCard.addEventListener('submit', e => {
 });
 pairCard.addEventListener('keydown', e => {
   if (e.key === 'Escape' && Pair.is('stopping')) { e.stopPropagation(); return; }  // waiting for its answer, which comes here
-  if (e.key !== 'Escape' || !Pair.is('showing', 'used', 'entering', 'failed', 'recovery', 'kept', 'stop')) return;
+  if (e.key === 'Escape' && Pair.is('account') && accountBusy()) { e.stopPropagation(); return; }
+  if (e.key !== 'Escape' || !Pair.is('showing', 'used', 'entering', 'failed', 'recovery', 'kept', 'stop', 'account')) return;
   e.stopPropagation();
-  Pair.go('idle');
+  closePairCard();
   focusQuiet(pairCard.querySelector('button'));
 });
 pairOffer.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); leaveOffer(); } });
@@ -7503,6 +7883,7 @@ if (surveyApi) {
   try { linked = sessionStorage.getItem(K_LINKED) || ''; sessionStorage.removeItem(K_LINKED); } catch (_) {}
   if (linked === 'linked') setTimeout(() => toast(`<i></i><b>Linked</b><span>This device plays as ${myInitials() || 'your surveyor'} now, as your other one does</span>`, null, 5000), 600);
   else if (linked === 'linked-code') setTimeout(() => toast(`<i></i><b>Linked</b><span>This device plays as ${myInitials() || 'your surveyor'} now. The recovery code saved here won’t bring them back: make a new one</span>`, null, 8000), 600);
+  else if (linked === 'signed-in') setTimeout(() => toast('<i></i><b>Signed in</b><span>This device plays as your account’s surveyor now, and your notes are on their way</span>', null, 5000), 600);
   else if (linked === 'recovered') setTimeout(() => toast('<i></i><b>Welcome back</b><span>This device is your surveyor again, and your notes are on their way</span>', null, 5000), 600);
   renderPair();
 }
@@ -8235,6 +8616,9 @@ if (location.hash === '#debug') window.__lf = {
   pair: () => Pair.state,
   pairCode: () => linkCode && linkCode.code,
   recoveryCode: () => recoveryCode,
+  // A passkey account
+  account: () => Account.state,
+  checkAccount: () => checkAccount(true),
   // Achievements
   markSound,
 };

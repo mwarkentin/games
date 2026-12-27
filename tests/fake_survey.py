@@ -362,7 +362,7 @@ class FakeLinks:
 
 class FakePlayers:
     """The paths that keep linked devices in step, as worker/src/players.js's Player answers
-    them, for the player ids `started` (linking starts one). `add()` puts in what another
+    them, for the player ids `started` (linking starts one, and an account naming it). `add()` puts in what another
     device would have sent."""
 
     def __init__(self, started=()):
@@ -404,6 +404,10 @@ class FakePlayers:
         if path == "forget":
             self.players.pop(pid, None)
             return reply(route, {"off": True})
+        if path == "keep":
+            if body["on"]:
+                self.start(pid)
+            return reply(route, {"ok": True})
         p = self.players.get(pid)
         if not p:
             return reply(route, {"off": True})

@@ -893,8 +893,8 @@ token for ten minutes:
   address as soon as it's read. The page says that whoever uses a code
   plays as you, so keep it to your own devices.
 
-A passkey would do this without a code, but needs an account to hang it on,
-which nothing else here has.
+A passkey does this without a code ("A passkey account", below), for anyone
+who'd rather have an account.
 
 ### A recovery code
 
@@ -936,6 +936,54 @@ that surveyor again.
 - **Cost:** a D1 row per player who saves one, and a Player kept for them.
   Nothing measurable.
 
+### A passkey account
+
+A code has to be made on a device that's already you, or kept somewhere. An
+account needs neither: sign in with a passkey, which phones and password
+managers sync by themselves, and the device is your surveyor. It's **Your
+account**, first under "Devices" on your page of the Surveyors drawer.
+
+The account is the one Road trip weather uses, kept by the accounts Worker at
+`account.michaelwarkentin.com` (`accounts/` in mwarkentin/tools; its README has
+how it works and what it can't read). There's no name, email or password.
+
+- **It holds one thing for the games:** the item `games_player`, the player's
+  token, sealed in the page with the games' own key. So it knows there's
+  something, not who. Notes, guilds and settings aren't in it: it couldn't
+  hold 25,000 finds, and the Player already keeps them.
+- **The notes are the Player's,** as for linked devices. Signing in, or making
+  an account, tells the games' Worker (`POST /v1/player/keep {token, on}`),
+  which starts the player's Player if there's none and keeps it for 400 days
+  after its last sync rather than 180: an account goes after a year unused,
+  and the notes should never go first. That Worker can't check there's an
+  account, but starting a Player is no more than making a recovery code does,
+  and it's limited per address (`keep`, 10 an hour).
+- **Signing in makes the device the account's surveyor,** the way a recovery
+  code does (`takeRecovered`): its own notes and guilds join theirs. An account
+  that has no surveyor yet, as one made for Road trip weather hasn't, is given
+  this device's.
+- **Signed in means syncing.** Stopping on this device signs it out, and
+  stopping on every device takes the surveyor out of the account too, since the
+  notes behind it are gone. Linking to another surveyor, or using a recovery
+  code for one, signs out and leaves the account as it was.
+- **Signing out** leaves the device the surveyor it is. **Deleting the account**
+  asks for the passkey, and takes what every site keeps in it.
+- **The page asks the account once a day,** a few seconds after it opens, so
+  that playing counts as using it. It stays signed in if that doesn't get
+  through, and signs out, with a note, if the account is gone or names somebody
+  else.
+- **What's kept here** is `games.account`: this device's session and the games'
+  key, which every game can read, as they can the token itself. The account's
+  own key, which opens Road trip weather's trips too, is only ever in memory.
+- **Its keys** are a copy of `accounts/keys.js`, which must never change
+  (`worker/test/account-keys.test.js`).
+- **Its recovery code** isn't for here. Made in Road trip weather, it's entered
+  there, where a new passkey can be made with it, which then signs in here. The
+  recovery code above goes to the games' Worker, so the account's never should.
+
+Previews use the accounts Worker's own preview copy
+(`scripts/point_preview.py`), so an account made in one is a test one.
+
 ### Syncing linked devices
 
 Once linked, devices keep their field notes, supernovas seen and the
@@ -947,9 +995,9 @@ player's own devices reach it:
                             → {epoch, at, finds, novas, settings?, settingsAt?} | {off: true}
     POST /v1/player/forget  {token} → {off: true}
 
-- **Only a link or a recovery code starts one.** Redeeming a link code or
-  saving a recovery code starts the player's Player (removing a code starts
-  none); until then a sync answers `off` and stores nothing. So a player who never linked a device or
+- **Only a link, a recovery code or an account starts one.** Redeeming a link
+  code, saving a recovery code or signing in starts the player's Player
+  (removing a code starts none); until then a sync answers `off` and stores nothing. So a player who never linked a device or
   saved a code keeps everything in their browser, as before, and making
   Players costs as much as making codes, which is limited per address.
 - **A sync carries what's new.** Every row has the version it last changed

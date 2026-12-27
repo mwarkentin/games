@@ -17,7 +17,9 @@ rewrites, in every text file:
   request's Worker Preview of the share Worker, when it has one (--share),
   whose cards send people to this preview. Without --share it's blanked, so
   a preview's shares link straight to the preview's own game, never to
-  production's cards, which send people to the live site.
+  production's cards, which send people to the live site;
+- the accounts Worker's address (Letterfield's ACCOUNTS_URL) to its copy for
+  previews, whose accounts are test ones.
 
 With --banner, the generated pages (home page, colophon, changelogs) get a strip along the top
 naming the preview (the pull request and commit), linked to --banner-link.
@@ -39,7 +41,7 @@ import html
 import re
 from pathlib import Path
 
-from common import BASE_URL, WORKER_URL, generated_pages
+from common import ACCOUNTS_PREVIEW_URL, ACCOUNTS_URL, BASE_URL, WORKER_URL, generated_pages
 
 # Everything the build writes as text. Images, icons and MIDI files are left alone.
 TEXT_SUFFIXES = {".html", ".js", ".json", ".txt", ".xml", ".webmanifest"}
@@ -60,6 +62,7 @@ def point_text(text: str, site: str, worker: str = "", share: str = "") -> str:
     text = re.sub(re.escape(BASE_URL) + r"(?![\w.-])", site, text)
     if worker:
         text = re.sub(re.escape(WORKER_URL) + r"(?![\w.-])", worker, text)
+    text = re.sub(re.escape(ACCOUNTS_URL) + r"(?![\w.-])", ACCOUNTS_PREVIEW_URL, text)
     return re.sub(r"\b(const SHARE_URL = )'[^']*'", lambda m: f"{m.group(1)}'{share}'", text)
 
 

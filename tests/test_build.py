@@ -16,6 +16,8 @@ import build_index
 from build_colophon import format_message
 from build_sitemap import NAMESPACE, build_sitemap
 from common import (
+    ACCOUNTS_PREVIEW_URL,
+    ACCOUNTS_URL,
     BASE_URL,
     FEEDBACK_URL,
     GENERATED_PAGES,
@@ -344,6 +346,13 @@ def test_point_text_moves_site_and_worker_urls_to_the_preview():
     assert "location.hostname !== 'games.michaelwarkentin.com'" in pointed
     # Without a Worker Preview, the pages keep production's Worker.
     assert f"ROOMS_URL = '{WORKER_URL}'" in point_text(text, site)
+
+
+def test_point_text_points_accounts_at_their_copy_for_previews():
+    text = f"const ACCOUNTS_URL = '{ACCOUNTS_URL}';"
+    pointed = point_text(text, "https://pr-7-games-preview.example.workers.dev")
+    assert pointed == f"const ACCOUNTS_URL = '{ACCOUNTS_PREVIEW_URL}';"
+    assert text in (ROOT / "letterfield.html").read_text("utf-8")
 
 
 def test_point_text_blanks_the_share_workers_address():
