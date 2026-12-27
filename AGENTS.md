@@ -266,6 +266,8 @@ The machines each page keeps:
 | | `tool` (what's in hand) | finger, brush, knife, comb, tube, dryer, tip, dropper |
 | | `sound` | off, waiting, playing |
 | | `glob` (each one off its pot; `el: null`, see `__paint.state()`) | held, falling, landing, gone |
+| | `kept` (whether the painting on the table is saved) | opening, off (nothing can be kept here), clean, changed, saving, failed |
+| | `rack` (the My paintings sheet) | closed, loading, ready, asking (one more press deletes one), busy, failed |
 
 The Worker keeps its modes the same way, without the page helper: a
 declared table of states and moves, one function that makes every move,
@@ -1254,11 +1256,33 @@ with WebGL 2 and no library.
 - **Without graphics hardware** (`Show.soft`: a virtual machine, or the tests'
   browser) the grid is a third as fine and the picture half as sharp. Don't
   judge how it looks by a test's screenshot.
-- **`#debug`** starts with a bare board and holds the scene still.
-  `__paint.step(seconds)` moves it on by that much at once, however slow the
-  machine, and `roll()` lets it run by itself. `glob()` puts paint down, `at()`
-  says what's at a place, `where()` where that is on the screen, and `state()`
-  how the page stands.
+- **Paintings are kept** in the browser as they're made, in IndexedDB
+  (`wet-paint`: `about` has a record and a small picture of each, `paint` the
+  paint itself), and the last one opens with the page (`wet-paint:open`). Nothing
+  goes to a server.
+  - **It's the paint that's kept,** all six textures, not a picture, so it's
+    still wet. `pack()` keeps each channel's numbers as square roots in 4,096
+    steps, gzipped: a phone's board covered in paint is about 1 MB and a
+    computer's 1.7 MB, where the numbers as they are would be 9 and 14.
+  - **The format has a version** (`v`), and people have paintings in it. A
+    change to it, to the order of `PIGMENTS` or `KINDS`, or to what a texture's
+    channel means, has to go on reading the old ones. `unpack()` trusts nothing
+    in a file.
+  - **A board keeps its shape and size** wherever it's opened, but its grid is
+    this device's (`Sim.shape()`), so a painting from a finer one is resampled.
+  - **`Keep` puts it away** a second after the hand lifts, when the paint
+    settles, now and then while it dries, and at once when the tab's hidden,
+    reading the textures in one go and packing them a few milliseconds at a
+    time. Whatever changes the painting by hand calls `Keep.edit()`. The paint
+    it starts with isn't kept until somebody touches it, nor is a bare board.
+  - **Nothing takes a painting's place until it's kept** (`Keep.settle()`), and
+    everything that reads or writes them goes through `inTurn()`. Two tabs with
+    one painting end up with two (`rev`).
+- **`#debug`** starts with a bare board, or the last painting, and holds the
+  scene still. `__paint.step(seconds)` moves it on by that much at once, however
+  slow the machine, and `roll()` lets it run by itself. `glob()` puts paint down,
+  `at()` says what's at a place, `where()` where that is on the screen, and
+  `state()` how the page stands.
 
 ## Adding or changing a game
 

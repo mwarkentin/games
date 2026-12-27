@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 
 import pytest
 from playwright.sync_api import Locator, Page, expect
@@ -92,6 +93,14 @@ def drag(page: Page, *path: tuple[float, float]) -> None:
 
 def pot(page: Page, name: str) -> Locator:
     return page.locator(f"[data-pot={name}]")
+
+
+def fresh_board(page: Page, colour: str = "white") -> None:
+    """Start one from My paintings, which keeps the one that's there first."""
+    page.click("#rackBtn")
+    expect(html(page)).to_have_attribute("data-rack", re.compile("ready|failed"))
+    page.click(f"[data-board={colour}]")
+    expect(html(page)).to_have_attribute("data-rack", "closed", timeout=15_000)
 
 
 def carry(page: Page, name: str, x: float, y: float) -> None:
@@ -288,14 +297,15 @@ def test_a_drop_of_pouring_paint_makes_room_for_itself(page: Page, site_url):
 # ---- undo, boards and mixes ----
 
 
-def test_undo_takes_back_a_stroke_and_a_fresh_board(page: Page, site_url):
+def test_undo_takes_back_one_thing_at_a_time(page: Page, site_url):
     start(page, site_url)
     expect(page.locator("#undoBtn")).to_be_disabled()
     pot(page, "red").click()
     step(page, 1)
     before = all_of_it(page)
-    page.click("#cleanBtn")
-    assert all_of_it(page)["volume"] == 0
+    pot(page, "blue").click()
+    step(page, 1)
+    assert all_of_it(page)["volume"] > before["volume"]
     page.click("#undoBtn")
     assert all_of_it(page) == before
     page.keyboard.press("z")
@@ -306,9 +316,8 @@ def test_undo_takes_back_a_stroke_and_a_fresh_board(page: Page, site_url):
 def test_a_board_of_another_colour(page: Page, site_url):
     start(page, site_url)
     assert min(at(page, 5, 5)["colour"]) > 200
-    page.click("#aboutBtn")
-    page.click("[data-board=black]")
-    expect(page.locator("#about")).not_to_be_visible()
+    fresh_board(page, "black")
+    expect(page.locator("#rack")).not_to_be_visible()
     assert max(at(page, 5, 5)["colour"]) < 60
     assert state(page)["settings"]["board"] == "black"
 
@@ -327,7 +336,7 @@ def test_the_dropper_keeps_a_mixture_and_says_whats_in_it(page: Page, site_url):
     mix = page.get_by_role("button", name="Your mix: 3 yellow, 1 phthalo")
     expect(mix).to_have_attribute("aria-pressed", "true")
     expect(mix.locator("canvas")).to_have_count(1)
-    page.click("#cleanBtn")
+    fresh_board(page)
     mix.click()
     step(page, 1)
     seen = page.evaluate("__paint.all()")

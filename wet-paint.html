@@ -144,20 +144,38 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
   #acts { gap: 3px; }
 }
 
-/* about the paints */
-#about { width: min(560px, calc(100% - 24px)); max-height: calc(100% - 40px); padding: 0; border: 4px solid var(--rim); border-radius: 18px; background: var(--enamel); color: var(--ink); overscroll-behavior: contain; }
-#about::backdrop { background: rgba(10, 14, 24, .5); }
-#about > div { padding: 18px 18px 14px; -webkit-user-select: text; user-select: text; }
-#about header { display: flex; align-items: center; justify-content: space-between; }
-#about h2 { margin: 0; font: 800 30px/1 var(--cond); color: var(--rim); }
-#about h3 { margin: 18px 0 2px; font: 800 23px/1.1 var(--cond); }
-#about p { margin: 0 0 6px; }
+/* the sheets: your paintings, and about the paints */
+.sheet { width: min(560px, calc(100% - 24px)); max-height: calc(100% - 40px); padding: 0; border: 4px solid var(--rim); border-radius: 18px; background: var(--enamel); color: var(--ink); overscroll-behavior: contain; }
+.sheet::backdrop { background: rgba(10, 14, 24, .5); }
+.sheet > div { padding: 18px 18px 14px; }
+.sheet header { display: flex; align-items: center; justify-content: space-between; }
+.sheet h2 { margin: 0; font: 800 30px/1 var(--cond); color: var(--rim); }
+.sheet h3 { margin: 18px 0 2px; font: 800 23px/1.1 var(--cond); }
+.sheet p { margin: 0 0 6px; }
+#about > div { -webkit-user-select: text; user-select: text; }
 #about dl { margin: 6px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
 #about dt { font-size: 14px; line-height: 1.2; color: var(--quiet); }
 #about dd { grid-row: 2; margin: 0; font: 700 20px/1.15 var(--cond); }
+#rack { width: min(740px, calc(100% - 24px)); }
 #boards { display: flex; gap: 8px; margin: 8px 0 4px; }
-#boards button { flex: 1; min-height: 48px; border-radius: 10px; border: 3px solid var(--well); font: 700 20px/1 var(--cond); }
-#boards button[aria-pressed="true"] { border-color: var(--rim); }
+#boards button { flex: 1; min-height: 52px; border-radius: 10px; border: 2px solid var(--quiet); font: 700 20px/1 var(--cond); }
+#paintings { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(136px, 45%), 1fr)); gap: 16px 12px; }
+#paintings:empty { display: none; }
+#paintings li { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; }
+#paintings button { min-height: 44px; border-radius: 9px; font: 700 18px/1 var(--cond); }
+#paintings [data-do="open"], #paintings i { grid-column: 1 / 3; }
+#paintings [data-do="open"] { display: grid; gap: 6px; border-radius: 12px; }
+#paintings img, #paintings i { display: block; width: 100%; aspect-ratio: 1; padding: 7px; border-radius: 12px; border: 3px solid transparent; background: var(--well); object-fit: contain; }
+#paintings [data-here="true"] img { border-color: var(--rim); }
+#paintings i { margin-bottom: 71px; animation: wait 1.6s ease-in-out infinite; }
+#paintings span { font: 700 19px/1.1 var(--cond); }
+#paintings [data-do="copy"], #paintings [data-do="delete"] { background: var(--well); }
+#paintings [data-sure="true"] { background: var(--focus); color: var(--enamel); }
+#rackSays { min-height: 1.35em; margin-top: 14px; font-weight: 700; }
+#rackNote { font-size: 14.5px; line-height: 1.35; color: var(--quiet); }
+/* too quick to notice, most times */
+html[data-rack="busy"] :is(#paintings, #boards) { opacity: .5; transition: opacity .3s .25s; }
+@keyframes wait { 50% { opacity: .55; } }
 kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit; }
 #feedback { margin: 16px 0 0; font-size: 15px; }
 #feedback a { color: inherit; }
@@ -172,7 +190,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
   <h1>Wet Paint</h1>
   <div id="acts">
     <button id="undoBtn" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5L4 9.5 8.5 14"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
-    <button id="cleanBtn" aria-label="Fresh board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h9l5 5V19H5z"/><path d="M14 5.5v5h5"/></svg></button>
+    <button id="rackBtn" aria-label="My paintings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5h11v11"/><path d="M4.5 8.5h11v11h-11z"/><path d="M4.5 17l3.2-3.2 2.6 2.6 1.9-1.9 3.3 3.3"/></svg></button>
     <button id="saveBtn" aria-label="Save a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10.5M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg></button>
     <button id="soundBtn" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
     <button id="aboutBtn" aria-label="About the paints"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v5"/><path d="M12 7.8v.1" stroke-width="2.8"/></svg></button>
@@ -191,14 +209,25 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
   <div id="hands" role="group" aria-label="Tools"></div>
 </section>
 
-<dialog id="about" aria-labelledby="aboutTitle">
+<dialog id="rack" class="sheet" aria-labelledby="rackTitle">
+  <div>
+    <header><h2 id="rackTitle">My paintings</h2><button id="rackShut" class="go">Done</button></header>
+    <h3 id="freshTitle">Start a fresh board</h3>
+    <div id="boards" role="group" aria-labelledby="freshTitle"></div>
+    <p id="rackSays" role="status"></p>
+    <ul id="paintings"></ul>
+    <p id="rackNote">They’re kept in this browser, on this device only. <span id="appleNote" hidden>Safari can clear them once you’ve been away for a week. </span>Save a picture of any you’d hate to lose.</p>
+  </div>
+</dialog>
+
+<dialog id="about" class="sheet" aria-labelledby="aboutTitle">
   <div>
     <header><h2 id="aboutTitle">About the paints</h2><button id="shutBtn" class="go">Done</button></header>
     <div id="facts"></div>
     <h3>Colour</h3>
     <p>Every colour is real pigments, and each one soaks up its own part of the rainbow. That’s why yellow and blue make green here, as they do in a tube, and not the grey a screen would make of them. Keep a colour you’ve mixed with the dropper beside the pots, and it says what’s in it.</p>
-    <h3>Start a fresh board</h3>
-    <div id="boards" role="group" aria-label="Start a fresh board"></div>
+    <h3>Your paintings</h3>
+    <p>What you paint is kept as you go, and it’s the paint that’s kept, so it’s still wet when you come back. My paintings, at the top, has them all, and it’s where to start a fresh board.</p>
     <div id="keys"><h3>Keys</h3>
     <p><kbd>arrows</kbd> move your finger, <kbd>space</kbd> presses it down for as long as you hold it. <kbd>shift</kbd> and the arrows look around, <kbd>+</kbd> and <kbd>−</kbd> zoom, <kbd>0</kbd> goes back. <kbd>1</kbd> to <kbd>7</kbd> pick a tool, and <kbd>Z</kbd> undoes.</p></div>
     <p id="feedback">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
@@ -216,7 +245,9 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
  *   SIMULATION       how paint moves, mixes and dries, on the graphics chip
  *   THE ROOM         how it's lit and drawn
  *   SOUND            made from filtered noise
- *   CONTROLS AND MAIN LOOP
+ *   CONTROLS
+ *   PAINTINGS        keeping them, and switching between them
+ *   MAIN LOOP
  */
 
 // ---- BEGIN STATE MACHINE ----
@@ -454,6 +485,10 @@ class Layer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.disable(gl.SCISSOR_TEST);
     this.t.forEach((_, i) => gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0]));
+  }
+  drop() {
+    gl.deleteFramebuffer(this.fbo);
+    for (const t of this.t) gl.deleteTexture(t);
   }
 }
 // Fills a layer, or a box of it ([left, bottom, right, top] in its pixels), with what a program makes.
@@ -766,6 +801,10 @@ void main() {
   COPY: `in vec2 vUv; uniform sampler2D uP0, uP1, uV0, uV1;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0); }`,
+  // The same from a layer of another size: a painting made on a finer board, or a coarser one.
+  SPREAD: `in vec2 vUv; uniform sampler2D uP0, uP1, uV0, uV1;
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+void main() { o0 = texture(uP0, vUv); o1 = texture(uP1, vUv); o2 = texture(uV0, vUv); o3 = texture(uV1, vUv); }`,
   // New paint, added to what's there. uBlob: where, how wide and how high.
   ADD: `in vec2 vUv; ${PAINT_GLSL}
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
@@ -919,17 +958,36 @@ const Sim = {
   tip: [0, 0], // how far the board leans, as the sine of the angle each way
   tool: null, // what's touching the paint now
   dirty: null, // the box that needs painting again
+  bare: true, // whether there has been no paint on this board
+  size: null, // the board, in centimetres
+  layers: [],
 
-  // size: the board in centimetres. fine: cells to a centimetre.
-  init(size, fine, undos) {
-    this.size = size;
-    this.W = Math.round((size[0] * fine) / 2) * 2;
-    this.H = Math.round((size[1] * fine) / 2) * 2;
-    this.cell = size[0] / this.W;
-    this.make = {};
+  // fine: cells to a centimetre. undos: how many strokes can be taken back.
+  init(fine, undos) {
+    Object.assign(this, { fine, undos, make: {} });
     for (const [name, src] of Object.entries({ ...SIM, ...SKIN })) this.make[name] = new Program(src);
-    const half = () => new Layer(this.W / 2, this.H / 2);
-    const whole = (n) => new Layer(this.W, this.H, n);
+    this.light = {
+      uK: CURVE_K.flat(),
+      uSc: CURVE_S.flat(),
+      uEye: EYE.flat(),
+      uDry: DRY.flat(),
+    };
+  },
+  // Gets out a board of this size, in centimetres, unless that's what's there. Says whether there was room for it.
+  shape(size) {
+    if (this.size?.every((v, i) => v === size[i])) return true;
+    this.size = size;
+    this.W = Math.round((size[0] * this.fine) / 2) * 2;
+    this.H = Math.round((size[1] * this.fine) / 2) * 2;
+    this.cell = size[0] / this.W;
+    for (const l of this.layers) l.drop(); // first, or for a moment a phone would need room for both
+    this.layers = [];
+    const layer = (...as) => {
+      this.layers.push(new Layer(...as));
+      return this.layers.at(-1);
+    };
+    const half = () => layer(this.W / 2, this.H / 2);
+    const whole = (n) => layer(this.W, this.H, n);
     this.wet = [whole(4), whole(4)]; // pigments, pigments, vehicles, and puffy with how set and puffed it all is
     this.dry = [whole(2), whole(2)];
     this.like = half();
@@ -940,13 +998,7 @@ const Sim = {
     this.look = whole(2);
     this.relief = whole(1);
     if (![this.wet[0], this.dry[0], this.like].every((l) => l.ok)) return false;
-    this.past = Array.from({ length: undos }, () => ({ wet: whole(4), dry: whole(2), kept: false }));
-    this.light = {
-      uK: CURVE_K.flat(),
-      uSc: CURVE_S.flat(),
-      uEye: EYE.flat(),
-      uDry: DRY.flat(),
-    };
+    this.past = Array.from({ length: this.undos }, () => ({ wet: whole(4), dry: whole(2), kept: false }));
     return true;
   },
   paints(from = this.wet[0]) {
@@ -962,13 +1014,31 @@ layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
 void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0., 0.); }`);
     fill(this.primed, this.dry[0], { uSize: this.size, uRgb: RGB_TO_DRY.map((row) => dot(row, rgb)) });
     this.alive = this.drying = 0;
+    this.bare = true;
+    this.touch();
+  },
+  // A painting that was kept: the numbers in each of its six textures, W cells across and H up, the wet ones first.
+  hang({ W, H, alive, drying }, textures) {
+    const same = W === this.W && H === this.H;
+    const into = same ? [this.wet[0], this.dry[0]] : [new Layer(W, H, 4), new Layer(W, H, 2)];
+    into.flatMap((l) => l.t).forEach((t, i) => {
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.FLOAT, textures[i]);
+    });
+    if (!same) {
+      this.copy(into[0], this.wet[0], this.make.SPREAD);
+      this.copy(into[1], this.dry[0], this.make.SPREAD);
+      for (const l of into) l.drop();
+    }
+    this.flow[0].clear();
+    Object.assign(this, { alive: clamp(alive, 0, 60), drying: clamp(drying, 0, 3000), since: 0, bare: false });
     this.touch();
   },
 
   /* ---- undo ---- */
-  copy(from, to) {
+  copy(from, to, how = this.make.COPY) {
     const [uP0, uP1, uV0 = uP0, uV1 = uP1] = from.t;
-    fill(this.make.COPY, to, { uP0, uP1, uV0, uV1 });
+    fill(how, to, { uP0, uP1, uV0, uV1 });
   },
   keep() {
     const old = this.past.pop();
@@ -977,7 +1047,11 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
     this.copy(this.dry[0], old.dry);
     old.kept = true;
     old.drying = this.drying;
+    old.bare = this.bare;
     this.past.unshift(old);
+  },
+  forget() {
+    for (const old of this.past) old.kept = false;
   },
   canUndo() {
     return Boolean(this.past?.[0]?.kept);
@@ -991,6 +1065,7 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
     last.kept = false;
     this.past.push(last);
     this.drying = last.drying;
+    this.bare = last.bare;
     this.alive = Math.min(3, this.drying);
     this.touch();
   },
@@ -1038,6 +1113,7 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
       uLumpy: lumpy,
       uSeed: seed,
     }, b, true);
+    this.bare = false;
     this.touch(b);
     this.wake(paint.kind);
   },
@@ -1347,51 +1423,59 @@ const Show = {
     this.soft = /swiftshader|llvmpipe|software|basic render/i.test(who); // no graphics hardware
     return true;
   },
+  // Everything but the board itself, whose shape can change: see lay().
   build() {
     this.table = new Program(VIEW.TABLE);
     this.board = new Program(VIEW.BOARD, VIEW.BOARD_V);
     this.glob = new Program(VIEW.GLOB, VIEW.GLOB_V);
-    const grid = (w, h, skirt) => {
-      const at = [];
-      const tri = [];
-      for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) at.push(x / w, y / h, 0);
-      const i = (x, y) => y * (w + 1) + x;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) tri.push(i(x, y), i(x + 1, y), i(x, y + 1), i(x + 1, y), i(x + 1, y + 1), i(x, y + 1));
-      if (skirt) {
-        // its own copy of each edge, top and bottom, so a side is flat to its corner
-        for (const [n, to] of [
-          [w, (k) => [k / w, 0]],
-          [h, (k) => [1, k / h]],
-          [w, (k) => [1 - k / w, 1]],
-          [h, (k) => [0, 1 - k / h]],
-        ]) {
-          const first = at.length / 3;
-          for (let k = 0; k <= n; k++) at.push(...to(k), 0.001, ...to(k), 1);
-          for (let k = 0; k < n; k++) {
-            const a = first + k * 2;
-            tri.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
-          }
+    this.ball = this.mesh(this.glob, 2, 48, 32, false);
+  },
+  // A sheet of w by h squares, with sides to it if it has a skirt.
+  mesh(program, size, w, h, skirt) {
+    const at = [];
+    const tri = [];
+    for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) at.push(x / w, y / h, 0);
+    const i = (x, y) => y * (w + 1) + x;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) tri.push(i(x, y), i(x + 1, y), i(x, y + 1), i(x + 1, y), i(x + 1, y + 1), i(x, y + 1));
+    if (skirt) {
+      // its own copy of each edge, top and bottom, so a side is flat to its corner
+      for (const [n, to] of [
+        [w, (k) => [k / w, 0]],
+        [h, (k) => [1, k / h]],
+        [w, (k) => [1 - k / w, 1]],
+        [h, (k) => [0, 1 - k / h]],
+      ]) {
+        const first = at.length / 3;
+        for (let k = 0; k <= n; k++) at.push(...to(k), 0.001, ...to(k), 1);
+        for (let k = 0; k < n; k++) {
+          const a = first + k * 2;
+          tri.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
         }
       }
-      return [at, tri];
-    };
-    const mesh = (program, size, [at, tri]) => {
-      const vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
-      const data = size === 3 ? at : at.filter((_, i) => i % 3 !== 2);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-      const where = gl.getAttribLocation(program.p, 'aAt');
-      gl.enableVertexAttribArray(where);
-      gl.vertexAttribPointer(where, size, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(tri), gl.STATIC_DRAW);
-      gl.bindVertexArray(null);
-      return { vao, count: tri.length };
-    };
-    const step = 1;
-    this.sheet = mesh(this.board, 3, grid(Math.round(Sim.W / step), Math.round(Sim.H / step), true));
-    this.ball = mesh(this.glob, 2, grid(48, 32, false));
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const buffers = [gl.createBuffer(), gl.createBuffer()];
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(size === 3 ? at : at.filter((_, j) => j % 3 !== 2)), gl.STATIC_DRAW);
+    const where = gl.getAttribLocation(program.p, 'aAt');
+    gl.enableVertexAttribArray(where);
+    gl.vertexAttribPointer(where, size, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(tri), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, buffers, count: tri.length };
+  },
+  // The board as it now is, with a point of the mesh for each of its cells.
+  lay() {
+    const cells = `${Sim.W} ${Sim.H}`;
+    this.stale = true;
+    if (this.sheet?.cells === cells) return;
+    if (this.sheet) {
+      gl.deleteVertexArray(this.sheet.vao);
+      for (const b of this.sheet.buffers) gl.deleteBuffer(b);
+    }
+    this.sheet = { ...this.mesh(this.board, 3, Sim.W, Sim.H, true), cells };
   },
   resize(w, h, ratio) {
     const most = this.soft ? 0.5 : Math.min(ratio, 2) * this.scale;
@@ -1485,9 +1569,10 @@ const Show = {
     gl.bindVertexArray(this.ball.vao);
     gl.drawElements(gl.TRIANGLES, this.ball.count, gl.UNSIGNED_INT, 0);
   },
-  // A picture of a glob of each of these paints, for the pots: the real thing, drawn as it would be on the board.
-  portraits(paints, px) {
-    if (this.studio?.px !== px) {
+  // Somewhere to draw that isn't the screen, for a picture of this many pixels to be read back from.
+  easels: {},
+  easel(w, h) {
+    return (this.easels[`${w} ${h}`] ??= (() => {
       const fbo = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       for (const [format, where] of [
@@ -1496,12 +1581,15 @@ const Show = {
       ]) {
         const r = gl.createRenderbuffer();
         gl.bindRenderbuffer(gl.RENDERBUFFER, r);
-        gl.renderbufferStorage(gl.RENDERBUFFER, format, px, px);
+        gl.renderbufferStorage(gl.RENDERBUFFER, format, w, h);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, where, gl.RENDERBUFFER, r);
       }
-      this.studio = { px, fbo };
-    }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.studio.fbo);
+      return { fbo, width: w, height: h };
+    })());
+  },
+  // A picture of a glob of each of these paints, for the pots: the real thing, drawn as it would be on the board.
+  portraits(paints, px) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.easel(px, px).fbo);
     gl.viewport(0, 0, px, px);
     gl.enable(gl.DEPTH_TEST);
     // looking down at it, as the camera does, from far enough off that nothing gets smaller with distance (and upside
@@ -1527,13 +1615,14 @@ const Show = {
     });
   },
 
-  draw(globs) {
+  // On the screen, or on an easel.
+  draw(globs, on = view) {
     const { axes, mid } = this.lean();
     const into = (v) => axes.map((n) => dot(n, v)); // the room as the leaning board sees it
     Sim.paint(into(KEY));
     this.stale = false;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, view.width, view.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, on.fbo || null);
+    gl.viewport(0, 0, on.width, on.height);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1806,7 +1895,7 @@ const BOARDS = {
 const MOST_MIXES = 7;
 
 /* ---- settings ---- */
-// Everything that's kept for next time. The painting itself isn't: that's what saving a picture is for.
+// Everything that's kept for next time, but for the paintings: see PAINTINGS.
 const S = { kind: 'oil', colour: 'red', size: 1, board: 'white', sound: true, mixes: [] };
 const STORE = 'wet-paint:settings';
 let held = 'finger'; // the tool that was in hand last time
@@ -1878,7 +1967,11 @@ function buildControls() {
   for (const k of KIND) $('kinds').append(button({ 'data-kind': k }, `${KINDS[k].name}<small>${ABOUT[k].short}</small>`));
   for (const t in HANDS) $('hands').append(button({ 'data-hand': t }, `${icon(HANDS[t][1])}${HANDS[t][0]}`));
   $('hands').append(button({ id: 'sizeBtn' }, `${icon('<circle cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="4"/>')}<span></span>`));
-  for (const b in BOARDS) $('boards').append(button({ 'data-board': b }, BOARDS[b].name));
+  for (const b in BOARDS) {
+    const swatch = button({ 'data-board': b }, BOARDS[b].name);
+    swatch.style.cssText = `background: ${css(BOARDS[b].rgb)}; color: ${BOARDS[b].rgb[1] > 0.2 ? '#16213d' : '#fff'}`;
+    $('boards').append(swatch);
+  }
   $('facts').innerHTML = KIND.map((k) => {
     const { thick, holds } = KINDS[k];
     const { says, more, like, dries } = ABOUT[k];
@@ -1932,7 +2025,6 @@ function show() {
   setText($('sizeBtn').querySelector('span'), SIZES[S.size].name);
   setAttr($('sizeBtn'), 'aria-label', `Size: ${SIZES[S.size].name}`);
   setAttr($('sizeBtn').querySelector('.dot'), 'r', [2.2, 4, 6.2][S.size]);
-  for (const b of $('boards').children) setAttr(b, 'aria-pressed', b.dataset.board === S.board);
   setAttr($('soundBtn'), 'aria-pressed', S.sound);
 }
 function changed() {
@@ -1979,6 +2071,7 @@ function startWork(at) {
     return;
   }
   Sim.keep();
+  Keep.edit();
   showUndo();
   Hand.go('working');
   const rub = RUBS[Tool.state]?.(SIZES[S.size].of);
@@ -2129,6 +2222,7 @@ function moveGlobs(dt) {
 const dropped = []; // where the last few went, so the next finds a place of its own
 function drop(pot, at) {
   Sim.keep();
+  Keep.edit();
   showUndo();
   S.colour = pot;
   changed();
@@ -2350,19 +2444,22 @@ function wire() {
   };
   for (const type of ['pointerup', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
   $('undoBtn').onclick = undo;
-  $('cleanBtn').onclick = () => freshBoard(S.board);
+  $('rackBtn').onclick = showRack;
+  $('rackShut').onclick = () => Rack.go('closed');
+  $('rack').onclick = (e) => {
+    if (e.target !== $('rack')) pressRack(e);
+    else if (!Rack.is('busy', 'closed')) Rack.go('closed');
+  };
+  $('rack').onclose = () => {
+    if (!Rack.is('closed')) Rack.go('closed'); // Escape
+  };
+  $('appleNote').hidden = navigator.standalone !== false; // false is Safari on a phone or tablet, and not from the Home Screen
   $('saveBtn').onclick = savePicture;
   $('aboutBtn').onclick = () => $('about').showModal();
   $('shutBtn').onclick = () => $('about').close();
   $('about').addEventListener('click', (e) => {
     if (e.target === $('about')) $('about').close();
   });
-  for (const b of $('boards').children) {
-    b.onclick = () => {
-      freshBoard(b.dataset.board);
-      $('about').close();
-    };
-  }
   $('again').onclick = () => location.reload();
   addEventListener('keydown', keyDown);
   addEventListener('keyup', keyUp);
@@ -2429,7 +2526,7 @@ function letGo(meant) {
 const pressing = new Set(); // the arrows that are down
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 function keyDown(e) {
-  if (!Screen.is('playing') || $('about').open || e.metaKey || e.altKey || e.target.closest?.('dialog')) return;
+  if (!Screen.is('playing') || document.querySelector('dialog[open]') || e.metaKey || e.altKey || e.target.closest?.('dialog')) return;
   const key = e.key.toLowerCase();
   if (key === 'z') {
     if (!e.repeat) undo();
@@ -2481,37 +2578,21 @@ function undo() {
   if (!Screen.is('playing') || !Hand.is('idle') || !Sim.canUndo()) return;
   globs.length = 0;
   Sim.undo();
+  Keep.edit();
   showUndo();
-}
-function freshBoard(which) {
-  if (!Screen.is('playing') || !Hand.is('idle')) return;
-  Sim.keep();
-  globs.length = 0;
-  dropped.length = 0;
-  S.board = which;
-  Sim.fresh(BOARDS[which].rgb);
-  showUndo();
-  changed();
-  hint('A fresh board. Undo brings the last one back.');
 }
 // The board from above, on its own, as big as it's worth having. It's a JPEG, since it's like a photo, with
 // soft shading and grain all over: a PNG is eight times the size and looks the same.
 function savePicture() {
   if (!Screen.is('playing')) return;
-  const was = [view.width, view.height, { az: Eye.az, el: Eye.el, zoom: Eye.zoom }, Show.ring];
   const most = Show.soft ? 500 : 1600;
   const [w, h] = Sim.size;
   [view.width, view.height] = [Math.round((most * w) / Math.max(w, h)), Math.round((most * h) / Math.max(w, h))];
-  Object.assign(Eye, { az: 0, el: 1.56, zoom: 1 });
-  Show.ring = [0, 0, 0, 0];
-  Show.aim([0, 0, 1, 1], view.width / view.height);
-  Show.draw([]);
-  const picture = new Promise((done) => view.toBlob(done, 'image/jpeg', 0.92));
-  [view.width, view.height] = was;
-  Object.assign(Eye, was[2]);
-  Show.ring = was[3];
-  Show.stale = true;
-  place(0);
+  let picture;
+  fromAbove(view.width / view.height, () => {
+    Show.draw([]);
+    picture = new Promise((done) => view.toBlob(done, 'image/jpeg', 0.92));
+  });
   picture.then(async (blob) => {
     if (!blob) {
       hint('The picture couldn’t be made.');
@@ -2535,7 +2616,684 @@ function savePicture() {
   });
 }
 
-/* ---- the loop ---- */
+/* ------------------------------------------------------------------ *
+ *  PAINTINGS
+ *  Every painting is kept in this browser as it's made. It's the paint that's kept, not a picture of it, so it's as wet
+ *  as it was when it's opened again.
+ * ------------------------------------------------------------------ */
+// Something that couldn't be done for a reason worth telling, as its message.
+class Refused extends Error {}
+// Anything else that goes wrong is a bug, unless it's the browser's storage saying no. It's reported, and the page goes on.
+function sorry(e, otherwise = 'That didn’t work. Try again.') {
+  if (e instanceof Refused) return e.message;
+  if (e.name === 'QuotaExceededError') return 'There’s no room to keep another. Delete one you don’t need.';
+  if (!(e instanceof DOMException)) {
+    setTimeout(() => {
+      throw e;
+    });
+  }
+  return otherwise;
+}
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+// A promise that's given up on after a while, since storage can hang.
+const soon = (ms, promise) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new DOMException('Too slow', 'TimeoutError')), ms))]);
+// Lets a frame be drawn in the middle of something long. A hidden tab draws none, and may not have long.
+const breaths = [];
+const breath = new MessageChannel();
+breath.port1.onmessage = () => breaths.shift()();
+const breathe = () =>
+  document.hidden ||
+  new Promise((done) => {
+    breaths.push(done);
+    breath.port2.postMessage(0);
+  });
+
+/* ---- packing one up ---- */
+// A packed painting is a file: a mark, how long its heading is, the heading (JSON), then each channel of each of the six
+// textures. A channel that's the same all over is only in the heading. In the rest, a number is where it falls between
+// the least and the most of its channel, as a square root in 4,096 steps, so a thin film keeps its colour as well as a
+// thick one does. It's written as the difference from the number on its left, the low bytes of them all and then the
+// high, which gzip makes about a tenth of the size.
+const MARK = 0x544e5057; // WPNT
+const STEPS = 4095;
+const TEXTURES = 6;
+// Squeezes bytes a piece at a time, where the browser can.
+function squeezer() {
+  if (typeof CompressionStream !== 'function') {
+    const parts = [];
+    return { gz: false, add: (bytes) => parts.push(bytes), done: () => new Blob(parts).arrayBuffer() };
+  }
+  const { readable, writable } = new CompressionStream('gzip');
+  const all = new Response(readable).arrayBuffer();
+  const into = writable.getWriter();
+  return {
+    gz: true,
+    add: (bytes) => into.write(bytes),
+    done: async () => {
+      await into.close();
+      return all;
+    },
+  };
+}
+// about: what else the heading says. texture: gives the numbers in each one, by its place.
+async function pack(about, texture) {
+  const { W, H } = about;
+  const n = W * H;
+  const out = squeezer();
+  const ranges = [];
+  let since = performance.now();
+  const rest = async () => {
+    await breathe();
+    since = performance.now();
+  };
+  for (let t = 0; t < TEXTURES; t++) {
+    const px = texture(t);
+    for (let c = 0; c < 4; c++) {
+      await rest();
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = c; i < px.length; i += 4) {
+        if (px[i] < lo) lo = px[i];
+        if (px[i] > hi) hi = px[i];
+      }
+      if (!Number.isFinite(hi - lo)) throw new Error(`Paint that can’t be: ${lo} to ${hi} in ${t * 4 + c}`);
+      ranges.push([lo, hi]);
+      if (lo === hi) continue;
+      const bytes = new Uint8Array(n * 2);
+      for (let i = 0, was = 0; i < n; i++) {
+        if (i % W === 0) {
+          was = 0;
+          if (performance.now() - since > 4) await rest();
+        }
+        const q = Math.round(Math.sqrt((px[i * 4 + c] - lo) / (hi - lo)) * STEPS) | 0;
+        const by = (q - was) & STEPS;
+        was = q;
+        bytes[i] = by & 255;
+        bytes[n + i] = by >> 8;
+      }
+      await out.add(bytes);
+    }
+  }
+  const body = new Uint8Array(await out.done());
+  const heading = new TextEncoder().encode(JSON.stringify({ v: 1, ...about, gz: out.gz, ranges }));
+  const file = new Uint8Array(8 + heading.length + body.length);
+  const first = new DataView(file.buffer);
+  first.setUint32(0, MARK, true);
+  first.setUint32(4, heading.length, true);
+  file.set(heading, 8);
+  file.set(body, 8 + heading.length);
+  return { file: file.buffer, ranges };
+}
+// What was packed: its heading, and the numbers for each texture. Nothing in a file is taken on trust.
+async function unpack(file) {
+  const no = new Refused('That painting couldn’t be opened.');
+  try {
+    const first = new DataView(file);
+    if (first.getUint32(0, true) !== MARK) throw no;
+    const start = 8 + first.getUint32(4, true);
+    const it = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, start - 8)));
+    const { v, size, W, H, ranges } = it;
+    const between = (n, lo, hi) => typeof n === 'number' && n >= lo && n <= hi;
+    const whole = (n) => Number.isInteger(n) && between(n, 16, 2048);
+    const right =
+      v === 1 && whole(W) && whole(H) && size.length === 2 && size.every((s) => between(s, 4, 80)) && size[0] * size[1] < 900 &&
+      ranges.length === TEXTURES * 4 && ranges.every(([lo, hi]) => between(lo, -1e4, 1e4) && between(hi, lo, 1e4)) &&
+      Number.isFinite(it.alive) && Number.isFinite(it.drying);
+    if (!right) throw no;
+    let body = new Blob([new Uint8Array(file, start)]).stream();
+    if (it.gz) body = body.pipeThrough(new DecompressionStream('gzip'));
+    const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+    const n = W * H;
+    if (bytes.length !== ranges.filter(([lo, hi]) => hi > lo).length * n * 2) throw no;
+    const textures = [];
+    let at = 0;
+    for (let t = 0; t < TEXTURES; t++) {
+      const px = new Float32Array(n * 4);
+      for (let c = 0; c < 4; c++) {
+        const [lo, hi] = ranges[t * 4 + c];
+        const channel = lo === hi ? null : bytes.subarray(at, (at += n * 2));
+        for (let i = 0, q = 0; i < n; i++) {
+          if (channel) q = ((i % W ? q : 0) + channel[i] + (channel[n + i] << 8)) & STEPS;
+          px[i * 4 + c] = lo + (q / STEPS) ** 2 * (hi - lo);
+        }
+      }
+      textures.push(px);
+      await breathe();
+    }
+    return { it, textures };
+  } catch (e) {
+    throw no; // whatever it was, it's the file
+  }
+}
+// Looks straight down at the board, on its own, for as long as `draw` takes.
+function fromAbove(aspect, draw) {
+  const was = [{ az: Eye.az, el: Eye.el, zoom: Eye.zoom }, Show.ring, Sim.tip];
+  Object.assign(Eye, { az: 0, el: 1.56, zoom: 1 });
+  Show.ring = [0, 0, 0, 0];
+  Sim.tip = [0, 0];
+  if (was[2].some(Boolean)) Sim.touch(); // the light falls on it another way when it's tipped
+  Show.aim([0, 0, 1, 1], aspect);
+  draw();
+  if (was[2].some(Boolean)) Sim.touch();
+  Object.assign(Eye, was[0]);
+  [, Show.ring, Sim.tip] = was;
+  Show.stale = true;
+  place(0);
+}
+// The painting as it is now, packed, and a small picture of it. It's all read at once, into a buffer on the graphics
+// side, so that it's one moment of the painting however long the rest takes.
+async function takeDown() {
+  const { W, H, size } = Sim;
+  const [alive, drying] = [Sim.alive, Sim.drying].map((s) => Math.max(0, s)); // they stop a little past nothing
+  const each = W * H * 16;
+  const most = (Show.soft ? 160 : 400) * 2; // twice as big as it's kept, so its edges come out smooth
+  const [w, h] = size.map((s) => Math.round((most * s) / Math.max(...size) / 2) * 2);
+  const easel = Show.easel(w, h);
+  fromAbove(w / h, () => Show.draw([], easel));
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, each * TEXTURES + w * h * 4, gl.STREAM_READ);
+  let at = 0;
+  for (const layer of [Sim.wet[0], Sim.dry[0]]) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo);
+    for (let i = 0; i < layer.t.length; i++, at += each) {
+      gl.readBuffer(gl.COLOR_ATTACHMENT0 + i);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, at);
+    }
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, easel.fbo);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, at);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  // waiting for it to get there costs nothing, and asking too soon stops everything until it has
+  const there = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  for (let i = 0; i < 200 && !document.hidden && gl.clientWaitSync(there, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await new Promise((done) => setTimeout(done, 5));
+  gl.deleteSync(there);
+  const get = (from, into) => {
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, from, into);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    return into;
+  };
+  const px = new Float32Array(W * H * 4);
+  const picture = get(at, new Uint8ClampedArray(w * h * 4));
+  const { file, ranges } = await pack({ size, W, H, alive, drying }, (t) => get(t * each, px));
+  gl.deleteBuffer(buffer);
+  // When a browser takes the graphics back, everything reads as nothing. A board is never nothing.
+  if (gl.isContextLost() || ranges.slice(16, 20).every(([lo, hi]) => !lo && !hi)) throw new Refused('The graphics were interrupted.');
+  return { file, thumb: await shrink(picture, w, h) };
+}
+// A small JPEG of a picture that was read from the bottom up.
+async function shrink(pixels, w, h) {
+  const [from, to] = [1, 2].map((by) => Object.assign(document.createElement('canvas'), { width: w / by, height: h / by }));
+  from.getContext('2d').putImageData(new ImageData(pixels, w, h), 0, 0);
+  const c = to.getContext('2d');
+  c.imageSmoothingQuality = 'high';
+  c.setTransform(1, 0, 0, -1, 0, h / 2);
+  c.drawImage(from, 0, 0, w / 2, h / 2);
+  const blob = await new Promise((done) => to.toBlob(done, 'image/jpeg', 0.82));
+  return blob ? blob.arrayBuffer() : null;
+}
+
+/* ---- where they're kept ---- */
+// IndexedDB. `about` has a record for each painting (when it was made and changed, a small picture, how big it is), so
+// that they can be listed without reading any paint, and `paint` has each one packed. rev is new each time one's put
+// away, which is how a tab can tell that another has changed the same one.
+const Shelf = {
+  opening: null,
+  open() {
+    this.opening ??= new Promise((done, no) => {
+      const ask = indexedDB.open('wet-paint', 1);
+      ask.onupgradeneeded = () => {
+        ask.result.createObjectStore('about', { keyPath: 'id' });
+        ask.result.createObjectStore('paint');
+      };
+      ask.onerror = () => no(ask.error);
+      ask.onsuccess = () => {
+        const db = ask.result;
+        const shut = () => {
+          db.close();
+          this.opening = null;
+        };
+        db.onclose = db.onversionchange = shut;
+        done(db);
+      };
+    });
+    return this.opening;
+  },
+  // Does some work in one go: all of it happens or none does. `give` says what comes of it.
+  async run(mode, work, again = true) {
+    try {
+      const db = await this.open();
+      return await new Promise((done, no) => {
+        const all = db.transaction(['about', 'paint'], mode);
+        let result;
+        all.oncomplete = () => done(result);
+        all.onabort = () => no(all.error || new DOMException('Stopped', 'AbortError'));
+        work(all.objectStore('about'), all.objectStore('paint'), (v) => (result = v));
+      });
+    } catch (e) {
+      this.opening = null;
+      // an iPhone drops the connection while the page is in the background, and a new one works
+      if (!again || e.name === 'QuotaExceededError') throw e;
+      return this.run(mode, work, false);
+    }
+  },
+  count: () => Shelf.run('readonly', (about, _, give) => (about.count().onsuccess = (e) => give(e.target.result))),
+  list: () => Shelf.run('readonly', (about, _, give) => (about.getAll().onsuccess = (e) => give(e.target.result))),
+  get: (id) =>
+    Shelf.run('readonly', (about, paint, give) => {
+      about.get(id).onsuccess = (a) => {
+        paint.get(id).onsuccess = (p) => give(a.target.result && p.target.result ? { about: a.target.result, file: p.target.result } : null);
+      };
+    }),
+  // Puts one away. If another tab has changed it since, or deleted it, this one is kept as a painting of its own.
+  // `tried` is the last rev this tab tried to put away without hearing whether it was.
+  put: ({ tried, ...it }, rev, file) =>
+    Shelf.run('readwrite', (about, paint, give) => {
+      about.get(it.id).onsuccess = (e) => {
+        const there = e.target.result;
+        const ours = there ? [it.rev, tried].includes(there.rev) : !it.rev;
+        const kept = { ...it, rev, id: ours ? it.id : newId() };
+        about.put(kept);
+        paint.put(file, kept.id);
+        give(kept.id);
+      };
+    }),
+  copy: (id, to) =>
+    Shelf.run('readwrite', (about, paint, give) => {
+      about.get(id).onsuccess = (a) => {
+        paint.get(id).onsuccess = (p) => {
+          if (!a.target.result || !p.target.result) return;
+          about.put({ ...a.target.result, ...to });
+          paint.put(p.target.result, to.id);
+          give(true);
+        };
+      };
+    }),
+  remove: (id) =>
+    Shelf.run('readwrite', (about, paint) => {
+      about.delete(id);
+      paint.delete(id);
+    }),
+};
+const fresh = () => ({ id: newId(), rev: null, made: Date.now(), changed: Date.now() });
+let mine = fresh(); // the painting that's on the table
+// Which one that is, for next time.
+const OPEN = 'wet-paint:open';
+function remember(id) {
+  try {
+    if (id) localStorage.setItem(OPEN, id);
+    else localStorage.removeItem(OPEN);
+  } catch (e) {
+    /* storage unavailable */
+  }
+}
+// Everything that reads or changes what's kept waits its turn, so no two are ever at it at once.
+let line = Promise.resolve();
+const inTurn = (job) => (line = line.then(job, job));
+
+/* ---- keeping the one on the table ---- */
+// opening: finding out whether anything can be kept here. off: it can't. clean: what's kept is what's on the table, or
+// there's nothing on it yet. changed: there's something new to keep. saving: it's being put away. failed: it couldn't be,
+// and it's tried again in a while.
+const Kept = machine(
+  'kept',
+  { opening: ['clean', 'off'], off: [], clean: ['changed'], changed: ['saving', 'clean'], saving: ['clean', 'changed', 'failed'], failed: ['saving', 'clean'] },
+  'opening',
+);
+const Keep = {
+  started: false, // whether anybody has done anything to this painting: nobody has to what's there at the start
+  edits: 0, // how many times they have
+  done: 0, // and how many of those are kept
+  wait: 0, // seconds until it's put away
+  gap: 0, // and until it is again, if the paint is still moving by then or drying: longer each time
+  living: false, // whether it was, the last time anyone looked
+  count: 0, // how many paintings there were when the page opened, or were last listed
+  misses: 0, // how many times in a row it couldn't be kept
+
+  // A painting has just been put on the table.
+  begin(started) {
+    Object.assign(this, { started, edits: 0, done: 0, wait: 10, gap: 20, living: false });
+    if (Kept.is('changed', 'failed')) Kept.go('clean');
+  },
+  empty: () => Sim.bare && !mine.rev,
+  // Somebody has done something to it.
+  edit() {
+    this.started = true;
+    this.edits++;
+    if (!Kept.is('failed')) this.wait = 1.2;
+    this.gap = 10;
+    mine.changed = Date.now();
+    this.stir();
+  },
+  stir() {
+    if (Kept.is('clean') && !this.empty()) Kept.go('changed');
+  },
+  // Time goes by. It's put away a moment after the hand lifts, once more when the paint has settled, and now and then
+  // for as long as it goes on moving or drying.
+  tick(dt) {
+    if (!this.started) return;
+    const living = Sim.alive > 0 || Sim.drying > 0;
+    if (work || globs.length || (Hand.is('tipping') && living)) {
+      this.edit();
+      return;
+    }
+    if (this.living && !living) this.wait = Math.min(this.wait, 0.5);
+    this.living = living;
+    if (living) this.stir();
+    if (!Kept.is('changed', 'failed') || Hand.is('holding', 'tipping')) return;
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    this.wait = this.gap;
+    this.gap *= 2;
+    inTurn(() => this.put());
+  },
+  // Puts it away now, if there's anything to. Only ever in turn.
+  async put() {
+    if (!Kept.is('changed', 'failed') || !Screen.is('playing', 'paused')) return;
+    if (this.empty()) {
+      Kept.go('clean');
+      return;
+    }
+    Kept.go('saving');
+    const at = this.edits;
+    const it = { ...mine };
+    try {
+      const { file, thumb } = await takeDown();
+      const rev = newId();
+      mine.tried = rev;
+      const id = await soon(8000, Shelf.put({ ...it, thumb, bytes: file.byteLength }, rev, file));
+      Object.assign(mine, { id, rev });
+      remember(id);
+      this.done = at;
+      this.misses = 0;
+      Kept.go(this.edits === at ? 'clean' : 'changed');
+      if (id !== it.id && it.rev) hint('This painting was changed in another tab, so the one here is kept as a new one.', 6000);
+      else if (!it.rev && !this.count && $('hint').classList.contains('off')) hint('It’s kept as you go, and it’ll be here when you come back.', 4500);
+      if (!it.rev) this.count++;
+      if (!Rack.is('closed')) refresh();
+    } catch (e) {
+      Kept.go('failed');
+      this.wait = 30;
+      this.full = e.name === 'QuotaExceededError';
+      sorry(e);
+      if (++this.misses === (this.full ? 1 : 2)) hint(this.excuse(), 7000);
+    }
+  },
+  excuse: () => (Keep.full ? 'There’s no room to keep this painting. Delete one from My paintings, or save a picture of it.' : 'This painting can’t be kept just now. It’ll be tried again.'),
+  // Makes sure of the one on the table before another takes its place. Says whether it's safe to go on. In turn, too.
+  async settle() {
+    handsOff();
+    for (let i = 0; i < 3; i++) {
+      if (!this.started || this.empty()) return true;
+      if (Kept.is('off')) return false;
+      await this.put();
+      if (Kept.is('failed')) return false;
+      if (this.edits === this.done) return true;
+    }
+    return false;
+  },
+};
+
+/* ---- putting another on the table ---- */
+const boardFor = () => ($('tray').getBoundingClientRect().left > innerHeight ? [28, 22] : [22, 28]); // on its side, if there's room
+function clearTable(size) {
+  handsOff();
+  globs.length = dropped.length = 0;
+  hover(null);
+  if (!Sim.shape(size)) {
+    fail('There wasn’t room for that board. Your paintings are safe.', true);
+    throw new Refused('');
+  }
+  Show.lay();
+}
+function putUp({ thumb, ...about }, { it, textures }) {
+  clearTable(it.size);
+  Sim.hang(it, textures);
+  Sim.forget();
+  mine = about;
+  remember(mine.id);
+  Keep.begin(true);
+  showUndo();
+}
+function putUpFresh() {
+  clearTable(boardFor());
+  Sim.fresh(BOARDS[S.board].rgb);
+  Sim.forget();
+  mine = fresh();
+  Keep.begin(false);
+  showUndo();
+}
+// A fresh board, once the one that's there is kept. Where it can't be, undo still brings it back.
+async function startNew(which) {
+  const had = Keep.started && !Keep.empty();
+  const safe = await Keep.settle();
+  S.board = which;
+  remember(null);
+  if (safe) {
+    putUpFresh();
+    hint(had ? 'A fresh board. The last one’s in My paintings.' : 'A fresh board.');
+  } else {
+    Sim.keep();
+    globs.length = dropped.length = 0;
+    Sim.fresh(BOARDS[which].rgb);
+    mine = fresh();
+    Keep.begin(false);
+    showUndo();
+    hint('A fresh board. Undo brings the last one back.');
+  }
+  changed();
+}
+async function openOne(id) {
+  const found = await soon(8000, Shelf.get(id));
+  if (!found) {
+    refresh();
+    throw new Refused('That painting isn’t here any more.');
+  }
+  const it = await unpack(found.file);
+  if (!(await Keep.settle())) throw new Refused(Keep.excuse());
+  putUp(found.about, it);
+}
+async function copyOne(id) {
+  if (id === mine.id && !(await Keep.settle())) throw new Refused(Keep.excuse());
+  const made = await soon(8000, Shelf.copy(id, { id: newId(), rev: newId(), made: Date.now(), changed: Date.now() }));
+  await refresh();
+  return made ? 'Copied. It’s the first here.' : 'That painting isn’t here any more.';
+}
+async function deleteOne(id) {
+  await soon(8000, Shelf.remove(id));
+  if (id === mine.id) {
+    remember(null);
+    putUpFresh();
+  }
+  await refresh();
+  return 'Deleted.';
+}
+
+/* ---- the sheet of them ---- */
+// loading: they're being listed. ready: here they are. asking: one press more deletes one. busy: doing what was asked.
+// failed: they can't be listed, or none can be kept here.
+let doomed = null; // the one it's asking about
+const Rack = machine(
+  'rack',
+  {
+    closed: ['loading'],
+    loading: ['ready', 'failed', 'closed'],
+    ready: ['asking', 'busy', 'closed'],
+    asking: ['ready', 'busy', 'closed'],
+    busy: ['ready', 'failed', 'closed'],
+    failed: ['busy', 'closed'],
+  },
+  'closed',
+  {
+    onMove(to) {
+      if (to !== 'asking' && doomed) {
+        const was = cards.get(doomed);
+        doomed = null;
+        if (was) nameCard(was);
+        if (to === 'ready') tally();
+      }
+      if (to === 'closed') $('rack').close();
+    },
+  },
+);
+const cards = new Map(); // what's on the sheet, by the painting's id
+const when = (time) => {
+  const [day, today] = [new Date(time), new Date()];
+  const ago = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(day).setHours(0, 0, 0, 0)) / 864e5);
+  const date = { day: 'numeric', month: 'short', ...(day.getFullYear() !== today.getFullYear() && { year: 'numeric' }) };
+  return `${['Today', 'Yesterday'][ago] ?? day.toLocaleDateString([], date)}, ${day.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+};
+function nameCard({ li, about }) {
+  const [open, copy, del] = li.querySelectorAll('button');
+  const [here, time] = [about.id === mine.id, when(about.changed)];
+  setText(li.querySelector('span'), here ? 'Open now' : time);
+  setAttr(li, 'data-here', here);
+  setAttr(open, 'aria-label', here ? `The painting from ${time}, open now` : `Open the painting from ${time}`);
+  setAttr(copy, 'aria-label', `Copy the painting from ${time}`);
+  const sure = about.id === doomed;
+  setText(del, sure ? 'Sure?' : 'Delete');
+  setAttr(del, 'aria-label', sure ? `Press again to delete the painting from ${time}` : `Delete the painting from ${time}`);
+  setAttr(del, 'data-sure', sure);
+}
+function newCard(id) {
+  const li = document.createElement('li');
+  li.dataset.id = id;
+  const open = button({ 'data-do': 'open' }, '<img alt=""><span></span>');
+  li.append(open, button({ 'data-do': 'copy' }, 'Copy'), button({ 'data-do': 'delete' }, 'Delete'));
+  return { li };
+}
+const tell = (text) => setText($('rackSays'), text);
+function tally() {
+  const all = [...cards.values()].map((card) => card.about);
+  const mb = all.reduce((t, a) => t + (a.bytes || 0) + (a.thumb?.byteLength || 0), 0) / 1e6;
+  tell(all.length ? `${all.length} painting${all.length > 1 ? 's' : ''}, ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB` : 'Nothing yet. A painting is kept as soon as there’s paint on it.');
+}
+// Puts them on the sheet, the last one touched first, changing only what's different.
+function layOut(all) {
+  const list = $('paintings');
+  const at = [...list.children].findIndex((li) => li.contains(document.activeElement));
+  for (const blank of list.querySelectorAll('[data-blank]')) blank.remove();
+  for (const [id, card] of cards) {
+    if (all.some((a) => a.id === id)) continue;
+    URL.revokeObjectURL(card.url);
+    card.li.remove();
+    cards.delete(id);
+  }
+  all.sort((a, b) => b.changed - a.changed).forEach((about, i) => {
+    if (!cards.has(about.id)) cards.set(about.id, newCard(about.id));
+    const card = cards.get(about.id);
+    if (card.about?.rev !== about.rev && about.thumb) {
+      if (card.url) URL.revokeObjectURL(card.url);
+      card.url = URL.createObjectURL(new Blob([about.thumb], { type: 'image/jpeg' }));
+      card.li.querySelector('img').src = card.url;
+    }
+    card.about = about;
+    nameCard(card);
+    if (list.children[i] !== card.li) list.insertBefore(card.li, list.children[i] || null);
+  });
+  // if what was pressed has gone, the next one along has the focus
+  if (at >= 0 && !list.contains(document.activeElement)) (list.children[Math.min(at, all.length - 1)]?.querySelector('button') || $('rackShut')).focus();
+  Keep.count = all.length;
+}
+let asked = 0; // only the newest list counts
+async function refresh() {
+  const n = ++asked;
+  try {
+    const all = await soon(8000, Shelf.list());
+    if (n !== asked || Rack.is('closed')) return;
+    layOut(all);
+    if (Rack.is('loading')) Rack.go('ready');
+    if (Rack.is('ready')) tally();
+  } catch (e) {
+    sorry(e);
+    if (n !== asked || !Rack.is('loading')) return;
+    Rack.go('failed');
+    tell('Your paintings can’t be read just now. Close this and try again.');
+  }
+}
+function showRack() {
+  if (!Rack.is('closed') || !Screen.is('playing') || !Hand.is('idle')) return;
+  $('rack').showModal();
+  Rack.go('loading');
+  if (Kept.is('off')) {
+    Rack.go('failed');
+    tell('This browser won’t let paintings be kept, which is usual in a private window. Save a picture of one instead.');
+    return;
+  }
+  tell('');
+  for (let i = $('paintings').children.length; i < Math.min(Keep.count, 8); i++) $('paintings').append(Object.assign(document.createElement('li'), { innerHTML: '<i></i>' }));
+  for (const li of $('paintings').children) if (!li.dataset.id) li.dataset.blank = '';
+  refresh();
+  inTurn(() => Keep.put()); // which lists them again, with this one as it is now
+}
+// Does what was asked, in turn, and says how it went. With nothing to say, it's done with the sheet.
+async function act(job) {
+  if (!Rack.is('ready', 'asking', 'failed')) return;
+  const back = Rack.is('failed') ? 'failed' : 'ready';
+  Rack.go('busy');
+  const at = Rack.seq;
+  let say;
+  let wrong = false;
+  try {
+    say = await inTurn(job);
+  } catch (e) {
+    wrong = true;
+    say = sorry(e);
+  }
+  if (Screen.is('failed')) return;
+  if (Rack.seq !== at) {
+    if (wrong) hint(say);
+    return;
+  }
+  Rack.go(say === undefined ? 'closed' : back);
+  if (say) tell(say);
+}
+function pressRack(e) {
+  const pressed = e.target.closest('button');
+  const id = pressed?.closest('li')?.dataset.id;
+  if (Rack.is('asking') && !(id === doomed && pressed.dataset.do === 'delete')) Rack.go('ready');
+  if (!pressed || Rack.is('busy', 'closed')) return;
+  if (pressed.dataset.board) act(() => startNew(pressed.dataset.board));
+  else if (pressed.dataset.do === 'open') {
+    if (id === mine.id) Rack.go('closed');
+    else act(() => openOne(id));
+  } else if (pressed.dataset.do === 'copy') act(() => copyOne(id));
+  else if (Rack.is('asking')) act(() => deleteOne(id));
+  else if (pressed.dataset.do === 'delete' && Rack.is('ready')) {
+    doomed = id;
+    Rack.go('asking');
+    nameCard(cards.get(id));
+    tell('Press again to delete it.'); // in one line, as every answer here is, so the button stays under the finger
+  }
+}
+
+/* ---- the last one, as the page opens ---- */
+// What was on the table last time: { about, painting }, or nothing. Finds out on the way whether any can be kept here.
+async function findLast() {
+  try {
+    Keep.count = await soon(2500, Shelf.count());
+  } catch (e) {
+    Kept.go('off');
+    return null;
+  }
+  Kept.go('clean');
+  try {
+    const id = localStorage.getItem(OPEN);
+    const found = id && (await soon(4000, Shelf.get(id)));
+    return found ? { about: found.about, painting: await unpack(found.file) } : null;
+  } catch (e) {
+    sorry(e);
+    return { broken: true };
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  MAIN LOOP
+ * ------------------------------------------------------------------ */
+
 // Moves the world on by dt seconds.
 function advance(dt) {
   moveKeys(dt);
@@ -2552,6 +3310,7 @@ function advance(dt) {
   const air = work && Tool.is('dryer') ? [...work.at, reach() * 0.8, 420] : [0, 0, 0, 0];
   if (work || Sim.alive > 0 || Sim.drying > 0) Sim.step(dt, air);
   Sound.update(speed, KINDS[S.kind].pushes > 0.5 ? 1 : 0, Boolean(work) && Tool.is('dryer'));
+  Keep.tick(dt);
 }
 // Draws it, if there's anything new to see.
 function paint(dt) {
@@ -2577,6 +3336,10 @@ function showReplay(dt, drawn) {
 const Q = { t: -1, frames: 0, before: 0, was: 1, floor: 0 };
 function quality(raw, drawn) {
   if (Show.soft || !drawn) return;
+  if (Kept.is('saving')) {
+    Q.t = Q.frames = 0; // which takes some of the time
+    return;
+  }
   Q.t += raw; // from a second in, once everything's set up
   if (Q.t <= 0) return;
   Q.frames++;
@@ -2624,41 +3387,52 @@ function run() {
 function fail(text, again = false) {
   if (Screen.is('failed')) return;
   if ($('about').open) $('about').close();
+  if (!Rack.is('closed')) Rack.go('closed');
   setText($('oopsText'), text);
   $('again').hidden = !again;
   $('oops').append($('feedback'));
   $('oops').hidden = false;
   Screen.go('failed');
 }
-function begin() {
+async function begin() {
+  const none = 'This needs WebGL 2, which this browser doesn’t offer. Any recent phone or computer browser should work.';
+  const broken = 'The studio couldn’t open.';
   try {
-    const none = 'This needs WebGL 2, which this browser doesn’t offer. Any recent phone or computer browser should work.';
     if (!Show.init(view)) {
       fail(none);
       return;
     }
     const small = Math.min(innerWidth, innerHeight) < 620 || (navigator.maxTouchPoints > 1 && innerWidth < 1100);
-    const wide = $('tray').getBoundingClientRect().left > innerHeight; // room for a board on its side
-    if (!Sim.init(wide ? [28, 22] : [22, 28], Show.soft ? 7 : small ? 17 : 22, Show.soft ? 2 : small ? 4 : 6)) {
-      fail(none);
-      return;
-    }
+    Sim.init(Show.soft ? 7 : small ? 17 : 22, Show.soft ? 2 : small ? 4 : 6);
     Show.dark = night.matches ? 1 : 0;
     Show.build();
-    Sim.fresh(BOARDS[S.board].rgb);
-    place(0);
   } catch (e) {
-    fail('The studio couldn’t open.', true);
+    fail(broken, true);
     throw e;
   }
   view.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    fail('The graphics were interrupted, and the painting with them.', true);
+    fail(mine.rev ? 'The graphics were interrupted. Your painting is kept as it was a moment ago.' : 'The graphics were interrupted, and the painting with them.', true);
   });
+  const last = await lastOne;
+  if (!Screen.is('starting')) return;
+  try {
+    if (!Sim.shape(last?.painting?.it.size || boardFor())) {
+      fail(none);
+      return;
+    }
+    if (last?.painting) putUp(last.about, last.painting);
+    else putUpFresh();
+    place(0);
+  } catch (e) {
+    fail(broken, true);
+    throw e;
+  }
   $('hint').classList.add('off');
   Screen.go(document.hidden ? 'paused' : 'playing');
   portray();
-  if (DEBUG) return;
+  if (last) hint(last.painting ? 'Just as you left it.' : 'Your last painting couldn’t be opened.', 4000);
+  if (DEBUG || last?.painting) return;
   // something to get a finger into straight away
   const [w, h] = Sim.size;
   [
@@ -2679,9 +3453,11 @@ function begin() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && Screen.is('playing')) Screen.go('paused');
   else if (!document.hidden && Screen.is('paused')) Screen.go('playing');
+  if (document.hidden) inTurn(() => Keep.put()); // it may never be looked at again
 });
 
 restore();
+const lastOne = findLast(); // while the graphics are set up
 buildControls();
 show();
 wire();
@@ -2691,7 +3467,8 @@ requestAnimationFrame(() => setTimeout(begin, 30));
 
 /* ---- hooks for tests ---- */
 // In #debug the scene holds still and starts with a bare board, and step(seconds) moves it on by that much at once,
-// however slow the machine, then draws it. roll() lets it run by itself, as it does for players.
+// however slow the machine, draws it, and waits for the graphics to have done it all, so that nothing after it waits
+// behind them. roll() lets it run by itself, as it does for players.
 if (DEBUG) {
   window.__paint = {
     // The page: every state machine, the settings, and the view.
@@ -2700,6 +3477,9 @@ if (DEBUG) {
       hand: Hand.state,
       tool: Tool.state,
       sound: Sound.state.state,
+      kept: Kept.state,
+      rack: Rack.state,
+      painting: { id: mine.id, rev: mine.rev, started: Keep.started, cells: [Sim.W, Sim.H], alive: Sim.alive, drying: Sim.drying },
       settings: JSON.parse(JSON.stringify(S)),
       eye: { az: Eye.az, el: Eye.el, zoom: Eye.zoom },
       board: Sim.size,
@@ -2710,6 +3490,7 @@ if (DEBUG) {
     step(seconds, dt = 1 / 60) {
       for (let n = Math.round(seconds / dt); n > 0; n--) advance(dt);
       paint(1 / 60);
+      Sim.read(Sim.wet[0], [0, 0]);
       return this.state();
     },
     roll() {
@@ -2721,6 +3502,7 @@ if (DEBUG) {
       const wide = r * 1.5;
       Sim.keep();
       Sim.add([x, y], wide, (4.19 * r ** 3) / ((Math.PI / 1.75) * wide * wide), { kind, recipe });
+      Keep.edit();
       showUndo();
     },
     // What's at a place: how high the wet paint stands and the dry, how much of each pigment and kind there is, and the
