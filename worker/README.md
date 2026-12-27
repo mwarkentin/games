@@ -5,7 +5,9 @@ A [Cloudflare Worker](https://developers.cloudflare.com/workers/) with a
 global high scores for the games, and a
 [Durable Object](https://developers.cloudflare.com/durable-objects/) per
 room for War's multiplayer games (see [War rooms](#war-rooms)) and for
-Fogbound's (see [Fogbound rooms](#fogbound-rooms)). The account
+Fogbound's (see [Fogbound rooms](#fogbound-rooms)). It also keeps the paintings
+people share from Wet Paint (see [Wet Paint's paintings](#wet-paints-paintings)),
+in [R2](https://developers.cloudflare.com/r2/). The account
 is on Workers Paid ($5 a month), for Letterfield's survey (see SURVEY.md); the
 leaderboard alone uses a handful of requests and database rows per game
 played.
@@ -145,6 +147,47 @@ GET /v1/define/BASIL/72
   others.
 - **Licence:** both sites' text is CC BY-SA 4.0. Every answer carries its
   source's `url`, and the game shows it with the licence.
+
+## Wet Paint's paintings
+
+A painting shared from Wet Paint is kept here (`src/paintings.js`), and its link
+opens a copy of it, still wet, for whoever has it.
+
+```
+POST /v1/paintings            a form: token, pass, paint (the packed painting)
+                              and picture (a 1200×630 JPEG, for link previews)
+  → 201 {"id": "<12 characters>", "paintings": [{"id", "made"}], "most": 5}
+  → 401 the pass isn't good: sign in again
+  → 409 as many links up as they can have
+  → 400, 411, 413 not a painting, or too big   429 more than 12 an hour
+  → 503 the accounts Worker can't be reached, or 500 have been shared today
+GET  /v1/paintings/<id>       the packed painting      404 once it's gone
+GET  /v1/paintings/<id>.jpg   its picture
+POST /v1/paintings/mine       {"token", "pass"}       → {"paintings", "most"}
+POST /v1/paintings/remove     {"token", "pass", "id"} → {"paintings", "most"}
+POST /v1/paintings/forget     {"pass"} → {}   everything an account has shared
+```
+
+- **Whose it is.** A browser is known by a random token it made, and can have 5
+  links up at once. Someone signed in with a passkey can have 50 (`FEW` and `MANY`
+  in `js/wet-paint/painting.js`). Their page gets a pass from the accounts Worker,
+  good once and for five minutes, and this Worker redeems it there
+  (`ACCOUNTS_URL`) for a name for that account that's good nowhere else. Only a
+  hash of either is kept, as `owner` in the `paintings` table. Paintings a browser
+  shared before go to the account the first time it sends both.
+- **What's kept.** `<id>.paint` (up to 4 MB, and usually well under 2) and
+  `<id>.jpg` (up to 300 KB) in the `games-paintings` R2 bucket, for as long as the
+  link's up: nothing expires. The row in D1 is what makes a link work, so
+  without it the files can't be reached.
+- **What it takes.** Files come from strangers. It takes only what has a packed
+  painting's heading, and a JPEG of just that size, and hands each back as nothing
+  else, never as a page. It can't tell what a painting is of, nor that the picture
+  is of it, so see Moderation for taking one down.
+- **Links are unlisted.** An id is twelve random characters, and nothing lists
+  anyone's but their own.
+- **Deleting an account** takes its paintings down first: the accounts Worker
+  makes itself a pass and calls `forget`. If that fails, the account stays, and
+  the person is asked to try again.
 
 ## War rooms
 
@@ -353,6 +396,8 @@ The Cloudflare side is managed with OpenTofu in mwarkentin/infra
 
 - the D1 database, whose id is already in `wrangler.toml` (it isn't a
   secret);
+- the R2 buckets for shared paintings, `games-paintings` and
+  `games-paintings-previews` (`paintings.tf`). A deploy fails until they exist;
 - an account-owned API token limited to Workers Scripts and D1, stored here
   as the `CLOUDFLARE_API_TOKEN` Actions secret;
 - the salt the Worker hashes IP addresses with, stored here as the
@@ -452,6 +497,11 @@ site: if the Worker Preview can't be made, neither is the site preview.
 - **The survey log** goes to `games-survey-log-previews` in the same way,
   shared by every Preview and holding only test words. To give it some
   history to look at, see `bench/seed-log.js` ("Trying it" in SURVEY.md).
+- **Shared paintings** go to that same scores database and to the
+  `games-paintings-previews` bucket, which every Preview shares and which drops
+  them after 30 days. Passes come from the accounts Worker's copy for previews,
+  on `workers.dev` like the Preview itself, which one Worker can only fetch from
+  another with the `global_fetch_strictly_public` flag in `wrangler.toml`.
 - **Settings** aren't inherited: `[previews]` in `wrangler.toml` sets the
   variables, the database, the Durable Object bindings and the rate limits
   (counted apart from production's) again. Keep it in step with the
@@ -521,6 +571,21 @@ exist any more"):
 npx wrangler@4.151.0 d1 execute games-leaderboard --remote \
   --command "DELETE FROM scores WHERE scope = 'K7QP'; DELETE FROM groups WHERE code = 'K7QP'"
 ```
+
+Take down a painting shared from Wet Paint, by the twelve characters its link ends
+with. The first command stops the link, though a browser or app that has it can
+show it for five minutes more, and the others delete what it opened:
+
+```sh
+npx wrangler@4.151.0 d1 execute games-leaderboard --remote \
+  --command "DELETE FROM paintings WHERE id = '<id>'"
+npx wrangler@4.151.0 r2 object delete games-paintings/<id>.paint --remote
+npx wrangler@4.151.0 r2 object delete games-paintings/<id>.jpg --remote
+```
+
+To see the newest, or everything the same person has shared, ask the table:
+`SELECT id, datetime(made / 1000, 'unixepoch'), bytes, owner FROM paintings ORDER BY made DESC LIMIT 20`.
+A picture is at `https://api.games.michaelwarkentin.com/v1/paintings/<id>.jpg`.
 
 To add a word to the initials blocklist, edit `BLOCKED_INITIALS` in
 `src/leaderboard.js`.

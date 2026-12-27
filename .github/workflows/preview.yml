@@ -77,14 +77,14 @@ jobs:
 
       # The share Worker, against the same merge base. It bundles the
       # leaderboard Worker's survey code from worker/src/, Letterfield's map
-      # and achievements from js/letterfield/ and Fogbound's rules from
-      # js/fogbound/, as its deploy does.
+      # and achievements from js/letterfield/, Fogbound's rules from
+      # js/fogbound/ and Wet Paint's js/wet-paint/, as its deploy does.
       - id: share
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'worker-preview') }}
         run: |
-          if git diff --name-only "origin/$DEFAULT_BRANCH...HEAD" | grep -qE '^(share/|worker/src/|js/letterfield/|js/fogbound/|\.github/workflows/preview\.yml$)' \
+          if git diff --name-only "origin/$DEFAULT_BRANCH...HEAD" | grep -qE '^(share/|worker/src/|js/letterfield/|js/fogbound/|js/wet-paint/|\.github/workflows/preview\.yml$)' \
             || [ "$LABELLED" = true ]; then
             echo "share=true" >> "$GITHUB_OUTPUT"
           else
@@ -201,8 +201,9 @@ jobs:
         run: npm ci
       # As the leaderboard's Preview, the salt goes up with it, for the render
       # limit's hashed addresses. Its cards send people to this pull request's
-      # site preview: SITE_URL in [previews.vars] is overridden with --var,
-      # for this Preview only. Its other bindings are wrangler.toml's
+      # site preview, and its paintings' pictures come from this pull request's
+      # leaderboard Preview: SITE_URL and API_URL in [previews.vars] are
+      # overridden with --var, for this Preview only. Its other bindings are wrangler.toml's
       # [previews] ones: the previews' R2 bucket and rate limit, and no survey.
       - name: Create or update the Preview
         id: preview
@@ -217,6 +218,7 @@ jobs:
           jq -n --arg salt "$IP_SALT" '{IP_SALT: $salt}' > "$secrets"
           output="$(npx --yes wrangler@4.151.0 preview --name "$PREVIEW" --secrets-file "$secrets" \
             --var "SITE_URL:https://$PREVIEW-games-preview.$WORKERS_DEV" \
+            --var "API_URL:https://$PREVIEW-games-leaderboard.$WORKERS_DEV" \
             --message "${{ github.event.pull_request.head.sha }}" --json)"
           printf '%s\n' "$output"
           # Anything wrangler logs on stdout comes before the JSON.
@@ -337,7 +339,7 @@ jobs:
 
           **Worker Preview:** $WORKER
 
-          The preview's pages use this pull request's own copy of the Worker, built from its branch: the leaderboards, War's rooms, and Letterfield's shared survey, log and definitions. Rooms and the survey start empty and are this Preview's alone; scores and the survey log go to the Previews' test databases."
+          The preview's pages use this pull request's own copy of the Worker, built from its branch: the leaderboards, War's rooms, Letterfield's shared survey, log and definitions, and Wet Paint's shared paintings. Rooms and the survey start empty and are this Preview's alone; scores, the survey log and paintings go to the Previews' test databases and storage."
           if [ -n "$SHARE" ]; then
             # A word on this branch's own map, for an example card.
             slug="$(node --input-type=module -e "
@@ -351,7 +353,9 @@ jobs:
 
           [Letterfield]($SITE/letterfield)'s Share hands out links to this Preview of the share Worker, whose pages send people back to the preview: try [a find's page]($SHARE/f/$slug) and [its card]($SHARE/f/$slug.png), or [the dark one]($SHARE/f/d/$slug.png). It has no survey, so its cards leave their charting lines off.
 
-          [Fogbound]($SITE/fogbound)'s Share, on a daily fleet once it's sunk, does the same with the hunt's shot list: try [a hunt's page]($SHARE/fogbound/2026-12-06/IIIJhJBJ1IYX) and [its card]($SHARE/fogbound/2026-12-06/IIIJhJBJ1IYX.png), or [the dark one]($SHARE/fogbound/d/2026-12-06/IIIJhJBJ1IYX.png)."
+          [Fogbound]($SITE/fogbound)'s Share, on a daily fleet once it's sunk, does the same with the hunt's shot list: try [a hunt's page]($SHARE/fogbound/2026-12-06/IIIJhJBJ1IYX) and [its card]($SHARE/fogbound/2026-12-06/IIIJhJBJ1IYX.png), or [the dark one]($SHARE/fogbound/d/2026-12-06/IIIJhJBJ1IYX.png).
+
+          [Wet Paint]($SITE/wet-paint)'s Share hands out links to a painting's page there too, whose picture comes from the Worker Preview above. Paintings shared from a preview are deleted after 30 days."
           fi
           body="$body
 

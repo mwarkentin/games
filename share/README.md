@@ -3,7 +3,8 @@
 `games-share` draws link-preview cards for shared Letterfield finds, its
 achievements (see "Achievements" below), the survey log's views (see
 "Survey log views" below), and a hunt of one of Fogbound's daily fleets (see
-"Fogbound hunts" below), at
+"Fogbound hunts" below), and is where links to Wet Paint's paintings go (see
+"Wet Paint's paintings" below), at
 `https://share.michaelwarkentin.com`. The research and the decisions behind it
 are in [docs/link-previews.md](../docs/link-previews.md).
 
@@ -237,20 +238,32 @@ Worker never learns a shot's square, and asks nothing of the leaderboard.
   `test/hunt.test.js` checks they still match), and its face is the game's,
   Barlow Condensed.
 
+## Wet Paint's paintings
+
+`GET /p/<id>` is what a painting shared from Wet Paint links to, with `SHARE_URL`
+set in `wet-paint.html`. It's a page like the others', which sends people on to
+`/wet-paint?painting=<id>`, but nothing's drawn here: its `og:image` is the
+picture the game made of the painting as it was shared, at
+`API_URL/v1/paintings/<id>.jpg` on the leaderboard Worker. This Worker doesn't ask
+whether a painting is still shared. If it isn't, its picture is a 404, so apps show
+the link without one, and the game says it's gone. Anything that isn't a
+painting's code gets Wet Paint's own preview, and the game.
+
 ## Previews
 
-A pull request whose branch changes `share/`, `worker/src/`, `js/letterfield/`
-or `js/fogbound/` (or
+A pull request whose branch changes `share/`, `worker/src/`, `js/letterfield/`,
+`js/fogbound/` or `js/wet-paint/` (or
 `preview.yml`) from `main`'s gets a Worker Preview of this Worker at
 `https://pr-<number>-games-share.mwarkentin.workers.dev`, made by the
 **Preview** workflow (`.github/workflows/preview.yml`) with `npm ci` and
 `wrangler preview`, and deleted when the pull request closes. The pull
-request's site preview points Letterfield's and Fogbound's `SHARE_URL` at
+request's site preview points Letterfield's, Fogbound's and Wet Paint's `SHARE_URL` at
 it, so Share there hands out its links, and the workflow's comment links to
 an example card of each.
 
 - **`SITE_URL`** is the site preview, passed with `--var` for that Preview
-  only, so its pages send people back to the preview, not production.
+  only, so its pages send people back to the preview, not production. So is
+  **`API_URL`**, the leaderboard's Preview, which has the paintings shared there.
 - **`IP_SALT`** is the Previews' salt (`PREVIEW_IP_SALT`, as the
   leaderboard's Previews use), passed with `--secrets-file`.
 - **Bindings** are `[previews]` in `wrangler.toml`: the

@@ -18,3 +18,8 @@
   there as you left it, still wet. My paintings, at the top, has them all: open
   one, copy it to try something else, delete it, or start a fresh board without
   losing the one you're on. They're kept in your browser, on that device only.
+- Share a painting with a link. Whoever opens it gets a copy of their own, as
+  wet as you left it, to carry on with, and yours stays as it is. Share, at the
+  top, lists the links you have up, and you can remove one whenever you like.
+  You can have 5 up at once, or 50 signed in with a passkey, on every device
+  you sign in on. Saving a picture is in there too.

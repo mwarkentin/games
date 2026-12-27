@@ -7532,7 +7532,7 @@ function accountCard() {
   const manage = (text) => `<a href="${ACCOUNTS_URL}/" target="_blank" rel="noopener">${text}${AWAY}</a>`;
   const card = (text, acts) => `<div class="pair-box"><p class="eyebrow">Your account</p>${note}${text}${err}<div class="pair-acts">${acts}</div></div>`;
   if (Account.is('unfinished', 'finishing')) return card('<p>Use your passkey once more to finish setting it up.</p>', btn('account-finish', Account.is('finishing') ? 'Finishing…' : 'Finish setting up') + btn('close', 'Close', 'ghost'));
-  if (Account.is('asking', 'deleting')) return card('<p><b>Delete your account?</b> It goes from every device and site, with any trips it keeps for Road trip weather and games for War and Fogbound. This device stays your surveyor and keeps its field notes. Your passkey confirms it.</p>', btn('account-delete-yes', Account.is('deleting') ? 'Deleting…' : 'Delete it', 'danger') + btn('account-delete-no', 'Keep it', 'ghost'));
+  if (Account.is('asking', 'deleting')) return card('<p><b>Delete your account?</b> It goes from every device and site, with any trips it keeps for Road trip weather, games for War and Fogbound, and paintings you’ve shared from Wet Paint. This device stays your surveyor and keeps its field notes. Your passkey confirms it.</p>', btn('account-delete-yes', Account.is('deleting') ? 'Deleting…' : 'Delete it', 'danger') + btn('account-delete-no', 'Keep it', 'ghost'));
   if (Account.is('in')) {
     return card(mine && !mine.ready
       ? (accountChecking ? '<p>Putting your surveyor in your account…</p>' : '<p>Your account is made, but your surveyor isn’t in it yet.</p>')

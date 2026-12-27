@@ -2,6 +2,10 @@
 name = "games-leaderboard"
 main = "src/index.js"
 compatibility_date = "2026-10-01"
+# Without it, a Preview's fetch() of the accounts Worker's test copy, on the same
+# workers.dev subdomain, fails with error 1042 (src/paintings.js). It has every
+# fetch() go by the public internet, as those to other people's sites do anyway.
+compatibility_flags = ["global_fetch_strictly_public"]
 
 # Workers Logs keeps the Worker's console output and uncaught exceptions for
 # a few days. Invocation logs stay off: they would record every request's
@@ -24,6 +28,9 @@ TURNSTILE_HOSTNAMES = "games.michaelwarkentin.com"
 # TURNSTILE_SECRET set, passes are handed out and joins without one are
 # only counted (the Atlas's `unpassed`), so it can be switched on in steps.
 TURNSTILE_REQUIRED = "false"
+# The accounts Worker (accounts/ in mwarkentin/tools), which says whose a pass
+# is, for paintings shared by someone signed in (src/paintings.js).
+ACCOUNTS_URL = "https://account.michaelwarkentin.com"
 
 [[d1_databases]]
 binding = "DB"
@@ -43,6 +50,12 @@ binding = "LOG_DB"
 database_name = "games-survey-log"
 database_id = "c1bc9a0a-5e40-4116-85be-9544a9fae77d"
 migrations_dir = "migrations-log"
+
+# Paintings shared from Wet Paint (src/paintings.js): each one's paint and its
+# picture, <id>.paint and <id>.jpg. Made with OpenTofu in mwarkentin/infra.
+[[r2_buckets]]
+binding = "PAINTINGS"
+bucket_name = "games-paintings"
 
 # War rooms: one Durable Object per room, holding the game and every player's
 # WebSocket (see src/war.js). Every class here is SQLite-backed.
@@ -157,6 +170,8 @@ TURNSTILE_REQUIRED = "false"
 # production's 300 (DAILY_CLAIMS in src/survey.js), so a test can chart
 # several whole territories in a day.
 SURVEY_DAILY_CLAIMS = "1000"
+# The accounts Worker's copy for previews, whose accounts are test ones.
+ACCOUNTS_URL = "https://main-accounts-preview.mwarkentin.workers.dev"
 
 # Previews share one database of test scores, never production's. It's made
 # with OpenTofu in mwarkentin/infra, and wrangler.previews-migrations.toml
@@ -173,6 +188,11 @@ binding = "LOG_DB"
 database_name = "games-survey-log-previews"
 database_id = "81cc1740-76a6-4c32-bfde-95477df4ddbf"
 migrations_dir = "migrations-log"
+
+# Previews' shared paintings share one bucket, whose files go after a month.
+[[previews.r2_buckets]]
+binding = "PAINTINGS"
+bucket_name = "games-paintings-previews"
 
 # Each Preview gets Durable Objects of its own, empty to start: its rooms and
 # survey never touch production's.

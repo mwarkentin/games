@@ -1,5 +1,5 @@
-// Link-preview cards for Letterfield finds, and for a hunt of one of
-// Fogbound's daily fleets (see README.md and docs/link-previews.md):
+// Link-preview cards for Letterfield finds, for a hunt of one of Fogbound's
+// daily fleets, and for a painting from Wet Paint (see README.md and docs/link-previews.md):
 //
 //   GET /f/<slug>        a small page whose og:image is the card; it sends
 //                        people on to the game at that word
@@ -16,6 +16,10 @@
 //                        the same for a finished hunt of Fogbound's daily
 //                        fleet: how many shots it took and its shot list (see
 //                        hunt.js); it sends people on to Fogbound
+//   GET /p/<id>          a page for a painting shared from Wet Paint; it sends
+//                        people on to a copy of it. Its picture is the one the
+//                        game made, from the leaderboard Worker
+//                        (worker/src/paintings.js), so nothing's drawn here
 //
 // <slug> is the game's own fragment, f-<word>-<x>-<y>-<d>. Only words really
 // on the map are drawn. Everyone, bot or person, gets the same page: link
@@ -32,6 +36,7 @@ import { logPaths, nameOf, pagePath, parseView, summarize, viewSvg } from './vie
 import { badgeSvg, parseBadge } from './badge.js';
 import { CORE } from '../../worker/src/achievements.js';
 import { HUNT_PATH, huntSvg, openWater, parseHunt, shotCount } from './hunt.js';
+import { PAINTING_ID } from '../../js/wet-paint/painting.js';
 
 export const DEFAULT_SITE = 'https://games.michaelwarkentin.com';
 export const PATH = /^\/f\/(d\/)?([a-z0-9-]{1,48}?)(\.png)?$/;
@@ -42,9 +47,11 @@ export const PAGE_MS = 60_000;       // how long the page is kept at the edge
 export const STALE_IMAGE_MS = 300_000; // how long a card asked for with an old state is kept
 export const LOG_MS = 3000;          // how long a view's card waits for the log before standing in the game's own
 export const DEFAULT_LOG = 'https://api.games.michaelwarkentin.com';
+export const DEFAULT_API = 'https://api.games.michaelwarkentin.com';
 const IMAGE_FOREVER = 'public, max-age=31536000, immutable';
 
 const site = (env) => (env.SITE_URL || DEFAULT_SITE).replace(/\/$/, '');
+const api = (env) => (env.API_URL || DEFAULT_API).replace(/\/$/, '');
 
 export async function handle(request, env, ctx, render) {
   const url = new URL(request.url);
@@ -75,6 +82,7 @@ export async function handle(request, env, ctx, render) {
     }
     return cached(url.origin + url.pathname, ctx, () => huntPage(env, h, url));
   }
+  if (url.pathname.startsWith('/p/')) return paintingPage(env, url.pathname.slice('/p/'.length), url);
   const m = PATH.exec(url.pathname);
   if (!m) return new Response('not found', { status: 404 });
   const dark = !!m[1], slug = m[2], e = parseFind(slug);
@@ -395,4 +403,25 @@ async function huntImage(request, env, render, h) {
   // as it's asked for, and a new one shares the render limit.
   if (!(await allowed(request, env))) return standIn(env, 'fogbound');
   return card(await render(svg), new URL(request.url).searchParams.get('s') === token);
+}
+
+// ---------- Wet Paint's paintings ----------
+
+// Nothing here knows whether a painting is still shared: if it isn't, its
+// picture is a 404, so a preview has none, and the game says it's gone.
+function paintingPage(env, id, url) {
+  const self = url.origin + url.pathname;
+  // Not a painting's code (mistyped, or cut short): the game's own card, and the game.
+  if (!PAINTING_ID.test(id)) {
+    return htmlPage({
+      title: 'Wet Paint', description: 'Grab globs of paint, drop them on a board in 3D and mix them with your finger, in oil, acrylic, watercolour, pouring or puffy paint.',
+      image: `${site(env)}/previews/wet-paint.jpg`, alt: 'Wet Paint', png: false,
+      self, target: `${site(env)}/wet-paint`, linkText: 'Open Wet Paint',
+    });
+  }
+  return htmlPage({
+    title: 'A painting, still wet · Wet Paint', description: 'Open a copy of it to carry on with. The one it came from stays as it is.',
+    image: `${api(env)}/v1/paintings/${id}.jpg`, alt: 'A painting made in Wet Paint, seen from above', png: false,
+    self, target: `${site(env)}/wet-paint?painting=${id}`, linkText: 'Open a copy of it in Wet Paint',
+  });
 }

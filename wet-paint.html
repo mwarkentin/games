@@ -144,11 +144,12 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
   #acts { gap: 3px; }
 }
 
-/* the sheets: your paintings, and about the paints */
+/* the sheets: your paintings, sharing one, and about the paints */
 .sheet { width: min(560px, calc(100% - 24px)); max-height: calc(100% - 40px); padding: 0; border: 4px solid var(--rim); border-radius: 18px; background: var(--enamel); color: var(--ink); overscroll-behavior: contain; }
 .sheet::backdrop { background: rgba(10, 14, 24, .5); }
 .sheet > div { padding: 18px 18px 14px; }
-.sheet header { display: flex; align-items: center; justify-content: space-between; }
+.sheet header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet header .go { flex: none; }
 .sheet h2 { margin: 0; font: 800 30px/1 var(--cond); color: var(--rim); }
 .sheet h3 { margin: 18px 0 2px; font: 800 23px/1.1 var(--cond); }
 .sheet p { margin: 0 0 6px; }
@@ -159,22 +160,35 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
 #rack { width: min(740px, calc(100% - 24px)); }
 #boards { display: flex; gap: 8px; margin: 8px 0 4px; }
 #boards button { flex: 1; min-height: 52px; border-radius: 10px; border: 2px solid var(--quiet); font: 700 20px/1 var(--cond); }
-#paintings { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(136px, 45%), 1fr)); gap: 16px 12px; }
-#paintings:empty { display: none; }
-#paintings li { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; }
-#paintings button { min-height: 44px; border-radius: 9px; font: 700 18px/1 var(--cond); }
-#paintings [data-do="open"], #paintings i { grid-column: 1 / 3; }
-#paintings [data-do="open"] { display: grid; gap: 6px; border-radius: 12px; }
-#paintings img, #paintings i { display: block; width: 100%; aspect-ratio: 1; padding: 7px; border-radius: 12px; border: 3px solid transparent; background: var(--well); object-fit: contain; }
-#paintings [data-here="true"] img { border-color: var(--rim); }
-#paintings i { margin-bottom: 71px; animation: wait 1.6s ease-in-out infinite; }
-#paintings span { font: 700 19px/1.1 var(--cond); }
-#paintings [data-do="copy"], #paintings [data-do="delete"] { background: var(--well); }
-#paintings [data-sure="true"] { background: var(--focus); color: var(--enamel); }
-#rackSays { min-height: 1.35em; margin-top: 14px; font-weight: 700; }
-#rackNote { font-size: 14.5px; line-height: 1.35; color: var(--quiet); }
+.wall { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(136px, 45%), 1fr)); gap: 16px 12px; }
+.wall:empty { display: none; }
+.wall li { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; }
+.wall button { min-height: 44px; border-radius: 9px; background: var(--well); font: 700 18px/1 var(--cond); }
+.wall [data-do="open"], .wall :is(img, i, span) { grid-column: 1 / 3; }
+.wall [data-do="open"] { display: grid; gap: 6px; border-radius: 12px; background: none; }
+.wall :is(img, i) { display: block; width: 100%; aspect-ratio: 1; padding: 7px; border-radius: 12px; border: 3px solid transparent; background: var(--well); object-fit: contain; }
+.wall [data-here="true"] img { border-color: var(--rim); }
+.wall i { margin-bottom: 71px; animation: wait 1.6s ease-in-out infinite; }
+.wall span { font: 700 19px/1.1 var(--cond); }
+.wall [data-sure="true"] { background: var(--focus); color: var(--enamel); }
+#links { grid-template-columns: repeat(auto-fill, minmax(min(236px, 100%), 1fr)); gap: 12px; }
+#links li { grid-template: auto auto / 80px 1fr 1fr; gap: 3px 8px; }
+#links :is(img, i) { grid-area: 1 / 1 / 3 / 2; height: 80px; margin: 0; padding: 0; border: 0; object-fit: cover; }
+#links span { grid-column: 2 / 4; align-self: center; }
+.sheet .says { min-height: 1.35em; margin-top: 14px; font-weight: 700; }
+.sheet .note { font-size: 14.5px; line-height: 1.35; color: var(--quiet); }
 /* too quick to notice, most times */
-html[data-rack="busy"] :is(#paintings, #boards) { opacity: .5; transition: opacity .3s .25s; }
+html[data-rack="busy"] :is(#paintings, #boards), html[data-share="removing"] #links { opacity: .5; transition: opacity .3s .25s; }
+.wide { display: block; width: 100%; min-height: 52px; margin-top: 10px; border-radius: 10px; font: 700 21px/1 var(--cond); }
+#saveBtn { border: 2px solid var(--quiet); }
+#handout [aria-disabled="true"] { opacity: .62; cursor: default; }
+#handoutSays { -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
+.account a { color: inherit; }
+.account :is(.account-note, .account-error) { font-weight: 700; }
+.account-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.account-acts .btn { flex: 1 1 140px; min-height: 46px; padding: 0 12px; border-radius: 10px; background: var(--well); font: 700 19px/1.1 var(--cond); }
+.account-acts .primary { background: var(--rim); color: var(--on-rim); }
+.account-acts .btn:disabled { opacity: .62; cursor: default; }
 @keyframes wait { 50% { opacity: .55; } }
 kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit; }
 #feedback { margin: 16px 0 0; font-size: 15px; }
@@ -191,7 +205,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
   <div id="acts">
     <button id="undoBtn" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5L4 9.5 8.5 14"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
     <button id="rackBtn" aria-label="My paintings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5h11v11"/><path d="M4.5 8.5h11v11h-11z"/><path d="M4.5 17l3.2-3.2 2.6 2.6 1.9-1.9 3.3 3.3"/></svg></button>
-    <button id="saveBtn" aria-label="Save a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10.5M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg></button>
+    <button id="handoutBtn" aria-label="Share, or save a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.8M7.8 7.8L12 3.6l4.2 4.2"/><path d="M8 11H5.5v9h13v-9H16"/></svg></button>
     <button id="soundBtn" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
     <button id="aboutBtn" aria-label="About the paints"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v5"/><path d="M12 7.8v.1" stroke-width="2.8"/></svg></button>
   </div>
@@ -214,9 +228,31 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
     <header><h2 id="rackTitle">My paintings</h2><button id="rackShut" class="go">Done</button></header>
     <h3 id="freshTitle">Start a fresh board</h3>
     <div id="boards" role="group" aria-labelledby="freshTitle"></div>
-    <p id="rackSays" role="status"></p>
-    <ul id="paintings"></ul>
-    <p id="rackNote">They’re kept in this browser, on this device only. <span id="appleNote" hidden>Safari can clear them once you’ve been away for a week. </span>Save a picture of any you’d hate to lose.</p>
+    <p id="rackSays" class="says" role="status"></p>
+    <ul id="paintings" class="wall"></ul>
+    <p class="note">They’re kept in this browser, on this device only. <span id="appleNote" hidden>Safari can clear them once you’ve been away for a week. </span>Save a picture of any you’d hate to lose.</p>
+  </div>
+</dialog>
+
+<dialog id="handout" class="sheet" aria-labelledby="handoutTitle">
+  <div>
+    <header><h2 id="handoutTitle">Share this painting</h2><button id="handoutShut" class="go">Done</button></header>
+    <div data-links>
+      <p style="margin-top: 8px">A link opens a copy of it, still wet, for someone else to carry on with. Yours stays as it is.</p>
+      <button id="linkBtn" class="go wide">Get a link</button>
+    </div>
+    <button id="saveBtn" class="wide">Save a picture</button>
+    <div data-links>
+      <p id="handoutSays" class="says" role="status"></p>
+      <h3 id="linksTitle">Your links</h3>
+      <ul id="links" class="wall" aria-labelledby="linksTitle"></ul>
+      <p class="note">Anyone who has a link can open the painting, and pass the link on. Remove one and it stops working, but a copy somebody has already painted on is theirs.</p>
+    </div>
+    <div id="signer" hidden>
+      <h3 id="signerTitle"></h3>
+      <p id="signerNote"></p>
+      <div id="accountCard" class="account"></div>
+    </div>
   </div>
 </dialog>
 
@@ -227,16 +263,20 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
     <h3>Colour</h3>
     <p>Every colour is real pigments, and each one soaks up its own part of the rainbow. That’s why yellow and blue make green here, as they do in a tube, and not the grey a screen would make of them. Keep a colour you’ve mixed with the dropper beside the pots, and it says what’s in it.</p>
     <h3>Your paintings</h3>
-    <p>What you paint is kept as you go, and it’s the paint that’s kept, so it’s still wet when you come back. My paintings, at the top, has them all, and it’s where to start a fresh board.</p>
+    <p>What you paint is kept as you go, and it’s the paint that’s kept, so it’s still wet when you come back. My paintings, at the top, has them all, and it’s where to start a fresh board. None of them leave this device unless you share one: a link you get from Share keeps a copy on this site’s server, for anyone who has the link, until you remove it.</p>
     <div id="keys"><h3>Keys</h3>
     <p><kbd>arrows</kbd> move your finger, <kbd>space</kbd> presses it down for as long as you hold it. <kbd>shift</kbd> and the arrows look around, <kbd>+</kbd> and <kbd>−</kbd> zoom, <kbd>0</kbd> goes back. <kbd>1</kbd> to <kbd>7</kbd> pick a tool, and <kbd>Z</kbd> undoes.</p></div>
     <p id="feedback">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
   </div>
 </dialog>
 
-<script>
+<script type="module">
+// What a packed painting is, which the Workers that keep shared ones go by too (see "Modules" in AGENTS.md).
+import { FEW, MANY, MARK, MOST_PAINT, MOST_PICTURE, PAINTING_ID, PICTURE, TEXTURES, readHeading } from './js/wet-paint/painting.js';
+import { passkeys, readAccount } from './js/account/passkeys.js';
+import { keepInStep } from './js/account/sync.js';
+
 (() => {
-'use strict';
 /*
  * Paint, simulated as pigment and what carries it, and drawn with WebGL 2. No libraries.
  *
@@ -246,7 +286,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
  *   THE ROOM         how it's lit and drawn
  *   SOUND            made from filtered noise
  *   CONTROLS
- *   PAINTINGS        keeping them, and switching between them
+ *   PAINTINGS        keeping them, switching between them, and sharing them
  *   MAIN LOOP
  */
 
@@ -2454,7 +2494,7 @@ function wire() {
     if (!Rack.is('closed')) Rack.go('closed'); // Escape
   };
   $('appleNote').hidden = navigator.standalone !== false; // false is Safari on a phone or tablet, and not from the Home Screen
-  $('saveBtn').onclick = savePicture;
+  wireShare();
   $('aboutBtn').onclick = () => $('about').showModal();
   $('shutBtn').onclick = () => $('about').close();
   $('about').addEventListener('click', (e) => {
@@ -2581,18 +2621,22 @@ function undo() {
   Keep.edit();
   showUndo();
 }
+// Draws the board from above in place of the scene, at this many pixels, for `take` to have before the next frame.
+function lookDown([w, h], take) {
+  [view.width, view.height] = [w, h];
+  let taken;
+  fromAbove(w / h, () => {
+    Show.draw([]);
+    taken = take();
+  });
+  return taken;
+}
 // The board from above, on its own, as big as it's worth having. It's a JPEG, since it's like a photo, with
 // soft shading and grain all over: a PNG is eight times the size and looks the same.
 function savePicture() {
   if (!Screen.is('playing')) return;
   const most = Show.soft ? 500 : 1600;
-  const [w, h] = Sim.size;
-  [view.width, view.height] = [Math.round((most * w) / Math.max(w, h)), Math.round((most * h) / Math.max(w, h))];
-  let picture;
-  fromAbove(view.width / view.height, () => {
-    Show.draw([]);
-    picture = new Promise((done) => view.toBlob(done, 'image/jpeg', 0.92));
-  });
+  const picture = lookDown(Sim.size.map((s) => Math.round((most * s) / Math.max(...Sim.size))), () => new Promise((done) => view.toBlob(done, 'image/jpeg', 0.92)));
   picture.then(async (blob) => {
     if (!blob) {
       hint('The picture couldn’t be made.');
@@ -2654,9 +2698,7 @@ const breathe = () =>
 // the least and the most of its channel, as a square root in 4,096 steps, so a thin film keeps its colour as well as a
 // thick one does. It's written as the difference from the number on its left, the low bytes of them all and then the
 // high, which gzip makes about a tenth of the size.
-const MARK = 0x544e5057; // WPNT
 const STEPS = 4095;
-const TEXTURES = 6;
 // Squeezes bytes a piece at a time, where the browser can.
 function squeezer() {
   if (typeof CompressionStream !== 'function') {
@@ -2724,27 +2766,28 @@ async function pack(about, texture) {
   file.set(body, 8 + heading.length);
   return { file: file.buffer, ranges };
 }
-// What was packed: its heading, and the numbers for each texture. Nothing in a file is taken on trust.
+// What was packed: its heading, and the numbers for each texture. A file may be a stranger's, so nothing in it is taken
+// on trust, and it's stopped as soon as it unpacks to more than its heading says.
 async function unpack(file) {
   const no = new Refused('That painting couldn’t be opened.');
   try {
-    const first = new DataView(file);
-    if (first.getUint32(0, true) !== MARK) throw no;
-    const start = 8 + first.getUint32(4, true);
-    const it = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, start - 8)));
-    const { v, size, W, H, ranges } = it;
-    const between = (n, lo, hi) => typeof n === 'number' && n >= lo && n <= hi;
-    const whole = (n) => Number.isInteger(n) && between(n, 16, 2048);
-    const right =
-      v === 1 && whole(W) && whole(H) && size.length === 2 && size.every((s) => between(s, 4, 80)) && size[0] * size[1] < 900 &&
-      ranges.length === TEXTURES * 4 && ranges.every(([lo, hi]) => between(lo, -1e4, 1e4) && between(hi, lo, 1e4)) &&
-      Number.isFinite(it.alive) && Number.isFinite(it.drying);
-    if (!right) throw no;
+    const { it, start, length } = readHeading(new Uint8Array(file));
+    const { W, H, ranges } = it;
     let body = new Blob([new Uint8Array(file, start)]).stream();
     if (it.gz) body = body.pipeThrough(new DecompressionStream('gzip'));
-    const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+    const bytes = new Uint8Array(length);
+    const from = body.getReader();
+    let had = 0;
+    for (let { done, value } = await from.read(); !done; { done, value } = await from.read()) {
+      if (had + value.length > length) {
+        from.cancel().catch(() => {});
+        throw no;
+      }
+      bytes.set(value, had);
+      had += value.length;
+    }
+    if (had !== length) throw no;
     const n = W * H;
-    if (bytes.length !== ranges.filter(([lo, hi]) => hi > lo).length * n * 2) throw no;
     const textures = [];
     let at = 0;
     for (let t = 0; t < TEXTURES; t++) {
@@ -2920,9 +2963,14 @@ const Shelf = {
 };
 const fresh = () => ({ id: newId(), rev: null, made: Date.now(), changed: Date.now() });
 let mine = fresh(); // the painting that's on the table
-// Which one that is, for next time.
+// Which one that is, for next time. If it was a link that opened the page, that's done with.
 const OPEN = 'wet-paint:open';
 function remember(id) {
+  const here = new URL(location.href);
+  if (here.searchParams.has('painting')) {
+    here.searchParams.delete('painting');
+    history.replaceState(history.state, '', here);
+  }
   try {
     if (id) localStorage.setItem(OPEN, id);
     else localStorage.removeItem(OPEN);
@@ -3049,14 +3097,19 @@ function clearTable(size) {
   }
   Show.lay();
 }
-function putUp({ thumb, ...about }, { it, textures }) {
+function putUp({ thumb, ...about }, { it, textures }, started = true) {
   clearTable(it.size);
   Sim.hang(it, textures);
   Sim.forget();
   mine = about;
-  remember(mine.id);
-  Keep.begin(true);
+  if (started) remember(mine.id);
+  Keep.begin(started);
   showUndo();
+}
+// A copy of one somebody shared. Until it's touched it isn't anybody's, so it isn't kept, and the link goes on opening it.
+function putUpLinked({ id, painting }) {
+  putUp(fresh(), painting, false);
+  handy = { id, of: asItIs() };
 }
 function putUpFresh() {
   clearTable(boardFor());
@@ -3270,6 +3323,326 @@ function pressRack(e) {
   }
 }
 
+/* ---- sharing one ---- */
+// A link opens a copy of a painting, as wet as it was. The paint goes to the games' Worker (worker/src/paintings.js), with
+// a picture for link previews, and the share Worker's page (share/) sends whoever follows the link on to here. What
+// follows a link is ?painting=<id>. A browser can have a handful of links up at once, and someone signed in with a
+// passkey many more: the Worker counts them.
+const PAINTINGS_URL = 'https://api.games.michaelwarkentin.com'; // empty hides links
+const SHARE_URL = 'https://share.michaelwarkentin.com'; // empty hands out this page's own address
+const ACCOUNTS_URL = 'https://account.michaelwarkentin.com'; // empty hides the account
+const GONE = 'There’s no painting at that link any more.';
+const OUT = 'You’re signed out here. Sign in again below.';
+
+// Whose links these are: a random token of this browser's, made as the first one is. The Worker keeps only a hash of it.
+// It's read each time, since another tab may have made it.
+const SHARER = 'wet-paint:sharer';
+let madeHere = '';
+function sharer(make) {
+  let token = madeHere;
+  try {
+    token = localStorage.getItem(SHARER) || token;
+  } catch (e) {
+    /* storage unavailable: then it lasts as long as the page does */
+  }
+  if (/^[0-9a-f]{32}$/.test(token)) return token;
+  if (!make) return '';
+  madeHere = newId() + newId();
+  try {
+    localStorage.setItem(SHARER, madeHere);
+  } catch (e) {
+    /* as above */
+  }
+  return madeHere;
+}
+
+// loading: finding out what's been shared. ready: here it is. asking: one press more removes a link. making, removing: a
+// link is. failed: they can't be listed, though a link can still be made.
+let going = null; // the link it's asking about
+let shared = { paintings: [], most: FEW }; // what's been shared, as the Worker last had it
+let sharedBy = null; // and by which account, if any
+let handy = null; // the link to what's on the table, and how it stood then: { id, of }
+const Share = machine(
+  'share',
+  {
+    closed: ['loading', 'ready'],
+    loading: ['ready', 'failed', 'making', 'loading', 'closed'],
+    ready: ['asking', 'making', 'loading', 'closed'],
+    asking: ['ready', 'removing', 'loading', 'closed'],
+    making: ['ready', 'closed'],
+    removing: ['ready', 'closed'],
+    failed: ['asking', 'making', 'loading', 'closed'],
+  },
+  'closed',
+  {
+    onMove(to) {
+      if (to !== 'asking') going = null;
+      if (to === 'closed') $('handout').close();
+      else nameLinks();
+    },
+  },
+);
+const says = (text) => setText($('handoutSays'), text);
+// How the painting on the table stands. Drying is all that changes without a hand in it, and a copy dries just the same.
+const asItIs = () => `${mine.made} ${Keep.edits}`;
+const handyLink = () => (handy?.of === asItIs() ? handy.id : null);
+const linkTo = (id) => (SHARE_URL ? `${SHARE_URL}/p/${id}` : `${location.origin}${location.pathname}?painting=${id}`);
+const bySheet = () => Boolean(navigator.share) && matchMedia('(pointer: coarse)').matches;
+
+// What the Worker says, read with `read`. Whatever goes wrong is Refused, with a message to show and its status.
+async function fromWorker(asked, read = (response) => response.json()) {
+  let response;
+  try {
+    response = await asked;
+    if (response.ok) return await read(response);
+  } catch (e) {
+    throw new Refused('That can’t be reached just now. Check you’re online, and try again.');
+  }
+  const { status } = response;
+  const full = signedIn() ? `You have ${MANY} links up, which is all you can. Remove one to share another.` : `You have ${FEW} links up, which is all you can without an account. Remove one, or sign in below.`;
+  const why = { 401: OUT, 404: GONE, 409: full, 413: 'This painting is too big to share.', 429: 'That’s a lot of links for one hour. Try again later.' };
+  throw Object.assign(new Refused(why[status] || 'That can’t be done just now. Try again later.'), { status });
+}
+// Says who's asking: this browser, and for someone signed in, a pass from the accounts Worker, which is good once.
+const account = passkeys(ACCOUNTS_URL);
+const signedIn = () => (Step.on && readAccount()) || null;
+async function whoAsks() {
+  const me = signedIn();
+  const token = sharer();
+  if (!me) return { token };
+  try {
+    return { token, ...(await account.call('passes', { for: 'paintings' }, me.token)) };
+  } catch (e) {
+    if (e.status === 401) Step.sync(); // which finds that out too, and signs the page out
+    throw new Refused(e.status === 401 ? OUT : e.message);
+  }
+}
+async function askAbout(what, more = {}) {
+  const body = JSON.stringify({ ...(await whoAsks()), ...more });
+  return fromWorker(soon(15_000, fetch(`${PAINTINGS_URL}/v1/paintings/${what}`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body })));
+}
+
+/* the sheet */
+function newLink(id) {
+  const li = document.createElement('li');
+  li.dataset.id = id;
+  const img = Object.assign(document.createElement('img'), { alt: '', loading: 'lazy', src: `${PAINTINGS_URL}/v1/paintings/${id}.jpg` });
+  li.append(img, document.createElement('span'), button({ 'data-do': 'hand' }, ''), button({ 'data-do': 'remove' }, ''));
+  return li;
+}
+// Everything the sheet says of the links it has.
+function nameLinks() {
+  const list = $('links');
+  const { paintings, most } = shared;
+  // What can't be pressed just now keeps the focus, so it isn't lost from the keyboard.
+  setText($('linkBtn'), Share.is('making') ? 'Making a link…' : !handyLink() ? 'Get a link' : bySheet() ? 'Share the link' : 'Copy the link');
+  setAttr($('linkBtn'), 'aria-disabled', Share.is('making', 'removing'));
+  for (const li of list.querySelectorAll('[data-id]')) {
+    const time = when(paintings.find(({ id }) => id === li.dataset.id)?.made ?? 0);
+    const [hand, remove] = li.querySelectorAll('button');
+    setText(li.querySelector('span'), time);
+    setText(hand, bySheet() ? 'Share' : 'Copy');
+    setAttr(hand, 'aria-label', `${bySheet() ? 'Share' : 'Copy'} the link from ${time}`);
+    const sure = li.dataset.id === going;
+    setText(remove, sure ? 'Sure?' : 'Remove');
+    setAttr(remove, 'aria-label', sure ? `Press again to remove the link from ${time}` : `Remove the link from ${time}`);
+    setAttr(remove, 'data-sure', sure);
+    setAttr(remove, 'aria-disabled', Share.is('loading', 'making', 'removing'));
+  }
+  setText($('linksTitle'), paintings.length ? `Your links: ${paintings.length} of ${most}` : 'Your links');
+  $('linksTitle').hidden = !list.children.length;
+  setText($('signerTitle'), signedIn() ? 'Your account' : 'Share more');
+  setText($('signerNote'), signedIn() ? `You can have ${MANY} links up at once.` : `You can have ${FEW} links up at once. Signed in with a passkey, it’s ${MANY}, and they’re yours on every device.`);
+}
+function layLinks(answer) {
+  shared = answer;
+  const list = $('links');
+  const at = [...list.children].findIndex((li) => li.contains(document.activeElement));
+  for (const li of [...list.children]) if (!answer.paintings.some(({ id }) => id === li.dataset.id)) li.remove();
+  answer.paintings.forEach(({ id }, i) => {
+    const li = list.querySelector(`[data-id="${id}"]`) || newLink(id);
+    if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
+  });
+  if (at >= 0 && !list.contains(document.activeElement)) (list.children[Math.min(at, list.children.length - 1)]?.querySelector('button') || $('handoutShut')).focus();
+  if (handy?.own && !answer.paintings.some(({ id }) => id === handy.id)) handy = null; // it's been removed
+}
+async function listLinks() {
+  sharedBy = signedIn()?.id ?? null;
+  if (!sharer() && !sharedBy) {
+    layLinks({ paintings: [], most: FEW }); // with nobody to ask about
+    if (Share.is('ready')) nameLinks();
+    else Share.go('ready');
+    return;
+  }
+  Share.go('loading');
+  const at = Share.seq;
+  const list = $('links');
+  if (!list.children.length) for (let i = 0; i < 2; i++) list.append(Object.assign(document.createElement('li'), { innerHTML: '<i></i>' }));
+  try {
+    const answer = await askAbout('mine');
+    if (Share.seq !== at) return;
+    layLinks(answer);
+    Share.go('ready');
+  } catch (e) {
+    const why = sorry(e);
+    if (Share.seq !== at) return;
+    for (const li of list.querySelectorAll('li:not([data-id])')) li.remove();
+    Share.go('failed');
+    says(why);
+  }
+}
+function showShare() {
+  if (!Share.is('closed') || !Screen.is('playing') || !Hand.is('idle')) return;
+  $('handout').showModal();
+  says('');
+  if (!PAINTINGS_URL) {
+    Share.go('ready'); // for the picture
+    return;
+  }
+  Step.open();
+  listLinks();
+}
+// Makes or removes a link, and says how it went, on the scene if the sheet has been put away meanwhile.
+async function change(to, job) {
+  Share.go(to);
+  const at = Share.seq;
+  let say;
+  let stale = false;
+  try {
+    const { answer, done } = await job();
+    say = done;
+    layLinks(answer);
+  } catch (e) {
+    say = sorry(e);
+    stale = e.status === 404 || e.status === 409; // there are fewer links than it shows here, or more
+  }
+  if (Screen.is('failed')) return;
+  if (Share.seq !== at) {
+    if (Share.is('closed')) hint(say, 5000);
+    else nameLinks();
+    return;
+  }
+  Share.go('ready');
+  says(say);
+  if (stale || (signedIn()?.id ?? null) !== sharedBy) listLinks();
+}
+// The picture that goes with a link, on the table it's painted at, and small enough for any app that shows it.
+async function cardOf() {
+  const [w, h] = PICTURE;
+  const to = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const c = to.getContext('2d');
+  c.imageSmoothingQuality = 'high';
+  lookDown(Show.soft ? [w / 2, h / 2] : [w, h], () => c.drawImage(view, 0, 0, w, h));
+  for (const quality of [0.86, 0.7, 0.5, 0.3]) {
+    const blob = await new Promise((done) => to.toBlob(done, 'image/jpeg', quality));
+    if (blob && blob.size <= MOST_PICTURE) return blob;
+  }
+  throw new Refused('The picture for the link couldn’t be made.');
+}
+const makeLink = () =>
+  change('making', async () => {
+    const of = asItIs();
+    // Only this waits its turn: sending it can take a while, and the painting goes on being kept.
+    const { file, card } = await inTurn(async () => ({ ...(await takeDown()), card: await cardOf() }));
+    if (file.byteLength > MOST_PAINT) throw new Refused('This painting is too big to share.');
+    sharer(true);
+    const form = new FormData();
+    for (const [name, value] of Object.entries(await whoAsks())) form.set(name, value);
+    form.set('paint', new Blob([file]), 'paint');
+    form.set('picture', card, 'picture.jpg');
+    const answer = await fromWorker(soon(90_000, fetch(`${PAINTINGS_URL}/v1/paintings`, { method: 'POST', body: form })));
+    handy = { id: answer.id, of, own: true };
+    return { answer, done: 'Your link is ready.' };
+  });
+const removeLink = (id) => change('removing', async () => ({ answer: await askAbout('remove', { id }), done: 'Removed. That link doesn’t work any more.' }));
+async function handOut(id) {
+  const url = linkTo(id);
+  if (bySheet()) {
+    try {
+      await navigator.share({ title: 'Wet Paint', url });
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return; // they changed their mind
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    says('Copied the link.');
+  } catch (e) {
+    says(url); // to copy by hand
+  }
+}
+function pressShare(e) {
+  const pressed = e.target.closest('button');
+  const id = pressed?.closest('li')?.dataset.id;
+  if (Share.is('asking') && !(id === going && pressed.dataset.do === 'remove')) Share.go('ready');
+  if (!pressed || Share.is('closed') || pressed.getAttribute('aria-disabled') === 'true') return;
+  if (pressed.id === 'linkBtn') {
+    if (handyLink()) handOut(handyLink());
+    else if (Sim.bare) says('There’s nothing on it to share yet.');
+    else {
+      says('');
+      makeLink();
+    }
+  } else if (pressed.id === 'saveBtn') {
+    Share.go('closed');
+    savePicture();
+  } else if (pressed.dataset.do === 'hand') handOut(id);
+  else if (Share.is('asking')) removeLink(id);
+  else if (pressed.dataset.do === 'remove') {
+    going = id;
+    Share.go('asking');
+    says('Press again to remove it.');
+  }
+}
+
+/* the account */
+// Nothing of the page's own is kept in it: signing in is only so the Worker knows whose links are whose.
+const Step = keepInStep({
+  url: PAINTINGS_URL && ACCOUNTS_URL, game: 'wet-paint', key: 'wet-paint:devices', machine, box: $('accountCard'),
+  brings: 'the links you’ve shared',
+  keepUrl: `${PAINTINGS_URL}/v1/player/keep`,
+  mine: () => null,
+  others() {},
+  mend() {},
+  moved() {
+    if (Share.is('closed', 'making', 'removing') || (signedIn()?.id ?? null) === sharedBy) return; // those look once they're done
+    if (signedIn() || $('handoutSays').textContent !== OUT) says('');
+    listLinks();
+  },
+  soon: DEBUG ? 50 : undefined,
+});
+function wireShare() {
+  // No element here has share in its name: content blockers hide #shareBtn and many like it, on every site.
+  $('handoutBtn').onclick = showShare;
+  $('handoutShut').onclick = () => Share.go('closed');
+  $('handout').onclick = (e) => {
+    if (e.target === $('handout')) Share.go('closed');
+    else if (e.target.closest('#handoutShut, #accountCard') === null) pressShare(e);
+  };
+  $('handout').onclose = () => {
+    if (!Share.is('closed')) Share.go('closed'); // Escape
+  };
+  for (const part of document.querySelectorAll('[data-links]')) part.hidden = !PAINTINGS_URL;
+  $('signer').hidden = !Step.on;
+  Step.start();
+}
+
+/* a link, as the page opens */
+// The painting this page was opened to show: { id, painting }, or { says } why it can't be, or nothing.
+async function findLinked() {
+  const id = new URLSearchParams(location.search).get('painting');
+  if (id === null || !PAINTINGS_URL) return null;
+  setText($('hint'), 'Fetching the painting');
+  try {
+    if (!PAINTING_ID.test(id)) throw new Refused(GONE);
+    const file = await fromWorker(soon(40_000, fetch(`${PAINTINGS_URL}/v1/paintings/${id}`)), (response) => response.arrayBuffer());
+    return { id, painting: await unpack(file) };
+  } catch (e) {
+    return { says: sorry(e) };
+  }
+}
+
 /* ---- the last one, as the page opens ---- */
 // What was on the table last time: { about, painting }, or nothing. Finds out on the way whether any can be kept here.
 async function findLast() {
@@ -3388,6 +3761,7 @@ function fail(text, again = false) {
   if (Screen.is('failed')) return;
   if ($('about').open) $('about').close();
   if (!Rack.is('closed')) Rack.go('closed');
+  if (!Share.is('closed')) Share.go('closed');
   setText($('oopsText'), text);
   $('again').hidden = !again;
   $('oops').append($('feedback'));
@@ -3414,14 +3788,16 @@ async function begin() {
     e.preventDefault();
     fail(mine.rev ? 'The graphics were interrupted. Your painting is kept as it was a moment ago.' : 'The graphics were interrupted, and the painting with them.', true);
   });
-  const last = await lastOne;
+  const [last, linked] = await Promise.all([lastOne, linkedOne]);
   if (!Screen.is('starting')) return;
+  const theirs = linked?.painting;
   try {
-    if (!Sim.shape(last?.painting?.it.size || boardFor())) {
+    if (!Sim.shape((theirs || last?.painting)?.it.size || boardFor())) {
       fail(none);
       return;
     }
-    if (last?.painting) putUp(last.about, last.painting);
+    if (theirs) putUpLinked(linked);
+    else if (last?.painting) putUp(last.about, last.painting);
     else putUpFresh();
     place(0);
   } catch (e) {
@@ -3431,8 +3807,10 @@ async function begin() {
   $('hint').classList.add('off');
   Screen.go(document.hidden ? 'paused' : 'playing');
   portray();
-  if (last) hint(last.painting ? 'Just as you left it.' : 'Your last painting couldn’t be opened.', 4000);
-  if (DEBUG || last?.painting) return;
+  if (theirs) hint('This copy’s yours to paint on, and it’s still wet.', 5000);
+  else if (linked) hint(linked.says, 6000);
+  else if (last) hint(last.painting ? 'Just as you left it.' : 'Your last painting couldn’t be opened.', 4000);
+  if (DEBUG || theirs || last?.painting) return;
   // something to get a finger into straight away
   const [w, h] = Sim.size;
   [
@@ -3447,7 +3825,7 @@ async function begin() {
     }, (still.matches ? 0 : 350) * i);
   });
   setTimeout(() => {
-    if (Screen.is('playing') && Hand.is('idle')) hint('Get your finger in it. Drag more colours from the pots.', 5000);
+    if (Screen.is('playing') && Hand.is('idle') && !linked) hint('Get your finger in it. Drag more colours from the pots.', 5000);
   }, 1500);
 }
 document.addEventListener('visibilitychange', () => {
@@ -3457,7 +3835,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 restore();
-const lastOne = findLast(); // while the graphics are set up
+const [lastOne, linkedOne] = [findLast(), findLinked()]; // while the graphics are set up
 buildControls();
 show();
 wire();
@@ -3479,6 +3857,8 @@ if (DEBUG) {
       sound: Sound.state.state,
       kept: Kept.state,
       rack: Rack.state,
+      share: Share.state,
+      link: handyLink(),
       painting: { id: mine.id, rev: mine.rev, started: Keep.started, cells: [Sim.W, Sim.H], alive: Sim.alive, drying: Sim.drying },
       settings: JSON.parse(JSON.stringify(S)),
       eye: { az: Eye.az, el: Eye.el, zoom: Eye.zoom },

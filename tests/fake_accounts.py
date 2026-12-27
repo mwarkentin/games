@@ -29,6 +29,7 @@ class FakeAccounts:
         self.ceremonies: dict[str, str] = {}
         self.calls: list[tuple] = []  # (path, body) of every request
         self.down: set[str] = set()  # paths that can't be reached
+        self.passes: dict[str, str] = {}  # pass: account, for the Workers that take them
 
     def paths(self) -> list[str]:
         return [path for path, _ in self.calls]
@@ -94,6 +95,10 @@ class FakeAccounts:
         if path == "sign-out":
             del self.sessions[token]
             return 200, {}
+        if path == "passes":
+            assert body == {"for": "paintings"}
+            self.passes[given := b64(secrets.token_bytes(24))] = account
+            return 200, {"pass": given}
         if path == "forget":
             assert body == {"what": "account"}
             del self.accounts[account]

@@ -283,7 +283,7 @@ async ([from, to]) => {
 
 # The Worker addresses the page would otherwise reach: blanked as it's served.
 BLANK = re.compile(
-    r"\b((?:SURVEY_URL|SHARE_URL|DEFINE_URL|TURNSTILE_SITE_KEY|LEADERBOARD_URL|ROOMS_URL|ACCOUNTS_URL) = )'[^']*'"
+    r"\b((?:SURVEY_URL|SHARE_URL|DEFINE_URL|TURNSTILE_SITE_KEY|LEADERBOARD_URL|ROOMS_URL|PAINTINGS_URL|ACCOUNTS_URL) = )'[^']*'"
 )
 
 
