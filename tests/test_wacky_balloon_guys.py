@@ -261,6 +261,47 @@ def test_a_tap_or_the_space_bar_pushes_a_guy(page: Page, site_url, how):
     expect(html(page)).to_have_attribute("data-hand", "idle")
 
 
+@pytest.mark.parametrize("closer", [1, 0.25])
+def test_a_click_anywhere_on_him_reaches_him(page: Page, site_url, errors, closer):
+    """A click counted within 9 pixels of a corner of his cloth. On a big screen, or zoomed in, the corners are
+    further apart than that, so clicks in between, squarely on him, went through him and turned the view instead."""
+    page.set_viewport_size({"width": 2560, "height": 1440})
+    start(page, site_url, {"wx": CALM, "count": 1})
+    step(page, 2)
+    if closer < 1:
+        page.evaluate(
+            """by => document.getElementById('view').dispatchEvent(
+                 new WheelEvent('wheel', { deltaY: Math.log(by) / 0.0011, cancelable: true }))""",
+            closer,
+        )
+    # Up his front, down the middle and a little to each side, at moments of the dance; each click says what it did.
+    did = page.evaluate(
+        """() => {
+      const view = document.getElementById('view'), did = [];
+      for (let n = 0; n < 12; n++) {
+        __wacky.step(0.35);
+        for (let up = 0.2; up < 0.9; up += 0.03) for (const side of [-12, 0, 12]) {
+          const { x: middle, y } = __wacky.where(0, up), x = middle + side;
+          if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+          const at = { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y, bubbles: true };
+          view.dispatchEvent(new PointerEvent('pointerdown', at));
+          did.push(document.documentElement.dataset.hand);
+          view.dispatchEvent(new PointerEvent('pointercancel', at));
+        }
+      }
+      return did;
+    }"""
+    )
+    assert len(did) > 50
+    assert did.count("pulling") == len(did), f"{did.count('looking')} of {len(did)} missed him"
+    # Well clear of him, it's still the sky.
+    page.mouse.move(200, 200)
+    page.mouse.down()
+    expect(html(page)).to_have_attribute("data-hand", "looking")
+    page.mouse.up()
+    assert errors == []
+
+
 def test_a_direct_hit_trips_the_breaker_for_a_moment(page: Page, site_url):
     start(page, site_url, {"wx": CALM, "count": 1})
     step(page, 2)

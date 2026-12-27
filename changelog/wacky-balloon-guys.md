@@ -1,3 +1,8 @@
+## 2026-12-27
+
+- Clicks and taps on a guy always reach him. On a big screen, or zoomed in
+  close, many went straight through him.
+
 ## 2026-12-23
 
 - The Wacky Balloon Guys are here: inflatable tube men dancing outside a car
