@@ -2494,7 +2494,8 @@ function freshBoard(which) {
   changed();
   hint('A fresh board. Undo brings the last one back.');
 }
-// The board from above, on its own, as big as it's worth having.
+// The board from above, on its own, as big as it's worth having. It's a JPEG, since it's like a photo, with
+// soft shading and grain all over: a PNG is eight times the size and looks the same.
 function savePicture() {
   if (!Screen.is('playing')) return;
   const was = [view.width, view.height, { az: Eye.az, el: Eye.el, zoom: Eye.zoom }, Show.ring];
@@ -2505,7 +2506,7 @@ function savePicture() {
   Show.ring = [0, 0, 0, 0];
   Show.aim([0, 0, 1, 1], view.width / view.height);
   Show.draw([]);
-  const picture = new Promise((done) => view.toBlob(done, 'image/png'));
+  const picture = new Promise((done) => view.toBlob(done, 'image/jpeg', 0.92));
   [view.width, view.height] = was;
   Object.assign(Eye, was[2]);
   Show.ring = was[3];
@@ -2516,7 +2517,7 @@ function savePicture() {
       hint('The picture couldn’t be made.');
       return;
     }
-    const file = new File([blob], 'wet-paint.png', { type: 'image/png' });
+    const file = new File([blob], 'wet-paint.jpg', { type: 'image/jpeg' });
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });

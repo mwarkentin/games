@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import base64
 import json
-import struct
 
 import pytest
 from playwright.sync_api import Locator, Page, expect
@@ -353,20 +352,19 @@ def test_a_picture_is_saved(page: Page, site_url, errors):
     before = state(page)
     with page.expect_download() as saving:
         page.click("#saveBtn")
-    assert saving.value.suggested_filename == "wet-paint.png"
+    assert saving.value.suggested_filename == "wet-paint.jpg"
     data = saving.value.path().read_bytes()
-    assert data[:8] == b"\x89PNG\r\n\x1a\n"
-    width, height = struct.unpack(">II", data[16:24])
-    assert height == 500 and 370 < width < 420  # the board's shape
-    red = page.evaluate(
+    assert data[:3] == b"\xff\xd8\xff", "it isn't a JPEG"
+    width, height, *red = page.evaluate(
         """async data => {
-          const picture = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob());
+          const picture = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + data)).blob());
           const to = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
           to.drawImage(picture, 0, 0);
-          return [...to.getImageData(picture.width / 2, picture.height / 2, 1, 1).data];
+          return [picture.width, picture.height, ...to.getImageData(picture.width / 2, picture.height / 2, 1, 1).data];
         }""",
         base64.b64encode(data).decode(),
     )
+    assert height == 500 and 370 < width < 420  # the board's shape
     assert red[0] > red[1] + 60, f"the paint isn't in it: {red}"
     after = state(page)
     assert after["eye"] == before["eye"] and after["canvas"] == before["canvas"]
