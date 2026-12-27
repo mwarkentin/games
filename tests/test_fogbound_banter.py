@@ -641,11 +641,14 @@ def test_on_a_phone_every_line_fits_and_covers_nothing_thats_played_on(page: Pag
         [bubble["x"] + bubble["width"] / 2, bubble["y"] + bubble["height"] / 2],
     )
     assert under != "themSpeech"
-    theirs(page, 44).tap()
-    expect(theirs(page, 44)).to_have_class("cell aim")
+    # It's open water that's aimed at: a tap on a square already aimed at fires, which the shots below don't expect.
+    fleet = enemy(page)
+    sea = next(cell for cell in range(44, 100) if cell not in fleet)
+    theirs(page, sea).tap()
+    expect(theirs(page, sea)).to_have_class("cell aim")
 
     # Nor once the game's over, with the buttons two deep.
-    for cell in enemy(page):
+    for cell in fleet:
         expect(html(page)).to_have_attribute("data-turn", "mine")
         theirs(page, cell).tap()
         page.locator("#fireBtn").tap()

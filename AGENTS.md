@@ -255,6 +255,11 @@ The machines each page keeps:
 | | `hand` (what the fingers on the scene are doing) | idle, pulling, looking, pinching |
 | | `tab` (the page of controls that's up, on a phone) | weather, sky, guys |
 | | `sound` | off, waiting, playing |
+| `wet-paint.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
+| | `hand` (what the fingers on the scene are doing) | idle, holding (a glob from its pot), working, tipping, looking, pinching |
+| | `tool` (what's in hand) | finger, brush, knife, comb, tube, dryer, tip, dropper |
+| | `sound` | off, waiting, playing |
+| | `glob` (each one off its pot; `el: null`, see `__paint.state()`) | held, falling, landing, gone |
 
 The Worker keeps its modes the same way, without the page helper: a
 declared table of states and moves, one function that makes every move,
@@ -1173,6 +1178,38 @@ it, and it's all drawn with WebGL 2 and no library.
   a guy is.
 - **Shaders compile when they're first used,** so a mistake in the snow's only
   shows in the snow. `test_every_weather_is_drawn` goes through them all.
+
+## Wet Paint
+
+`wet-paint.html` is a toy with no score: paint, simulated on the graphics chip
+with WebGL 2 and no library.
+
+- **What's stored** is a grid over the board, with two sets of numbers at each
+  cell of it: centimetres of each of eight pigments, and centimetres of each of
+  five kinds of paint (`KINDS`) that carry them. Pigments decide the colour and
+  kinds decide how it moves, so any mixture of both works with no case of its
+  own. A step moves paint, and mustn't make or lose any: `__paint.all()` adds it
+  up. Drying is the only thing that takes it off the wet layer.
+- **Units are real:** centimetres, grams and seconds, with each kind's
+  viscosity and how hard it must be pushed before it moves (`thick` and
+  `holds`). The About page works its facts out from them.
+- **Colour is a spectrum,** twelve bands of it. Each pigment has how much light
+  it absorbs and scatters in each, and Kubelka and Munk's formula turns a
+  mixture into a colour. Never blend paint as red, green and blue: yellow and
+  blue would come out grey. `colourOf()` and the shaders' `cover()` are the same
+  sum, so change them together.
+- **A new pigment** needs a ninth place in the textures. A new pot doesn't:
+  it's a recipe in `POTS`.
+- **Shaders fold constants.** `a * a - 1. + 1e-9` compiled to nothing and drew a
+  black board, so keep a small number well clear of what it's added to.
+- **Without graphics hardware** (`Show.soft`: a virtual machine, or the tests'
+  browser) the grid is a third as fine and the picture half as sharp. Don't
+  judge how it looks by a test's screenshot.
+- **`#debug`** starts with a bare board and holds the scene still.
+  `__paint.step(seconds)` moves it on by that much at once, however slow the
+  machine, and `roll()` lets it run by itself. `glob()` puts paint down, `at()`
+  says what's at a place, `where()` where that is on the screen, and `state()`
+  how the page stands.
 
 ## Adding or changing a game
 
