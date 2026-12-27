@@ -1,4 +1,5 @@
-# games-share: link-preview cards for Letterfield finds. See README.md.
+# games-share: link-preview cards for Letterfield finds, Fogbound hunts and
+# Wet Paint's paintings. See README.md.
 #
 # Its address, share.michaelwarkentin.com, is a Workers custom domain made by
 # OpenTofu in mwarkentin/infra, as the leaderboard Worker's is. Keep `routes`
@@ -28,6 +29,9 @@ SITE_URL = "https://games.michaelwarkentin.com"
 # The host a view's card names when it asks the log (through LOG below), so it
 # shares the page's cached answers rather than keeping its own.
 LOG_URL = "https://api.games.michaelwarkentin.com"
+# Where a shared painting's picture is: the leaderboard Worker, for whoever
+# fetches it to show the preview.
+API_URL = "https://api.games.michaelwarkentin.com"
 
 # Cards of charted words, drawn once and kept: m<map>/<theme>/<slug>/<state>.png.
 # Made with OpenTofu in mwarkentin/infra.
@@ -72,10 +76,11 @@ namespace_id = "7401"
 # https://pr-<number>-games-share.mwarkentin.workers.dev. A Preview takes
 # only the code, so its variables and bindings are set again here. It has no
 # survey bindings: a Preview's cards say nothing of charting, rather than
-# read production's survey. Its SITE_URL is passed with --var, pointing at
-# the pull request's site preview.
+# read production's survey. Its SITE_URL and API_URL are passed with --var,
+# pointing at the pull request's site preview and leaderboard Preview.
 [previews.vars]
 SITE_URL = "https://games.michaelwarkentin.com"
+API_URL = "https://api.games.michaelwarkentin.com"
 
 [[previews.r2_buckets]]
 binding = "CARDS"

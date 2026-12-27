@@ -34,6 +34,7 @@ const LIMITS = {
   linkTry: { max: 20, windowMs: HOUR },          // codes tried, right or wrong
   keep: { max: 10, windowMs: HOUR },             // players a passkey account names (see players.js)
   badges: { max: 30, windowMs: HOUR },           // Letterfield badges asked for (see achievements.js)
+  painting: { max: 12, windowMs: HOUR },         // Wet Paint paintings shared (see paintings.js)
 };
 
 const PUBLIC = '*';

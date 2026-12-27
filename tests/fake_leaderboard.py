@@ -172,6 +172,7 @@ class Held:
 def stand_in_for_worker(context: BrowserContext) -> FakeLeaderboard:
     """Answer the real Worker's URL in `context` with an empty fake, the survey's log included."""
     from fake_definitions import FakeDefinitions
+    from fake_paintings import FakePaintings
     from fake_survey_log import FakeSurveyLog
 
     fake = FakeLeaderboard()
@@ -194,7 +195,11 @@ def stand_in_for_worker(context: BrowserContext) -> FakeLeaderboard:
     context.route(f"{WORKER_URL}/v1/survey/pass", FakePassDesk().handle)
     context.route(f"{WORKER_URL}/v1/survey/log/**", FakeSurveyLog().handle)  # later routes win
     context.route(f"{WORKER_URL}/v1/define/**", FakeDefinitions().handle)  # Letterfield's definitions
-    context.route(f"{ACCOUNTS_URL}/**", FakeAccounts().handle)  # passkey accounts
+    accounts = FakeAccounts()
+    context.route(f"{ACCOUNTS_URL}/**", accounts.handle)  # passkey accounts
+    paintings = FakePaintings(accounts)
+    context.route(f"{WORKER_URL}/v1/paintings**", paintings.handle)  # Wet Paint's shared paintings
+    context.route(f"{WORKER_URL}/v1/paintings/**", paintings.handle)
     return fake
 
 
@@ -213,5 +218,15 @@ def blank_constants(page: Page, game: str, *names: str) -> None:
 
 
 def without_worker(page: Page, site_url: str, game: str) -> None:
-    """Serve `game` with LEADERBOARD_URL, ROOMS_URL, SURVEY_URL, SHARE_URL, DEFINE_URL and ACCOUNTS_URL blanked, as it runs with no Worker set up."""
-    blank_constants(page, game, "LEADERBOARD_URL", "ROOMS_URL", "SURVEY_URL", "SHARE_URL", "DEFINE_URL", "ACCOUNTS_URL")
+    """Serve `game` with LEADERBOARD_URL, ROOMS_URL, SURVEY_URL, SHARE_URL, DEFINE_URL, PAINTINGS_URL and ACCOUNTS_URL blanked, as it runs with no Worker set up."""
+    blank_constants(
+        page,
+        game,
+        "LEADERBOARD_URL",
+        "ROOMS_URL",
+        "SURVEY_URL",
+        "SHARE_URL",
+        "DEFINE_URL",
+        "PAINTINGS_URL",
+        "ACCOUNTS_URL",
+    )

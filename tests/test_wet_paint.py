@@ -361,6 +361,7 @@ def test_a_picture_is_saved(page: Page, site_url, errors):
     start(page, site_url)
     glob(page, "oil", {"red": 1}, 11, 14, 2)
     before = state(page)
+    page.click("#shareBtn")
     with page.expect_download() as saving:
         page.click("#saveBtn")
     assert saving.value.suggested_filename == "wet-paint.jpg"

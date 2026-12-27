@@ -155,6 +155,35 @@ describe('the page', () => {
   });
 });
 
+describe('a painting from Wet Paint', () => {
+  const ID = 'ABCDEFGHJK23';
+
+  test('shows its picture, and sends people on to a copy of it', async () => {
+    const response = await get(`/p/${ID}`, { SITE_URL: SITE, API_URL: 'https://api.test/' });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.equal(meta(html, 'og:title'), 'A painting, still wet · Wet Paint');
+    assert.equal(meta(html, 'og:url'), `${SHARE}/p/${ID}`);
+    assert.equal(meta(html, 'og:image'), `https://api.test/v1/paintings/${ID}.jpg`);
+    assert.equal(meta(html, 'og:image:type'), 'image/jpeg');
+    const target = `${SITE}/wet-paint?painting=${ID}`;
+    assert.ok(html.includes(`<meta http-equiv="refresh" content="0;url=${target}">`));
+    assert.ok(html.includes(`location.replace(${JSON.stringify(target)})`));
+    assert.ok(html.includes('<meta name="robots" content="noindex">'));
+    assert.equal(renders.length, 0);
+    assert.equal(meta(await (await get(`/p/${ID}`, {})).text(), 'og:image'), `https://api.games.michaelwarkentin.com/v1/paintings/${ID}.jpg`);
+  });
+
+  test('anything else there gets the game\'s own card, and the game', async () => {
+    for (const path of ['/p/', '/p/abcdefghjk23', `/p/${ID}4`, `/p/${ID}.jpg`, `/p/${ID}/`, '/p/"><script>alert(1)</script>']) {
+      const html = await (await get(path, { SITE_URL: SITE })).text();
+      assert.equal(meta(html, 'og:image'), `${SITE}/previews/wet-paint.jpg`, path);
+      assert.ok(html.includes(`location.replace(${JSON.stringify(`${SITE}/wet-paint`)})`), path);
+      assert.ok(!html.includes('<script>alert'), path);
+    }
+  });
+});
+
 describe('the card', () => {
   test('is drawn for a word on the map, and refused for anything else', async () => {
     const { env } = fakeEnv();

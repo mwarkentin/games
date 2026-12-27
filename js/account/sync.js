@@ -1,5 +1,6 @@
 // Signing in with a passkey, and keeping what a game has saved in step on every
-// device signed in to the same account. War and Fogbound use it; Letterfield
+// device signed in to the same account. War and Fogbound use it, and Wet Paint
+// for the signing in alone (its shared paintings are the account's); Letterfield
 // has more to bring along, and does its own (js/account/passkeys.js is the
 // part they share).
 //
@@ -245,7 +246,7 @@ export function keepInStep({ url, game, key, machine, mine, others, mend, box, b
         button('finish', Account.is('finishing') ? 'Finishing…' : 'Finish setting up', ' primary')];
     }
     if (Account.is('asking', 'deleting')) {
-      return ['<p><b>Delete your account?</b> It goes from every device, game and site, with anything Letterfield and Road trip weather keep in it. Each device keeps what it has. Your passkey confirms it.</p>',
+      return ['<p><b>Delete your account?</b> It goes from every device, game and site, with anything Letterfield and Road trip weather keep in it, and any paintings you’ve shared from Wet Paint while signed in stop being shared. Each device keeps what it has. Your passkey confirms it.</p>',
         button('delete-yes', Account.is('deleting') ? 'Deleting…' : 'Delete it') + button('delete-no', 'Keep it', ' primary')];
     }
     if (Account.is('in')) {

@@ -29,8 +29,9 @@ utilities; games live here so they get their own origin and their own rules.
   letter), and its achievements' rules and badges,
   `js/letterfield/achievements.js`; War's rules, `js/war/core.js`, and its
   check on players' names, `js/war/names.js`; Fogbound's rules,
-  `js/fogbound/core.js`, and its admirals, `js/fogbound/admirals.js`. The
-  Workers import them too, so each is written once. `js/account/` is every
+  `js/fogbound/core.js`, and its admirals, `js/fogbound/admirals.js`; what a
+  packed painting is, and how many can be shared, `js/wet-paint/painting.js`.
+  The Workers import them too, so each is written once. `js/account/` is every
   game's: signing in with a passkey, and keeping War and Fogbound in step
   (see Accounts).
 - `README.md`: the game list. The build turns it into `index.html`.
@@ -69,14 +70,16 @@ utilities; games live here so they get their own origin and their own rules.
   music (see The soundtrack album).
 - `tests/`: pytest with Playwright.
 - `worker/`: the leaderboard API, a Cloudflare Worker with a D1 database,
-  which also runs War's and Fogbound's multiplayer rooms and Letterfield's
-  shared survey as Durable Objects (see `worker/SURVEY.md`, and
+  which also keeps the paintings people share from Wet Paint, and runs War's
+  and Fogbound's multiplayer rooms and Letterfield's shared survey as Durable
+  Objects (see `worker/SURVEY.md`, and
   `worker/TURNSTILE.md` for its optional bot check). It deploys through its own
   workflow and is never part of the site. Every pull request gets a Worker
   Preview of it, built from its branch (see Previews below, and in
   `worker/README.md`).
 - `share/`: the `games-share` Worker, which draws link-preview cards for
-  shared Letterfield finds and Fogbound hunts (see Share cards). It deploys through its own
+  shared Letterfield finds and Fogbound hunts, and the page a shared painting's
+  link opens (see Share cards). It deploys through its own
   workflow, has the repo's one npm dependency, and is never part of the site.
 - `preview/`: the `games-preview` Worker, which has no code and serves each
   pull request's build of the site as a Worker Preview (see Previews). It's
@@ -268,6 +271,9 @@ The machines each page keeps:
 | | `glob` (each one off its pot; `el: null`, see `__paint.state()`) | held, falling, landing, gone |
 | | `kept` (whether the painting on the table is saved) | opening, off (nothing can be kept here), clean, changed, saving, failed |
 | | `rack` (the My paintings sheet) | closed, loading, ready, asking (one more press deletes one), busy, failed |
+| | `share` (the Share sheet, and the links in it) | closed, loading, ready, asking (one more press removes one), making, removing, failed (they can't be listed) |
+| | `account` (signing in with a passkey; see Accounts) | out, making, unfinished, finishing, signing, in, asking, deleting |
+| | `sync` (that account) | off, idle, syncing, failed |
 
 The Worker keeps its modes the same way, without the page helper: a
 declared table of states and moves, one function that makes every move,
@@ -299,7 +305,8 @@ code that a Worker runs too, like Letterfield's map (the Worker checks a
 claimed word is really there) and its achievements' rules (the Worker signs
 badges by them), or War's rules (rooms play by them) and its name check,
 or Fogbound's rules (rooms answer every shot by them) and its admirals
-(rooms keep only one they know).
+(rooms keep only one they know), or what a packed painting is in Wet Paint
+(the Worker keeps nothing else).
 That lives once, as a module in `js/<game>/`, imported by
 the page and the Workers alike. Before, each was copied word for word into
 the Worker and kept in step by tests that read the page as text; a module
@@ -590,6 +597,10 @@ behind it, and `share/README.md` how it works.
   to `/fogbound`. `fogbound.html` has a `SHARE_URL` of its own, and while
   it's empty Share links to the game. There's a card for every way a hunt
   can go, so none is kept in R2: only at the edge, by a hash of its drawing.
+- A painting shared from Wet Paint links to `/p/<id>`, a page whose picture is
+  the one the game made as it was shared (`<id>.jpg` on the leaderboard Worker,
+  `API_URL` in `share/wrangler.toml`), so nothing's drawn here. It sends people
+  on to `/wet-paint?painting=<id>`. With no `SHARE_URL`, that's the link.
 - The Worker checks the word is on the map with `worker/src/`'s own code,
   asks the word's sector who charted it and the Atlas how much of the shared
   map is charted (internal paths on the leaderboard Worker's Durable
@@ -631,9 +642,11 @@ kept up to date), and deletes it when the pull request closes.
   leaderboard Worker, built from its branch and made first, at
   `https://pr-<number>-games-leaderboard.mwarkentin.workers.dev`, and
   `point_preview.py --worker` points every address of the Worker in the games
-  at it (`LEADERBOARD_URL`, `ROOMS_URL`, and Letterfield's `SURVEY_URL` and
-  `DEFINE_URL`), so the preview's leaderboards, War's rooms and Letterfield's
-  survey, log and definitions run against the pull request's own Worker.
+  at it (`LEADERBOARD_URL`, `ROOMS_URL`, Letterfield's `SURVEY_URL` and
+  `DEFINE_URL`, and Wet Paint's `PAINTINGS_URL`), so the preview's leaderboards,
+  War's rooms, Letterfield's survey, log and definitions and Wet Paint's links
+  run against the pull request's own Worker. Paintings shared from a preview go
+  to a bucket of the previews' own, which drops them after 30 days.
   That Preview also allows the site preview's origin in `ALLOWED_ORIGINS`,
   passed with `--var` for that Preview only; `wrangler.toml` doesn't change.
   Production's Worker only answers the live site, so a preview never points
@@ -645,15 +658,16 @@ kept up to date), and deletes it when the pull request closes.
   accounts Worker's copy for previews, so passkeys and accounts made in a
   preview are test ones. The live one answers the live sites only.
 - **The share Worker:** a pull request whose branch changes `share/`,
-  `worker/src/`, `js/letterfield/` or `js/fogbound/` (whose code it bundles), or `preview.yml`, from `main`'s, or
+  `worker/src/`, `js/letterfield/`, `js/fogbound/` or `js/wet-paint/` (whose code it bundles), or `preview.yml`, from `main`'s, or
   that's labelled `worker-preview`, gets a Worker Preview of `games-share`
   too, at `https://pr-<number>-games-share.mwarkentin.workers.dev`, made
   alongside the leaderboard's, and `point_preview.py --share` points
-  Letterfield's and Fogbound's `SHARE_URL` at it. It's `main` it compares against, not the
+  Letterfield's, Fogbound's and Wet Paint's `SHARE_URL` at it. It's `main` it compares against, not the
   pull request's base, so one stacked on another pull request's branch gets
   one when that branch changes the share Worker. Adding the label makes the
-  previews again, with a share Preview. Its `SITE_URL` is the site preview, passed with
-  `--var`, so its pages send people back there; its other bindings are
+  previews again, with a share Preview. Its `SITE_URL` is the site preview and its
+  `API_URL` the leaderboard's Preview, passed with `--var`, so its pages send people
+  back there and show the pictures of paintings shared there; its other bindings are
   `[previews]` in `share/wrangler.toml` (the previews' R2 bucket and rate
   limit, no survey, so its cards leave their charting lines off). The
   comment links to it with an example card of a find and of a hunt. Without one, the preview blanks
@@ -1014,7 +1028,8 @@ A passkey account keeps what a player has saved on every device they sign in
 on. It's optional everywhere: nothing asks for it, and every game plays the
 same without. It's one account with tools.michaelwarkentin.com, kept by the
 accounts Worker in mwarkentin/tools (its `accounts/README.md`), which only ever
-holds boxes sealed in the page. War, Fogbound and Letterfield have it so far.
+holds boxes sealed in the page. War, Fogbound, Letterfield and Wet Paint have it
+so far.
 
 - **One sign-in for every game.** They share an origin, so `games.account` in
   `localStorage` (this device's session and the games' key) signs in all of
@@ -1039,6 +1054,16 @@ holds boxes sealed in the page. War, Fogbound and Letterfield have it so far.
   answer: power-ups are all kept, the newest choice of admiral wins, and of two
   hunts for one day, the one on the leaderboard, then one that's finished, then
   the one with more shots. A hunt already on screen is left to be played.
+- **Wet Paint keeps nothing in it.** Signing in there only says whose a shared
+  painting is, so it uses `keepInStep()` for the card and the machines, with no
+  item. The page asks the accounts Worker for a pass, good once and for five
+  minutes, and hands it to the leaderboard Worker, which redeems it for a name
+  for that account that's good nowhere else (`whoIs()` in
+  `worker/src/paintings.js`; "Passes" in that repo's `accounts/README.md`). So
+  that Worker never sees a session, and can't tell which account it is. Anything
+  else a Worker must know someone's signed in for can do the same. When an
+  account is deleted, from any site or by the yearly tidy-up, the accounts Worker
+  has its shared paintings deleted first.
 - **An item is at most about 6 KB,** so War's leaves its oldest games off to
   fit (`fits`). Ids aren't sealed, so they say nothing but the game and a random
   name for the device (`games.device`, made when someone first signs in).
@@ -1259,7 +1284,7 @@ with WebGL 2 and no library.
 - **Paintings are kept** in the browser as they're made, in IndexedDB
   (`wet-paint`: `about` has a record and a small picture of each, `paint` the
   paint itself), and the last one opens with the page (`wet-paint:open`). Nothing
-  goes to a server.
+  goes to a server unless it's shared (below).
   - **It's the paint that's kept,** all six textures, not a picture, so it's
     still wet. `pack()` keeps each channel's numbers as square roots in 4,096
     steps, gzipped: a phone's board covered in paint is about 1 MB and a
@@ -1270,6 +1295,9 @@ with WebGL 2 and no library.
     in a file.
   - **A board keeps its shape and size** wherever it's opened, but its grid is
     this device's (`Sim.shape()`), so a painting from a finer one is resampled.
+  - **What a packed painting is** is `readHeading()` in `js/wet-paint/painting.js`,
+    which the Worker checks one by too before it keeps it. It says how much a file
+    may unpack to, and `unpack()` stops there.
   - **`Keep` puts it away** a second after the hand lifts, when the paint
     settles, now and then while it dries, and at once when the tab's hidden,
     reading the textures in one go and packing them a few milliseconds at a
@@ -1278,6 +1306,29 @@ with WebGL 2 and no library.
   - **Nothing takes a painting's place until it's kept** (`Keep.settle()`), and
     everything that reads or writes them goes through `inTurn()`. Two tabs with
     one painting end up with two (`rev`).
+- **Sharing** puts a painting on the leaderboard Worker for anyone with its link
+  (`worker/src/paintings.js`; "Wet Paint's paintings" in `worker/README.md` has
+  the API, the limits and how to take one down). A link opens a copy, as wet as it
+  was, and what's done to one never reaches the other.
+  - `PAINTINGS_URL` is the Worker (empty hides links, and leaves Share only the
+    picture to save), `SHARE_URL` the share Worker, and `ACCOUNTS_URL` the
+    accounts Worker. No query string overrides them: `?painting=<id>`, which is
+    what a link comes to, would come from a stranger.
+  - **Whose a link is:** this browser's, by a random token (`wet-paint:sharer`),
+    or an account's (see Accounts). A browser can have 5 up at once and an account
+    50 (`FEW` and `MANY`), and the Worker does the counting. What a browser has
+    shared goes to the account when it signs in.
+  - **A copy opened from a link** is nobody's until it's touched, like the paint
+    the page starts with: it isn't kept, the address goes on opening it, and Share
+    hands the same link on. Once it's kept, `remember()` takes `?painting=` out of
+    the address. `wet-paint:open` is still the player's own last painting until then.
+  - **A painting that hasn't changed** gets the link it already has
+    (`handyLink()`), so sharing it twice doesn't use up two.
+  - **Making a link doesn't open the share sheet.** Phones only allow that
+    straight after a tap, and the upload comes between, so the button becomes
+    "Share the link" and takes one more.
+  - Tests are `tests/test_wet_paint_sharing.py`, with `tests/fake_paintings.py` for
+    the Worker.
 - **`#debug`** starts with a bare board, or the last painting, and holds the
   scene still. `__paint.step(seconds)` moves it on by that much at once, however
   slow the machine, and `roll()` lets it run by itself. `glob()` puts paint down,
