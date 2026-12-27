@@ -251,11 +251,12 @@ export function keepInStep({ url, game, key, machine, mine, others, mend, box, b
     }
     if (Account.is('in')) {
       return [`<p>This account keeps ${brings} in step on every device you sign in on. ${HOW}</p><p role="status" data-how></p>`
-        + `<p>In case you ever lose your passkey, sign in to ${link('https://tools.michaelwarkentin.com/road-trip-weather', 'Road trip weather')} and save your account’s recovery code. There, it lets you make a new passkey.</p>`,
+        + `<p>${link(`${url}/`, 'Manage your account')} to save a recovery code, in case you ever lose your passkey, and to see everywhere you’re signed in.</p>`,
       button('sign-out', 'Sign out') + button('delete', 'Delete account')];
     }
     return [`<p>An account keeps ${brings} in step on all your devices. It takes a passkey, and no name, email or password. ${HOW}</p>`
-      + '<p>It’s one account for every game here and Road trip weather, so if you have one, sign in. Letterfield then plays as your account’s surveyor on this device, with field notes from both.</p>',
+      + '<p>It’s one account for every game here and Road trip weather, so if you have one, sign in. Letterfield then plays as your account’s surveyor on this device, with field notes from both.</p>'
+      + `<p>Lost your passkey? ${link(`${url}/`, 'Use your recovery code')}.</p>`,
     button('sign-in', Account.is('signing') ? 'Signing in…' : 'Sign in', ' primary') + button('create', Account.is('making') ? 'Creating…' : 'Create an account')];
   }
   let drawn = '', lost = '';   // lost: the button that had the focus, while there's nothing to give it back to

@@ -2,6 +2,7 @@
 
 - Sign in with a passkey. Make an account under Your account, on your page in Surveyors, and signing in on any other device makes you the same surveyor there, with your initials, guilds and field notes, and no code to keep. There's no name, email or password, and it's the same account as Road trip weather's.
 - The same account keeps War and Fogbound in step too. Signing in to any one of the three signs you in to them all on that device.
+- Your account links to a page for looking after it: save a recovery code in case you lose your passkey, add or remove passkeys, and sign out a lost phone.
 - Your account now links to a page about how passkeys work, where you can make a pretend one and try to break in.
 - Recovery codes are gone, now that a passkey does the same with nothing to keep. Linking another device with a code works as before.
 
