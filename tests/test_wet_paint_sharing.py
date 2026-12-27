@@ -316,7 +316,7 @@ def test_a_passkey_makes_room_for_more(page: Page, home, paintings, accounts, er
     page.locator("#accountCard").get_by_role("button", name="Create an account").click()
     expect(html(page)).to_have_attribute("data-account", "in")
     expect(page.locator("#linksTitle")).to_have_text("Your links: 1 of 50")
-    expect(page.locator("#sharerNote")).to_contain_text("so you can have 50 links up at once")
+    expect(page.locator("#sharerNote")).to_contain_text("You can have 50 links up at once")
     expect(page.locator("#sharerTitle")).to_have_text("Your account")
     account = next(iter(accounts.accounts))
     assert paintings.of(account) == [first]  # what this browser had shared came along

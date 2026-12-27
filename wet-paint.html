@@ -3452,7 +3452,7 @@ function nameLinks() {
   setText($('linksTitle'), paintings.length ? `Your links: ${paintings.length} of ${most}` : 'Your links');
   $('linksTitle').hidden = !list.children.length;
   setText($('sharerTitle'), signedIn() ? 'Your account' : 'Share more');
-  setText($('sharerNote'), signedIn() ? `You’re signed in, so you can have ${MANY} links up at once.` : `You can have ${FEW} links up at once. Signed in with a passkey, it’s ${MANY}, and they’re yours on every device.`);
+  setText($('sharerNote'), signedIn() ? `You can have ${MANY} links up at once.` : `You can have ${FEW} links up at once. Signed in with a passkey, it’s ${MANY}, and they’re yours on every device.`);
 }
 function layLinks(answer) {
   shared = answer;
