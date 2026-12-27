@@ -931,7 +931,8 @@ def test_a_newcomer_whose_crowd_is_full_starts_next_door(page: Page, site_url, e
     expect(page.locator("#toast")).to_contain_text("That spot is crowded")
     # Next door, in the emptiest neighbour (2,-2 has people in it), through its nearest edge.
     page.wait_for_function("window.__lf.links.get('3,-3')?.m.is('live')")
-    page.wait_for_function("Math.floor(window.__lf.cam.y) === -2 * 192 - 24")
+    # A flight can end a hair to either side of where it was going (-408.00000000000006), by rounding.
+    page.wait_for_function("Math.abs(window.__lf.cam.y - (-2 * 192 - 24)) < 0.01")
     assert page.evaluate("Math.floor(window.__lf.cam.x / 192)") == 3
     expect(page.locator("#survey")).to_have_attribute("data-state", "live")
     assert fake.sectors.count("3,-2") == 1  # and isn't knocking on the crowded one
