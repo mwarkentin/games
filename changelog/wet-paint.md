@@ -14,3 +14,7 @@
 - Drag the table to look around, pinch or scroll to get closer, and save a
   picture when you like what you've made. It all works from a keyboard too.
 - Saved pictures are JPEGs now, about an eighth of the size, and look the same.
+- Your paintings are kept as you go. Come back to the page and the last one is
+  there as you left it, still wet. My paintings, at the top, has them all: open
+  one, copy it to try something else, delete it, or start a fresh board without
+  losing the one you're on. They're kept in your browser, on that device only.
