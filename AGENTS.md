@@ -146,6 +146,11 @@ utilities; games live here so they get their own origin and their own rules.
   title is longer than 12 characters, add
   `<meta name="apple-mobile-web-app-title" content="...">` with a shorter
   name for the Home Screen.
+- Don't put "share" or "social" in an element's `id` or class. Content
+  blockers' lists hide thousands of such names on every site (`#shareBtn`,
+  `.share-row`), so the button is simply missing for whoever runs one.
+  `tests/test_build.py` checks, and lists the names from before this rule that
+  those lists leave alone.
 - Keep each mode the game can be in (its screens, a save in flight, a
   connection) in an explicit state machine, not in flags (see State
   machines).
@@ -1331,8 +1336,8 @@ with WebGL 2 and no library.
   - **Making a link doesn't open the share sheet.** Phones only allow that
     straight after a tap, and the upload comes between, so the button becomes
     "Share the link" and takes one more.
-  - **No element is named for sharing** (its sheet is `#handout`). Content blockers
-    hide `#shareBtn`, `#sharer` and thousands of names like them on every site.
+  - **No element is named for sharing** (its sheet is `#handout`), since content
+    blockers hide such names (see Rules for every game).
   - Tests are `tests/test_wet_paint_sharing.py`, with `tests/fake_paintings.py` for
     the Worker.
 - **`#debug`** starts with a bare board, or the last painting, and holds the
