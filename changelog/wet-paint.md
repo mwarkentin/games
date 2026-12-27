@@ -23,3 +23,8 @@
   top, lists the links you have up, and you can remove one whenever you like.
   You can have 5 up at once, or 50 signed in with a passkey, on every device
   you sign in on. Saving a picture is in there too.
+- Title your paintings and sign them, with the pen at the top. You write your
+  name on the painting's own corner, with a finger, a mouse or the keyboard, in
+  black, white, red or gold. Wet paint can't smudge it, and your next painting
+  can be signed the same way with one press. Both go with a painting when you
+  share it, and your signature's in the pictures you save.

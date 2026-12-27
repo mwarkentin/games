@@ -1,7 +1,9 @@
-// Names other people see: players in a War room, and leaderboard groups.
-// war.html checks a name this way before it asks for a room, and the Worker
-// (worker/src/war.js for rooms, worker/src/leaderboard.js for groups) has the
-// last word, with this same file.
+// Names other people see: players in a War room, leaderboard groups, and what
+// paintings shared from Wet Paint are called. war.html checks a name this way
+// before it asks for a room, as wet-paint.html does a title before it asks for
+// a link, and the Worker (worker/src/war.js for rooms, worker/src/leaderboard.js
+// for groups, worker/src/paintings.js for paintings) has the last word, with
+// this same file.
 //
 // No DOM: node:test imports it as it is (worker/test/war.test.js).
 
@@ -39,4 +41,16 @@ function nameIsKind(name) {
   });
 }
 
-export { nameIsKind };
+// Whether a title is. A name's words are also read as one, which is too strict for a title: there's a rude word across
+// the two in Night Watch, and another in Rabbit Chase. So each word is on its own here, and only letters spelled out one
+// by one are put together.
+function titleIsKind(title) {
+  const words = [''];
+  for (const word of String(title).split(/[^\p{L}\p{M}\p{N}!]+/u).map((w) => w.replace(/^!+|!+$/g, '')).filter(Boolean)) {
+    if ([...word].length > 1) words.push(word, '');
+    else words[words.length - 1] += word;
+  }
+  return words.every(nameIsKind);
+}
+
+export { nameIsKind, titleIsKind };

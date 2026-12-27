@@ -29,10 +29,20 @@ def form_of(request) -> dict[str, bytes]:
     return {part.get_param("name", header="content-disposition"): part.get_payload(decode=True) for part in parts}
 
 
+def heading_of(paint: bytes) -> dict:
+    """What a packed painting's heading says: its size, its title and signature if it has them, and so on. Nothing, if
+    it isn't one."""
+    try:
+        return json.loads(paint[8 : 8 + int.from_bytes(paint[4:8], "little")])
+    except ValueError:
+        return {}
+
+
 class FakePaintings:
     def __init__(self, accounts: FakeAccounts | None = None, few: int = 5, many: int = 50):
         self.accounts, self.few, self.many = accounts or FakeAccounts(), few, many
-        self.paintings: dict[str, dict] = {}  # id: {"owner", "made", "paint", "picture"}, the oldest first
+        self.paintings: dict[str, dict] = {}  # id: {"owner", "made", "title", "paint", "picture"}, the oldest first
+        self.rude = ""  # a title it turns down, as the Worker does any that isn't kind
         self.calls: list[str] = []  # what each request asked for
         self.status = 0  # answer everything with this instead, if it's set
         self.down = False  # or not at all
@@ -40,7 +50,8 @@ class FakePaintings:
     def add(self, paint: bytes, picture: bytes = b"", owner: str = "someone else") -> str:
         name = "".join(secrets.choice(ALPHABET) for _ in range(12))
         made = int(time.time() * 1000)
-        self.paintings[name] = {"owner": owner, "made": made, "paint": paint, "picture": picture}
+        title = heading_of(paint).get("title", "")
+        self.paintings[name] = {"owner": owner, "made": made, "title": title, "paint": paint, "picture": picture}
         return name
 
     def of(self, owner: str) -> list[str]:
@@ -82,6 +93,8 @@ class FakePaintings:
                 if it["owner"] == token:
                     it["owner"] = owner
         if what == "":
+            if self.rude and heading_of(body["paint"]).get("title") == self.rude:
+                return 422, {"error": "pick a different title, please"}
             if len(self.of(owner)) >= most:
                 return 409, {"error": f"you can have {most} links up at once"}
             made = self.add(body["paint"], body["picture"], owner)
@@ -91,5 +104,6 @@ class FakePaintings:
             del self.paintings[body["id"]]
         else:
             assert what == "mine", what
-        mine = {"paintings": [{"id": n, "made": self.paintings[n]["made"]} for n in self.of(owner)], "most": most}
+        listed = [{"id": n, **{k: self.paintings[n][k] for k in ("made", "title")}} for n in self.of(owner)]
+        mine = {"paintings": listed, "most": most}
         return (200, mine) if what else (201, {"id": made, **mine})

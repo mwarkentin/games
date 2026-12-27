@@ -8,7 +8,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, mock, test } from 'node:test';
 
-import { FEW, MANY, MARK, MOST_PAINT, MOST_PICTURE, PAINTING_ID, readHeading } from '../../js/wet-paint/painting.js';
+import { FEW, INKS, MANY, MARK, MOST_LINES, MOST_PAINT, MOST_PICTURE, MOST_POINTS, MOST_TITLE, PAINTING_ID, isSignature, readHeading, tidyTitle } from '../../js/wet-paint/painting.js';
+import { titleIsKind } from '../../js/war/names.js';
 import { MOST_A_DAY, jpegSize, routePaintings } from '../src/paintings.js';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
@@ -109,7 +110,7 @@ const mine = async (body) => (await ask('mine', body)).paintings.map(({ id }) =>
 test('shares a painting, and hands it to anyone with its id', async () => {
   const paint = painting({}, 300), picture = jpeg();
   const made = await share({ paint, picture });
-  assert.deepEqual([made.status, made.paintings, made.most], [201, [{ id: made.id, made: clock }], FEW]);
+  assert.deepEqual([made.status, made.paintings, made.most], [201, [{ id: made.id, made: clock, title: '' }], FEW]);
   assert.match(made.id, PAINTING_ID);
 
   const theirs = await send('GET', `/${made.id}`, { ip: '198.51.100.9' });
@@ -124,10 +125,34 @@ test('shares a painting, and hands it to anyone with its id', async () => {
   const head = await send('HEAD', `/${made.id}.jpg`, { origin: null });
   assert.deepEqual([head.status, head.headers.get('Content-Length'), head.bytes.length], [200, String(picture.length), 0]);
 
-  assert.deepEqual(await ask('mine', { token: ANN }).then(({ paintings, most }) => ({ paintings, most })), { paintings: [{ id: made.id, made: clock }], most: FEW });
+  assert.deepEqual(await ask('mine', { token: ANN }).then(({ paintings, most }) => ({ paintings, most })), { paintings: [{ id: made.id, made: clock, title: '' }], most: FEW });
   assert.deepEqual(await mine({ token: BOB }), []);
   // The token itself is kept nowhere.
   assert.ok(!JSON.stringify(env.DB.raw.prepare('SELECT * FROM paintings').all()).includes(ANN));
+});
+
+test('a title goes with it, and a signature', async () => {
+  const signature = { ink: 'gold', lines: [[10, 20, 300, 340], [500, 100]] };
+  const paint = painting({ title: 'Night Watch, “after” Rembrandt 🌙', signature });
+  const { id, paintings } = await share({ paint });
+  assert.equal(paintings[0].title, 'Night Watch, “after” Rembrandt 🌙');
+  assert.deepEqual((await ask('mine', { token: ANN })).paintings, paintings);
+  assert.deepEqual((await send('GET', `/${id}`)).bytes, paint);
+  const asked = await send('GET', `/${id}.json`, { origin: null });
+  assert.deepEqual([asked.status, asked.title, asked.headers.get('Cache-Control')], [200, paintings[0].title, 'public, max-age=300']);
+  assert.equal((await send('GET', `/${(await share()).id}.json`)).title, '');
+  await ask('remove', { token: ANN, id });
+  assert.equal((await send('GET', `/${id}.json`)).status, 404);
+});
+
+test('a rude title is turned away, and an ordinary one that hides a rude word isn\'t', async () => {
+  for (const title of ['Fuck', 'Big f u c k', 'Sh!t', 'Oh SHIT!!', 'My dumbass-cat']) {
+    const { status, error } = await share({ paint: painting({ title }) });
+    assert.deepEqual([status, error], [422, 'pick a different title, please'], title);
+  }
+  assert.equal(env.PAINTINGS.files.size, 0);
+  assert.equal(titleIsKind(''), true);
+  for (const title of ['Night Watch', 'The Rabbit Chase', 'Mass, hole', 'I am a b c', 'Hello!!', '夕焼け', 'Été à Sète', '🌈', 'Vase & 3 pears']) assert.equal(titleIsKind(title), true, title);
 });
 
 test('only whoever shared one can take it back', async () => {
@@ -165,7 +190,7 @@ test('a handful without an account, and more with one', async () => {
   // On another device too, which can take one back.
   assert.equal((await ask('remove', { token: 'c'.repeat(32), pass: passFor('ann'), id: ids[0] })).status, 200);
 
-  const add = env.DB.raw.prepare("INSERT INTO paintings SELECT 'X' || value, 'a:who-is-ann', 1, 1 FROM json_each(?)");
+  const add = env.DB.raw.prepare("INSERT INTO paintings (id, owner, made, bytes) SELECT 'X' || value, 'a:who-is-ann', 1, 1 FROM json_each(?)");
   add.run(JSON.stringify(Array.from({ length: MANY - FEW }, (_, i) => i)));
   assert.equal((await share({ pass: passFor('ann') })).status, 409);
 });
@@ -204,6 +229,8 @@ test('takes nothing but a painting and its picture', async () => {
     { paint: null }, { picture: null }, { token: null }, { token: 'short' },
     { paint: new Uint8Array(100) }, { paint: painting('not json') }, { paint: painting('null') }, { paint: painting({ v: 2 }) },
     { paint: painting({ W: 2048, H: 2048 }) }, { paint: painting({ size: [79, 79] }) }, { paint: painting({ ranges: [[0, 1]] }) }, { paint: painting({ ranges: 7 }) },
+    { paint: painting({ title: 7 }) }, { paint: painting({ title: ' Sunset' }) }, { paint: painting({ title: 'x'.repeat(MOST_TITLE + 1) }) },
+    { paint: painting({ title: 'Sun\nset' }) }, { paint: painting({ signature: null }) }, { paint: painting({ signature: { ink: 'black', lines: [] } }) },
     { picture: jpeg(1200, 631) }, { picture: jpeg(630, 1200) }, { picture: painting() },
     { picture: new TextEncoder().encode('<svg onload="alert(1)">') },
   ];
@@ -223,7 +250,7 @@ test('answers only our own pages, and only what it knows', async () => {
   assert.equal((await ask('mine', { token: ANN }, { origin: 'https://evil.example' })).status, 403);
   assert.equal((await send('GET', '/mine')).status, 405);
   assert.equal((await send('POST', '/ABCDEFGHJKMN', { body: '{}' })).status, 405);
-  for (const path of ['/ABCDEFGHJKMN', '/abcdefghjkmn', '/ABCDEFGHJKMN.paint', '/ABCDEFGHJKMN.jpg.jpg', '/constructor', '/../scores']) {
+  for (const path of ['/ABCDEFGHJKMN', '/abcdefghjkmn', '/ABCDEFGHJKMN.paint', '/ABCDEFGHJKMN.jpg.jpg', '/ABCDEFGHJKMN.json', '/constructor', '/../scores']) {
     assert.ok([404, undefined].includes((await send('GET', path).catch(() => ({}))).status), path);
   }
   assert.equal((await ask('constructor', {})).status, 404);
@@ -241,7 +268,7 @@ test('slows down an address, and stops for the day when everyone has shared a lo
   clock += HOUR + 1;
   assert.equal((await share({ token: ANN })).status, 201);
 
-  env.DB.raw.prepare("INSERT INTO paintings SELECT 'X' || value, 'b:x' || value, ?, 1 FROM json_each(?)").run(clock, JSON.stringify(Array.from({ length: MOST_A_DAY }, (_, i) => i)));
+  env.DB.raw.prepare("INSERT INTO paintings (id, owner, made, bytes) SELECT 'X' || value, 'b:x' || value, ?, 1 FROM json_each(?)").run(clock, JSON.stringify(Array.from({ length: MOST_A_DAY }, (_, i) => i)));
   assert.equal((await share({ token: ANN })).status, 503);
   clock += 25 * HOUR;
   assert.equal((await share({ token: ANN })).status, 201);
@@ -266,4 +293,33 @@ test('reads a heading and a JPEG for what they are', () => {
   assert.ok(readHeading(wide.subarray(9)));
   assert.deepEqual(jpegSize(jpeg(640, 480)), [640, 480]);
   for (const bytes of [[], [0xff], [0xff, 0xd8], [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]) assert.equal(jpegSize(new Uint8Array(bytes)), null);
+});
+
+test('tidies a title', () => {
+  for (const [text, title] of [
+    ['  Sun \n\t set ', 'Sun set'], ['', ''], ['\u202egnp.exe\u2066', 'gnp.exe'], ['a\u0000b', 'a b'], ['Cafe\u0301', 'Café'],
+    ['👩‍👩‍👧 at home', '👩‍👩‍👧 at home'], [`${'x'.repeat(MOST_TITLE - 1)} yes`, 'x'.repeat(MOST_TITLE - 1)], ['🌈'.repeat(50), '🌈'.repeat(MOST_TITLE)],
+  ]) {
+    assert.equal(tidyTitle(text), title);
+    assert.equal(tidyTitle(title), title); // or what's kept couldn't be opened
+  }
+});
+
+test('knows a signature, and there\'s always room for one', () => {
+  const lines = [[0, 0, 900, 360], [7, 7]];
+  assert.ok(INKS.every((ink) => isSignature({ ink, lines })));
+  for (const bad of [
+    undefined, 'Ann', {}, { ink: 'black' }, { lines }, { ink: 'plaid', lines }, { ink: 'black', lines: 'x' }, { ink: 'black', lines: [[]] },
+    { ink: 'black', lines: [[1]] }, { ink: 'black', lines: [[1, 2, 3]] }, { ink: 'black', lines: [[901, 0]] }, { ink: 'black', lines: [[0, 361]] },
+    { ink: 'black', lines: [[-1, 0]] }, { ink: 'black', lines: [[1.5, 0]] }, { ink: 'black', lines: [['1', 0]] },
+    { ink: 'black', lines: Array(MOST_LINES + 1).fill([1, 1]) }, { ink: 'black', lines: [Array((MOST_POINTS + 1) * 2).fill(1)] },
+  ]) assert.ok(!isSignature(bad), JSON.stringify(bad)?.slice(0, 60));
+  // The longest there can be, with the longest title and ranges, is still a heading that can be read.
+  const most = {
+    title: '"'.repeat(MOST_TITLE), ranges: Array(24).fill([-1.2345678901234566e-7, 1234.5678901234567]),
+    signature: { ink: 'black', lines: [...Array(MOST_LINES - 1).fill([888, 333]), Array(MOST_POINTS - MOST_LINES + 1).fill([888, 333]).flat()] },
+  };
+  assert.ok(isSignature(most.signature));
+  assert.equal(readHeading(painting(most)).it.signature.lines.length, MOST_LINES);
+  assert.ok(readHeading(painting({ ...most, title: '🌈'.repeat(MOST_TITLE) })));
 });

@@ -6,7 +6,8 @@
 //       and a 1200×630 JPEG of it, for link previews.
 //   GET  /v1/paintings/<id>     the packed painting
 //   GET  /v1/paintings/<id>.jpg its picture
-//   POST /v1/paintings/mine     {token, pass}     → {paintings: [{id, made}], most}
+//   GET  /v1/paintings/<id>.json what it's called → {title}, empty if it has none
+//   POST /v1/paintings/mine     {token, pass}     → {paintings: [{id, made, title}], most}
 //   POST /v1/paintings/remove   {token, pass, id} → {paintings, most}
 //   POST /v1/paintings/forget   {pass}            → {}   all an account has shared
 //
@@ -21,6 +22,7 @@
 // nobody can guess an id.
 
 import { FEW, MANY, MOST_PAINT, MOST_PICTURE, PAINTING_ID, PICTURE, readHeading } from '../../js/wet-paint/painting.js';
+import { titleIsKind } from '../../js/war/names.js';
 import { HttpError, answered, corsHeaders, hashIp, hex, json, mustPost, randomCode, rateLimit, readBody } from './leaderboard.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -92,8 +94,11 @@ async function share(request, env, now) {
   };
   const paint = await read('paint'), picture = await read('picture');
   if (paint.length > MOST_PAINT || picture.length > MOST_PICTURE) throw new HttpError(413, 'that painting is too big to share');
-  if (!readHeading(paint)) throw new HttpError(400, 'that isn\'t a painting');
+  const heading = readHeading(paint);
+  if (!heading) throw new HttpError(400, 'that isn\'t a painting');
   if (String(jpegSize(picture)) !== String(PICTURE)) throw new HttpError(400, 'that isn\'t a picture of one');
+  const { title = '' } = heading.it;
+  if (!titleIsKind(title)) throw new HttpError(422, 'pick a different title, please');
 
   const db = env.DB;
   await rateLimit(db, 'painting', await hashIp(request, env.IP_SALT), now);
@@ -106,8 +111,8 @@ async function share(request, env, now) {
   const id = randomCode(12);
   // One statement counts and takes the place, so two sent at once can't both have the last one.
   const took = await db
-    .prepare('INSERT INTO paintings (id, owner, made, bytes) SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM paintings WHERE owner = ?2) < ?5 RETURNING id')
-    .bind(id, owner, now, paint.length + picture.length, most)
+    .prepare('INSERT INTO paintings (id, owner, made, bytes, title) SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM paintings WHERE owner = ?2) < ?6 RETURNING id')
+    .bind(id, owner, now, paint.length + picture.length, title, most)
     .first('id');
   if (!took) throw new HttpError(409, `you can have ${most} links up at once`);
   try {
@@ -123,6 +128,14 @@ async function share(request, env, now) {
   return { id, ...await listOf(env, { owner, most }) };
 }
 
+const SHOWN = { 'Cache-Control': 'public, max-age=300' };
+// What one's called, for link previews (share/src/app.js).
+async function called(env, id, cors) {
+  const row = await env.DB.prepare('SELECT title FROM paintings WHERE id = ?').bind(id).first();
+  if (!row) throw new HttpError(404, 'no such painting');
+  return json({ title: row.title }, 200, { ...cors, ...SHOWN });
+}
+
 // The paint or the picture. The row says whether the link still works, so
 // taking that away is enough to stop it, give or take what a browser has kept.
 async function show(request, env, id, name, cors) {
@@ -132,7 +145,7 @@ async function show(request, env, id, name, cors) {
   if (!object) throw new HttpError(404, 'no such painting');
   return new Response(request.method === 'HEAD' ? null : object.body, {
     headers: {
-      ...cors, 'Content-Type': contentType, 'Content-Length': String(object.size), 'Cache-Control': 'public, max-age=300',
+      ...cors, 'Content-Type': contentType, 'Content-Length': String(object.size), ...SHOWN,
       // It's a stranger's file, so it's never anything but what it says here.
       'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'default-src \'none\'; sandbox',
     },
@@ -141,8 +154,8 @@ async function show(request, env, id, name, cors) {
 
 // Every answer to someone about their own has them all, the newest first.
 async function listOf(env, { owner, most }) {
-  const { results } = await env.DB.prepare('SELECT id, made FROM paintings WHERE owner = ? ORDER BY made DESC, id').bind(owner).all();
-  return { paintings: results.map(({ id, made }) => ({ id, made })), most };
+  const { results } = await env.DB.prepare('SELECT id, made, title FROM paintings WHERE owner = ? ORDER BY made DESC, id').bind(owner).all();
+  return { paintings: results.map(({ id, made, title }) => ({ id, made, title })), most };
 }
 const mine = async (request, env, body) => listOf(env, await ownerOf(request, env, body));
 
@@ -183,9 +196,9 @@ export function routePaintings(request, env, now = Date.now()) {
       return json(await share(request, env, now), 201, cors);
     }
     const [id, end] = what.split('.');
-    if (PAINTING_ID.test(id) && (end === undefined || end === 'jpg')) {
+    if (PAINTING_ID.test(id) && [undefined, 'jpg', 'json'].includes(end)) {
       if (!['GET', 'HEAD'].includes(request.method)) throw new HttpError(405, 'method not allowed');
-      return show(request, env, id, end ? 'picture' : 'paint', cors);
+      return end === 'json' ? called(env, id, cors) : show(request, env, id, end ? 'picture' : 'paint', cors);
     }
     if (!Object.hasOwn(ASKS, what)) throw new HttpError(404, 'not found');
     mustPost(request, cors);

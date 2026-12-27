@@ -18,8 +18,9 @@
 //                        hunt.js); it sends people on to Fogbound
 //   GET /p/<id>          a page for a painting shared from Wet Paint; it sends
 //                        people on to a copy of it. Its picture is the one the
-//                        game made, from the leaderboard Worker
-//                        (worker/src/paintings.js), so nothing's drawn here
+//                        game made, and its title what they called it, both
+//                        from the leaderboard Worker (worker/src/paintings.js),
+//                        so nothing's drawn here
 //
 // <slug> is the game's own fragment, f-<word>-<x>-<y>-<d>. Only words really
 // on the map are drawn. Everyone, bot or person, gets the same page: link
@@ -36,7 +37,7 @@ import { logPaths, nameOf, pagePath, parseView, summarize, viewSvg } from './vie
 import { badgeSvg, parseBadge } from './badge.js';
 import { CORE } from '../../worker/src/achievements.js';
 import { HUNT_PATH, huntSvg, openWater, parseHunt, shotCount } from './hunt.js';
-import { PAINTING_ID } from '../../js/wet-paint/painting.js';
+import { PAINTING_ID, tidyTitle } from '../../js/wet-paint/painting.js';
 
 export const DEFAULT_SITE = 'https://games.michaelwarkentin.com';
 export const PATH = /^\/f\/(d\/)?([a-z0-9-]{1,48}?)(\.png)?$/;
@@ -82,7 +83,7 @@ export async function handle(request, env, ctx, render) {
     }
     return cached(url.origin + url.pathname, ctx, () => huntPage(env, h, url));
   }
-  if (url.pathname.startsWith('/p/')) return paintingPage(env, url.pathname.slice('/p/'.length), url);
+  if (url.pathname.startsWith('/p/')) return cached(url.origin + url.pathname, ctx, () => paintingPage(env, url.pathname.slice('/p/'.length), url));
   const m = PATH.exec(url.pathname);
   if (!m) return new Response('not found', { status: 404 });
   const dark = !!m[1], slug = m[2], e = parseFind(slug);
@@ -407,9 +408,17 @@ async function huntImage(request, env, render, h) {
 
 // ---------- Wet Paint's paintings ----------
 
-// Nothing here knows whether a painting is still shared: if it isn't, its
+// What a painting's called, from the leaderboard Worker, or nothing if it has
+// no title or that can't be had in time.
+async function titleOf(env, id) {
+  const answer = await ask(() => fetch(`${api(env)}/v1/paintings/${id}.json`));
+  const title = answer?.status === 200 ? (await answer.json().catch(() => null))?.title : '';
+  return typeof title === 'string' ? tidyTitle(title) : '';
+}
+
+// Nothing here minds whether a painting is still shared: if it isn't, its
 // picture is a 404, so a preview has none, and the game says it's gone.
-function paintingPage(env, id, url) {
+async function paintingPage(env, id, url) {
   const self = url.origin + url.pathname;
   // Not a painting's code (mistyped, or cut short): the game's own card, and the game.
   if (!PAINTING_ID.test(id)) {
@@ -419,9 +428,11 @@ function paintingPage(env, id, url) {
       self, target: `${site(env)}/wet-paint`, linkText: 'Open Wet Paint',
     });
   }
+  const title = await titleOf(env, id);
+  const on = 'Open a copy of it to carry on with. The one it came from stays as it is.';
   return htmlPage({
-    title: 'A painting, still wet · Wet Paint', description: 'Open a copy of it to carry on with. The one it came from stays as it is.',
-    image: `${api(env)}/v1/paintings/${id}.jpg`, alt: 'A painting made in Wet Paint, seen from above', png: false,
+    title: `${title || 'A painting, still wet'} · Wet Paint`, description: title ? `A painting, still wet. ${on}` : on,
+    image: `${api(env)}/v1/paintings/${id}.jpg`, alt: `${title ? `“${title}”, a` : 'A'} painting made in Wet Paint, seen from above`, png: false,
     self, target: `${site(env)}/wet-paint?painting=${id}`, linkText: 'Open a copy of it in Wet Paint',
   });
 }

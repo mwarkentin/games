@@ -7,6 +7,10 @@
 name = "games-share"
 main = "src/index.js"
 compatibility_date = "2026-10-01"
+# As in worker/wrangler.toml: without it, a Preview's fetch() of the leaderboard's
+# Preview, on the same workers.dev subdomain, fails with error 1042. It asks there
+# what a painting is called (src/app.js).
+compatibility_flags = ["global_fetch_strictly_public"]
 
 # The fonts go in as data (index.js imports them); the wasm is compiled.
 [[rules]]
@@ -30,7 +34,7 @@ SITE_URL = "https://games.michaelwarkentin.com"
 # shares the page's cached answers rather than keeping its own.
 LOG_URL = "https://api.games.michaelwarkentin.com"
 # Where a shared painting's picture is: the leaderboard Worker, for whoever
-# fetches it to show the preview.
+# fetches it to show the preview. This Worker asks it for the title too.
 API_URL = "https://api.games.michaelwarkentin.com"
 
 # Cards of charted words, drawn once and kept: m<map>/<theme>/<slug>/<state>.png.

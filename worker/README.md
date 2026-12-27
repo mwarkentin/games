@@ -156,13 +156,15 @@ opens a copy of it, still wet, for whoever has it.
 ```
 POST /v1/paintings            a form: token, pass, paint (the packed painting)
                               and picture (a 1200×630 JPEG, for link previews)
-  → 201 {"id": "<12 characters>", "paintings": [{"id", "made"}], "most": 5}
+  → 201 {"id": "<12 characters>", "paintings": [{"id", "made", "title"}], "most": 5}
   → 401 the pass isn't good: sign in again
   → 409 as many links up as they can have
   → 400, 411, 413 not a painting, or too big   429 more than 12 an hour
+  → 422 pick a different title
   → 503 the accounts Worker can't be reached, or 500 have been shared today
 GET  /v1/paintings/<id>       the packed painting      404 once it's gone
 GET  /v1/paintings/<id>.jpg   its picture
+GET  /v1/paintings/<id>.json  {"title"}, empty if it has none
 POST /v1/paintings/mine       {"token", "pass"}       → {"paintings", "most"}
 POST /v1/paintings/remove     {"token", "pass", "id"} → {"paintings", "most"}
 POST /v1/paintings/forget     {"pass"} → {}   everything an account has shared
@@ -183,6 +185,11 @@ POST /v1/paintings/forget     {"pass"} → {}   everything an account has shared
   painting's heading, and a JPEG of just that size, and hands each back as nothing
   else, never as a page. It can't tell what a painting is of, nor that the picture
   is of it, so see Moderation for taking one down.
+- **Titles and signatures** are in the packed painting's heading (`readHeading()`
+  in `js/wet-paint/painting.js` checks them). A title is copied to the row, for
+  the lists and link previews, and goes through the word filter War's players do
+  (`titleIsKind()` in `js/war/names.js`), a word at a time, so "Night Watch" is
+  fine. A signature is a drawing, like the painting, so no filter reads it.
 - **Links are unlisted.** An id is twelve random characters, and nothing lists
   anyone's but their own.
 - **Deleting an account** takes its paintings down first: the accounts Worker
@@ -584,7 +591,7 @@ npx wrangler@4.151.0 r2 object delete games-paintings/<id>.jpg --remote
 ```
 
 To see the newest, or everything the same person has shared, ask the table:
-`SELECT id, datetime(made / 1000, 'unixepoch'), bytes, owner FROM paintings ORDER BY made DESC LIMIT 20`.
+`SELECT id, title, datetime(made / 1000, 'unixepoch'), bytes, owner FROM paintings ORDER BY made DESC LIMIT 20`.
 A picture is at `https://api.games.michaelwarkentin.com/v1/paintings/<id>.jpg`.
 
 To add a word to the initials blocklist, edit `BLOCKED_INITIALS` in

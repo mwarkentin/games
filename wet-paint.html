@@ -60,15 +60,16 @@ html[data-over="board"]:is([data-tool="tip"], [data-tool="dropper"]) #view { cur
 html[data-over="board"][data-tool="dropper"] #view { cursor: crosshair; }
 html[data-hand="looking"] #view { cursor: grabbing; }
 
-/* an enamel sign, and what goes with it */
-#top { position: fixed; z-index: 2; top: calc(var(--top) + 10px); left: calc(var(--left) + 10px); right: calc(var(--right) + 10px); display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
-#top h1 { margin: 0; padding: 5px 11px 3px; border-radius: 9px; border: 3px solid var(--rim); background: var(--enamel); color: var(--rim); font: 800 27px/1 var(--cond); text-transform: uppercase; white-space: nowrap; }
-#acts { display: flex; gap: 6px; pointer-events: auto; }
+/* An enamel sign, and what goes with it. The sign is on two lines until the
+   bar has room for one (below), counting whatever a notch takes. */
+#top { container-type: inline-size; position: fixed; z-index: 2; top: calc(var(--top) + 10px); left: calc(var(--left) + 10px); right: calc(var(--right) + 10px); display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
+#top h1 { flex: none; width: min-content; margin: 0; padding: 4px 7px 1px; border-radius: 9px; border: 3px solid var(--rim); background: var(--enamel); color: var(--rim); font: 800 18px/.92 var(--cond); text-transform: uppercase; }
+#acts { display: flex; gap: 3px; margin-left: auto; pointer-events: auto; }
 #acts button { width: 44px; height: 44px; border-radius: 50%; background: var(--enamel); display: grid; place-items: center; }
 #acts button:disabled { color: var(--quiet); opacity: .62; cursor: default; }
 #acts svg { width: 23px; height: 23px; }
 #soundBtn[aria-pressed="false"] .waves, #soundBtn[aria-pressed="true"] .cross { display: none; }
-#hint { position: fixed; z-index: 2; left: 50%; transform: translateX(-50%); bottom: calc(var(--tray-top, 260px) + 12px); width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 9px; background: var(--rim); color: var(--on-rim); font-weight: 700; font-size: 15px; line-height: 1.3; text-align: center; transition: opacity .4s; pointer-events: none; }
+#hint { position: fixed; z-index: 2; left: 50%; transform: translateX(-50%); bottom: calc(var(--tray-top, 260px) + 12px); width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 9px; background: var(--rim); color: var(--on-rim); font-weight: 700; font-size: 15px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; transition: opacity .4s; pointer-events: none; }
 #hint.off { opacity: 0; }
 #oops { position: fixed; z-index: 3; left: 16px; right: 16px; top: 24%; max-width: 440px; margin: 0 auto; padding: 20px 18px 14px; border-radius: 14px; border: 4px solid var(--rim); background: var(--enamel); text-align: center; }
 #oops p { margin: 0 0 12px; }
@@ -117,7 +118,7 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
   #hands button { height: 58px; font-size: 17px; }
   #hands svg { width: 28px; height: 28px; }
   #top { top: 14px; left: 14px; right: 344px; }
-  #top h1 { font-size: 40px; padding: 7px 14px 5px; border-width: 4px; border-radius: 12px; }
+  #top h1 { width: auto; font-size: 40px; line-height: 1; padding: 7px 14px 5px; border-width: 4px; border-radius: 12px; white-space: nowrap; }
   #hint { bottom: 20px; left: calc(50% - 165px); max-width: 480px; }
 }
 @media (min-width: 900px) and (min-height: 560px) and (max-height: 720px) {
@@ -138,25 +139,66 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
 @media (max-height: 640px) and (max-width: 559px) {
   #says { display: none; }
 }
-/* where the sign and its buttons are short of room, it goes on two lines */
-@media (max-width: 359px), (max-height: 559px) and (max-width: 740px) {
-  #top h1 { width: min-content; padding: 4px 7px 1px; font-size: 18px; line-height: .92; white-space: normal; }
-  #acts { gap: 3px; }
+/* the sign on one line where it fits beside its buttons, and out of sight where not even two lines do */
+@container (min-width: 432px) {
+  #top h1 { width: auto; white-space: nowrap; }
+  #acts { gap: 6px; }
+}
+@media (max-width: 899px), (max-height: 559px) {
+  @container (min-width: 432px) {
+    #top h1 { padding: 5px 11px 3px; font-size: 27px; line-height: 1; }
+  }
+}
+@container (max-width: 345px) {
+  #acts { gap: 2px; }
+}
+@container (max-width: 334px) {
+  #top h1 { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 }
 
-/* the sheets: your paintings, sharing one, and about the paints */
+/* the sheets: a painting's title and signature, your paintings, sharing one, and about the paints */
 .sheet { width: min(560px, calc(100% - 24px)); max-height: calc(100% - 40px); padding: 0; border: 4px solid var(--rim); border-radius: 18px; background: var(--enamel); color: var(--ink); overscroll-behavior: contain; }
 .sheet::backdrop { background: rgba(10, 14, 24, .5); }
 .sheet > div { padding: 18px 18px 14px; }
 .sheet header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sheet header .go { flex: none; }
-.sheet h2 { margin: 0; font: 800 30px/1 var(--cond); color: var(--rim); }
+.sheet h2 { margin: 0; font: 800 30px/1 var(--cond); color: var(--rim); overflow-wrap: anywhere; }
 .sheet h3 { margin: 18px 0 2px; font: 800 23px/1.1 var(--cond); }
 .sheet p { margin: 0 0 6px; }
 #about > div { -webkit-user-select: text; user-select: text; }
 #about dl { margin: 6px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
 #about dt { font-size: 14px; line-height: 1.2; color: var(--quiet); }
 #about dd { grid-row: 2; margin: 0; font: 700 20px/1.15 var(--cond); }
+#titleIn { display: block; width: 100%; height: 50px; margin-top: 6px; padding: 0 12px; border: 2px solid var(--quiet); border-radius: 10px; background: var(--well); color: inherit; font: 700 23px/1 var(--cond); -webkit-user-select: text; user-select: text; }
+#titleIn::placeholder { color: var(--quiet); opacity: 1; }
+#pad { display: block; width: 100%; aspect-ratio: 5 / 2; margin: 8px 0 10px; border-radius: 8px; box-shadow: 0 0 0 2px var(--quiet); touch-action: none; cursor: crosshair; }
+#inks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#inks button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; border-radius: 10px; font: 700 19px/1 var(--cond); }
+#inks i { flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--quiet); }
+#inks button[aria-pressed="true"] { background: var(--rim); color: var(--on-rim); }
+#signBtn { background: var(--well); }
+#signBtn[aria-disabled="true"] { opacity: .62; cursor: default; }
+#plate .note { margin-top: 12px; }
+@media (max-width: 559px) {
+  #plateSays { min-height: 2.7em; }
+}
+@media (max-width: 359px) {
+  #inks button { flex-direction: column; min-height: 54px; gap: 4px; }
+}
+/* on a phone on its side, the corner goes beside the rest, so it's all in view to sign */
+@media (max-height: 559px) and (min-width: 560px) {
+  #plate { width: min(760px, calc(100% - 24px)); max-height: calc(100% - 12px); }
+  #plate > div { display: grid; grid-template-columns: 2fr 3fr; grid-template-rows: auto auto 50px 104px auto auto; column-gap: 18px; padding-top: 12px; }
+  #plate :is(header, .note) { grid-column: 1 / 3; }
+  #plate h3 { margin: 6px 0 4px; }
+  #plate :is(input, canvas, #signBtn) { margin: 0; }
+  #padTitle, #plateSays, #pad { grid-column: 2; }
+  #padTitle { grid-row: 2; }
+  #plateSays { grid-row: 3; min-height: 0; margin: 0; align-self: center; line-height: 1.3; }
+  #pad { grid-row: 4 / 6; align-self: center; }
+  #inks { grid-row: 4; grid-template-columns: 1fr 1fr; margin: 6px 0; gap: 4px; }
+  #signBtn { grid-row: 5; min-height: 46px; }
+}
 #rack { width: min(740px, calc(100% - 24px)); }
 #boards { display: flex; gap: 8px; margin: 8px 0 4px; }
 #boards button { flex: 1; min-height: 52px; border-radius: 10px; border: 2px solid var(--quiet); font: 700 20px/1 var(--cond); }
@@ -164,17 +206,19 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
 .wall:empty { display: none; }
 .wall li { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; }
 .wall button { min-height: 44px; border-radius: 9px; background: var(--well); font: 700 18px/1 var(--cond); }
-.wall [data-do="open"], .wall :is(img, i, span) { grid-column: 1 / 3; }
+.wall [data-do="open"], .wall :is(img, i, span, small) { grid-column: 1 / 3; }
 .wall [data-do="open"] { display: grid; gap: 6px; border-radius: 12px; background: none; }
 .wall :is(img, i) { display: block; width: 100%; aspect-ratio: 1; padding: 7px; border-radius: 12px; border: 3px solid transparent; background: var(--well); object-fit: contain; }
 .wall [data-here="true"] img { border-color: var(--rim); }
-.wall i { margin-bottom: 71px; animation: wait 1.6s ease-in-out infinite; }
-.wall span { font: 700 19px/1.1 var(--cond); }
+.wall i { margin-bottom: 94px; animation: wait 1.6s ease-in-out infinite; }
+.wall span { font: 700 20px/23px var(--cond); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall [data-untitled="true"] { color: var(--quiet); }
+.wall small { margin-top: -4px; font: 500 14.5px/17px "Sofia Sans", "Helvetica Neue", Arial, sans-serif; color: var(--quiet); }
 .wall [data-sure="true"] { background: var(--focus); color: var(--enamel); }
 #links { grid-template-columns: repeat(auto-fill, minmax(min(236px, 100%), 1fr)); gap: 12px; }
-#links li { grid-template: auto auto / 80px 1fr 1fr; gap: 3px 8px; }
-#links :is(img, i) { grid-area: 1 / 1 / 3 / 2; height: 80px; margin: 0; padding: 0; border: 0; object-fit: cover; }
-#links span { grid-column: 2 / 4; align-self: center; }
+#links li { grid-template: auto auto auto / 80px 1fr 1fr; gap: 0 8px; }
+#links :is(img, i) { grid-area: 1 / 1 / 4 / 2; height: 88px; margin: 0; padding: 0; border: 0; object-fit: cover; }
+#links :is(span, small) { grid-column: 2 / 4; margin: 0; }
 .sheet .says { min-height: 1.35em; margin-top: 14px; font-weight: 700; }
 .sheet .note { font-size: 14.5px; line-height: 1.35; color: var(--quiet); }
 /* too quick to notice, most times */
@@ -204,6 +248,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
   <h1>Wet Paint</h1>
   <div id="acts">
     <button id="undoBtn" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5L4 9.5 8.5 14"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+    <button id="plateBtn" aria-label="Title and sign it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3.5l4 4-9 9-5 1 1-5z"/><path d="M4 21.5c2.500-1.500 3.800-1.500 4.500-.5s1.800 1 3 0 2.300-1 3 0 2.500 1 5.500 0"/></svg></button>
     <button id="rackBtn" aria-label="My paintings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5h11v11"/><path d="M4.5 8.5h11v11h-11z"/><path d="M4.5 17l3.2-3.2 2.6 2.6 1.9-1.9 3.3 3.3"/></svg></button>
     <button id="handoutBtn" aria-label="Share, or save a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3.8M7.8 7.8L12 3.6l4.2 4.2"/><path d="M8 11H5.5v9h13v-9H16"/></svg></button>
     <button id="soundBtn" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
@@ -222,6 +267,20 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
   <div id="pots" role="group" aria-label="Colours: press one to drop a glob, or drag it onto the board"></div>
   <div id="hands" role="group" aria-label="Tools"></div>
 </section>
+
+<dialog id="plate" class="sheet" aria-labelledby="plateTitle">
+  <div>
+    <header><h2 id="plateTitle">Title and sign it</h2><button id="plateShut" class="go">Done</button></header>
+    <h3><label for="titleIn">Title</label></h3>
+    <input id="titleIn" type="text" placeholder="Untitled" autocomplete="off" enterkeyhint="done">
+    <h3 id="padTitle">Signature</h3>
+    <p id="plateSays" role="status"></p>
+    <canvas id="pad" tabindex="0" aria-label="The bottom right corner of the painting, to sign. With a keyboard: the arrows move the pen, and holding space writes."></canvas>
+    <div id="inks" role="group" aria-label="What it’s written in"></div>
+    <button id="signBtn" class="wide">Clear</button>
+    <p class="note">The paint can’t smudge a signature, however wet it is. It’s in any picture you save, and it and the title go with a link.</p>
+  </div>
+</dialog>
 
 <dialog id="rack" class="sheet" aria-labelledby="rackTitle">
   <div>
@@ -263,7 +322,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
     <h3>Colour</h3>
     <p>Every colour is real pigments, and each one soaks up its own part of the rainbow. That’s why yellow and blue make green here, as they do in a tube, and not the grey a screen would make of them. Keep a colour you’ve mixed with the dropper beside the pots, and it says what’s in it.</p>
     <h3>Your paintings</h3>
-    <p>What you paint is kept as you go, and it’s the paint that’s kept, so it’s still wet when you come back. My paintings, at the top, has them all, and it’s where to start a fresh board. None of them leave this device unless you share one: a link you get from Share keeps a copy on this site’s server, for anyone who has the link, until you remove it.</p>
+    <p>What you paint is kept as you go, and it’s the paint that’s kept, so it’s still wet when you come back. My paintings, at the top, has them all, and it’s where to start a fresh board. The pen up there gives one a title, and signs it. None of them leave this device unless you share one: a link you get from Share keeps a copy on this site’s server, for anyone who has the link, until you remove it.</p>
     <div id="keys"><h3>Keys</h3>
     <p><kbd>arrows</kbd> move your finger, <kbd>space</kbd> presses it down for as long as you hold it. <kbd>shift</kbd> and the arrows look around, <kbd>+</kbd> and <kbd>−</kbd> zoom, <kbd>0</kbd> goes back. <kbd>1</kbd> to <kbd>7</kbd> pick a tool, and <kbd>Z</kbd> undoes.</p></div>
     <p id="feedback">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
@@ -272,7 +331,10 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
 
 <script type="module">
 // What a packed painting is, which the Workers that keep shared ones go by too (see "Modules" in AGENTS.md).
-import { FEW, MANY, MARK, MOST_PAINT, MOST_PICTURE, PAINTING_ID, PICTURE, TEXTURES, readHeading } from './js/wet-paint/painting.js';
+import {
+  CORNER, FEW, INKS, INSET, MANY, MARK, MOST_LINES, MOST_PAINT, MOST_PICTURE, MOST_POINTS, MOST_TITLE, PAINTING_ID, PICTURE, TEXTURES, isSignature, readHeading, tidyTitle,
+} from './js/wet-paint/painting.js';
+import { titleIsKind } from './js/war/names.js';
 import { passkeys, readAccount } from './js/account/passkeys.js';
 import { keepInStep } from './js/account/sync.js';
 
@@ -286,7 +348,7 @@ import { keepInStep } from './js/account/sync.js';
  *   THE ROOM         how it's lit and drawn
  *   SOUND            made from filtered noise
  *   CONTROLS
- *   PAINTINGS        keeping them, switching between them, and sharing them
+ *   PAINTINGS        keeping them, switching between them, titling and signing them, and sharing them
  *   MAIN LOOP
  */
 
@@ -1080,9 +1142,11 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
     const [uP0, uP1, uV0 = uP0, uV1 = uP1] = from.t;
     fill(how, to, { uP0, uP1, uV0, uV1 });
   },
-  keep() {
+  // mark: a title and signature that go with it, if undoing this should bring those back too.
+  keep(mark = null) {
     const old = this.past.pop();
     if (!old) return;
+    old.mark = mark;
     this.copy(this.wet[0], old.wet);
     this.copy(this.dry[0], old.dry);
     old.kept = true;
@@ -1097,7 +1161,7 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
     return Boolean(this.past?.[0]?.kept);
   },
   undo() {
-    if (!this.canUndo()) return;
+    if (!this.canUndo()) return null;
     const last = this.past.shift();
     this.copy(last.wet, this.wet[0]);
     this.copy(last.dry, this.dry[0]);
@@ -1108,6 +1172,7 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
     this.bare = last.bare;
     this.alive = Math.min(3, this.drying);
     this.touch();
+    return last.mark;
   },
 
   /* ---- boxes, in cells ---- */
@@ -1370,7 +1435,7 @@ void main() {
   gl_Position = uSee * vec4(uLean * vAt + uMid, 1.);
 }`,
   BOARD: `in vec2 vUv; in vec3 vAt; in float vSide; in float vTop; out vec4 o; ${PAINT_GLSL} ${ROOM_GLSL}
-uniform sampler2D uC, uL, uR; uniform vec3 uEye; uniform vec2 uSize; uniform vec4 uGlobs[4], uRing;
+uniform sampler2D uC, uL, uR, uInk; uniform vec3 uEye; uniform vec2 uSize; uniform vec4 uGlobs[4], uRing, uCorner, uPen;
 // A cubic B-spline through the grid's points, so the edge of a glob is a curve and not the stairs it's stored as.
 vec4 curved(sampler2D s, vec2 uv) {
   vec2 size = vec2(textureSize(s, 0)), x = uv * size - .5, f = fract(x), g = 1. - f;
@@ -1393,6 +1458,10 @@ void main() {
   }
   vec3 n = normalize(vec3(-r.xy, 1.));
   float metal = l.y, rough = l.x;
+  // the signature lies over whatever's there, wet or dry, so nothing smudges it
+  vec2 at = (vAt.xy - uCorner.xy) / uCorner.zw;
+  float ink = texture(uInk, at).r * float(at == clamp(at, 0., 1.));
+  c.rgb = mix(c.rgb, uPen.rgb, ink); metal = mix(metal, uPen.a, ink); rough = mix(rough, .32, ink);
   if (metal > .01) { // flakes of mica, each lying its own way
     vec2 f = floor(vAt.xy * 24.);
     n = normalize(n + (vec3(hash(f), hash(f + 31.), .5) - .5) * .5 * metal);
@@ -1444,6 +1513,30 @@ void main() {
 }`,
 };
 
+// What a signature can be written in: each one's colour, and whether it's metal.
+const PENS = Object.fromEntries(INKS.map((ink) => [ink, [...colourOf({ [ink]: 1 }), ink === 'gold' ? 1 : 0]]));
+const NIB = 13; // how wide the pen writes, in a signature's own units: tenths of a millimetre
+// Writes a signature's lines on a canvas that has those units, in whatever its strokeStyle is.
+function writeLines(c, lines) {
+  c.lineWidth = NIB;
+  c.lineCap = c.lineJoin = 'round';
+  for (const line of lines) {
+    c.beginPath();
+    c.moveTo(line[0], line[1]);
+    c.lineTo(line[0] + 0.01, line[1]); // or a dot would be nothing
+    for (let i = 2; i < line.length; i += 2) {
+      const [x0, y0, x, y, x1 = x, y1 = y] = line.slice(i - 2, i + 4);
+      // it goes round each point, near enough not to cut a sharp corner
+      const [before, after] = [Math.hypot(x0 - x, y0 - y) || 1, Math.hypot(x1 - x, y1 - y) || 1];
+      const near = Math.min(10, before / 2, after / 2);
+      c.lineTo(x + ((x0 - x) * near) / before, y + ((y0 - y) * near) / before);
+      c.quadraticCurveTo(x, y, x + ((x1 - x) * near) / after, y + ((y1 - y) * near) / after);
+    }
+    c.lineTo(...line.slice(-2));
+    c.stroke();
+  }
+}
+
 const Eye = { az: 0, el: 1.05, zoom: 1, fov: 0.5, dist: 60, off: [0, 0], see: null, at: [0, 0, 0] };
 const HOME = { az: 0, el: 1.05, zoom: 1 };
 const Show = {
@@ -1469,6 +1562,24 @@ const Show = {
     this.board = new Program(VIEW.BOARD, VIEW.BOARD_V);
     this.glob = new Program(VIEW.GLOB, VIEW.GLOB_V);
     this.ball = this.mesh(this.glob, 2, 48, 32, false);
+    this.ink = gl.createTexture();
+    this.sign(null);
+  },
+  // The signature on the board, or none.
+  sign(signature) {
+    const page = Object.assign(document.createElement('canvas'), { width: CORNER[0], height: CORNER[1] });
+    const c = page.getContext('2d');
+    c.fillRect(0, 0, ...CORNER);
+    c.strokeStyle = '#fff';
+    if (signature) writeLines(c, signature.lines);
+    gl.bindTexture(gl.TEXTURE_2D, this.ink);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, page); // the first row is the bottom one, as it is in the lines
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.pen = PENS[signature?.ink] || PENS.black;
+    this.stale = true;
   },
   // A sheet of w by h squares, with sides to it if it has a skirt.
   mesh(program, size, w, h, skirt) {
@@ -1690,6 +1801,9 @@ const Show = {
       uEye: into(sub(Eye.at, mid)),
       uGlobs,
       uRing: [this.ring[0] - Sim.size[0] / 2, this.ring[1] - Sim.size[1] / 2, this.ring[2], this.ring[3]],
+      uInk: this.ink,
+      uPen: this.pen,
+      uCorner: [Sim.size[0] / 2 - (CORNER[0] + INSET) / 100, INSET / 100 - Sim.size[1] / 2, CORNER[0] / 100, CORNER[1] / 100],
     });
     gl.bindVertexArray(this.sheet.vao);
     gl.drawElements(gl.TRIANGLES, this.sheet.count, gl.UNSIGNED_INT, 0);
@@ -1936,7 +2050,7 @@ const MOST_MIXES = 7;
 
 /* ---- settings ---- */
 // Everything that's kept for next time, but for the paintings: see PAINTINGS.
-const S = { kind: 'oil', colour: 'red', size: 1, board: 'white', sound: true, mixes: [] };
+const S = { kind: 'oil', colour: 'red', size: 1, board: 'white', sound: true, mixes: [], signature: null };
 const STORE = 'wet-paint:settings';
 let held = 'finger'; // the tool that was in hand last time
 function restore() {
@@ -1951,6 +2065,7 @@ function restore() {
   if (SIZES[kept.size]) S.size = kept.size;
   if (Object.keys(BOARDS).includes(kept.board)) S.board = kept.board;
   S.sound = kept.sound !== false;
+  if (isSignature(kept.signature)) S.signature = kept.signature;
   const whole = (m) => m && PIGMENT.reduce((t, p) => t + (Number.isFinite(m[p]) && m[p] >= 0 ? m[p] : 0), 0);
   S.mixes = (Array.isArray(kept.mixes) ? kept.mixes : [])
     .filter((m) => whole(m) > 0)
@@ -2020,6 +2135,12 @@ function buildControls() {
     return `<h3>${KINDS[k].name}</h3><p>${says} ${more}</p>
       <dl><dt>As thick as ${like}</dt><dd>${pascals} Pa·s</dd><dt>Stands up to</dt><dd>${stands ? `${stands} mm` : 'It lies flat'}</dd><dt>Dries here</dt><dd>${dries}</dd></dl>`;
   }).join('');
+  for (const ink of INKS) {
+    const b = button({ 'data-ink': ink }, `<i></i>${ink[0].toUpperCase()}${ink.slice(1)}`);
+    b.firstChild.style.background = css(PENS[ink].slice(0, 3));
+    $('inks').append(b);
+  }
+  $('titleIn').maxLength = MOST_TITLE;
   buildPots();
 }
 let shown = ''; // which pots are out, so they're only built again when that changes
@@ -2494,6 +2615,7 @@ function wire() {
     if (!Rack.is('closed')) Rack.go('closed'); // Escape
   };
   $('appleNote').hidden = navigator.standalone !== false; // false is Safari on a phone or tablet, and not from the Home Screen
+  wirePlate();
   wireShare();
   $('aboutBtn').onclick = () => $('about').showModal();
   $('shutBtn').onclick = () => $('about').close();
@@ -2603,6 +2725,10 @@ function keyUp(e) {
 function moveKeys(dt) {
   if (!pressing.size || touching.size) return;
   const way = [...pressing].reduce((t, k) => [t[0] + ARROWS[k][0], t[1] + ARROWS[k][1]], [0, 0]);
+  if (!Plate.is('closed')) {
+    movePen(way, dt);
+    return;
+  }
   if (Hand.is('tipping')) {
     lean = lean.map((v, i) => clamp(v + way[i] * dt * 0.9, -0.37, 0.37));
     return;
@@ -2617,7 +2743,8 @@ function moveKeys(dt) {
 function undo() {
   if (!Screen.is('playing') || !Hand.is('idle') || !Sim.canUndo()) return;
   globs.length = 0;
-  Sim.undo();
+  const mark = Sim.undo();
+  if (mark) onTable({ ...mine, title: '', signature: null, ...mark });
   Keep.edit();
   showUndo();
 }
@@ -2631,18 +2758,20 @@ function lookDown([w, h], take) {
   });
   return taken;
 }
-// The board from above, on its own, as big as it's worth having. It's a JPEG, since it's like a photo, with
-// soft shading and grain all over: a PNG is eight times the size and looks the same.
+// The board from above, on its own, as big as it's worth having.
+const wholeBoard = (take) => lookDown(Sim.size.map((s) => Math.round(((Show.soft ? 500 : 1600) * s) / Math.max(...Sim.size))), take);
+// It's a JPEG, since it's like a photo, with soft shading and grain all over: a PNG is eight times the size and looks
+// the same.
 function savePicture() {
   if (!Screen.is('playing')) return;
-  const most = Show.soft ? 500 : 1600;
-  const picture = lookDown(Sim.size.map((s) => Math.round((most * s) / Math.max(...Sim.size))), () => new Promise((done) => view.toBlob(done, 'image/jpeg', 0.92)));
+  const name = (mine.title || '').replace(/[\s\\/:*?"<>|.]+/g, ' ').trim() || 'wet-paint'; // less what a file's name can't have
+  const picture = wholeBoard(() => new Promise((done) => view.toBlob(done, 'image/jpeg', 0.92)));
   picture.then(async (blob) => {
     if (!blob) {
       hint('The picture couldn’t be made.');
       return;
     }
-    const file = new File([blob], 'wet-paint.jpg', { type: 'image/jpeg' });
+    const file = new File([blob], `${name}.jpg`, { type: 'image/jpeg' });
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
@@ -2827,6 +2956,7 @@ function fromAbove(aspect, draw) {
 // side, so that it's one moment of the painting however long the rest takes.
 async function takeDown() {
   const { W, H, size } = Sim;
+  const mark = markOf(mine);
   const [alive, drying] = [Sim.alive, Sim.drying].map((s) => Math.max(0, s)); // they stop a little past nothing
   const each = W * H * 16;
   const most = (Show.soft ? 160 : 400) * 2; // twice as big as it's kept, so its edges come out smooth
@@ -2861,7 +2991,7 @@ async function takeDown() {
   };
   const px = new Float32Array(W * H * 4);
   const picture = get(at, new Uint8ClampedArray(w * h * 4));
-  const { file, ranges } = await pack({ size, W, H, alive, drying }, (t) => get(t * each, px));
+  const { file, ranges } = await pack({ size, W, H, alive, drying, ...mark }, (t) => get(t * each, px));
   gl.deleteBuffer(buffer);
   // When a browser takes the graphics back, everything reads as nothing. A board is never nothing.
   if (gl.isContextLost() || ranges.slice(16, 20).every(([lo, hi]) => !lo && !hi)) throw new Refused('The graphics were interrupted.');
@@ -2880,8 +3010,8 @@ async function shrink(pixels, w, h) {
 }
 
 /* ---- where they're kept ---- */
-// IndexedDB. `about` has a record for each painting (when it was made and changed, a small picture, how big it is), so
-// that they can be listed without reading any paint, and `paint` has each one packed. rev is new each time one's put
+// IndexedDB. `about` has a record for each painting (when it was made and changed, its title and signature, a small
+// picture, how big it is), so that they can be listed without reading any paint, and `paint` has each one packed. rev is new each time one's put
 // away, which is how a tab can tell that another has changed the same one.
 const Shelf = {
   opening: null,
@@ -2963,6 +3093,13 @@ const Shelf = {
 };
 const fresh = () => ({ id: newId(), rev: null, made: Date.now(), changed: Date.now() });
 let mine = fresh(); // the painting that's on the table
+// Puts one there, with its signature on the board.
+function onTable(about) {
+  mine = about;
+  Show.sign(mine.signature);
+}
+// A painting's title and signature, if it has them, as they go in its heading.
+const markOf = ({ title, signature }) => ({ ...(title && { title }), ...(signature && { signature }) });
 // Which one that is, for next time. If it was a link that opened the page, that's done with.
 const OPEN = 'wet-paint:open';
 function remember(id) {
@@ -3006,7 +3143,7 @@ const Keep = {
     Object.assign(this, { started, edits: 0, done: 0, wait: 10, gap: 20, living: false });
     if (Kept.is('changed', 'failed')) Kept.go('clean');
   },
-  empty: () => Sim.bare && !mine.rev,
+  empty: () => Sim.bare && !mine.rev && !mine.title && !mine.signature,
   // Somebody has done something to it.
   edit() {
     this.started = true;
@@ -3101,21 +3238,21 @@ function putUp({ thumb, ...about }, { it, textures }, started = true) {
   clearTable(it.size);
   Sim.hang(it, textures);
   Sim.forget();
-  mine = about;
+  onTable(about);
   if (started) remember(mine.id);
   Keep.begin(started);
   showUndo();
 }
 // A copy of one somebody shared. Until it's touched it isn't anybody's, so it isn't kept, and the link goes on opening it.
 function putUpLinked({ id, painting }) {
-  putUp(fresh(), painting, false);
+  putUp({ ...fresh(), ...markOf(painting.it), theirs: Boolean(painting.it.signature) }, painting, false);
   handy = { id, of: asItIs() };
 }
 function putUpFresh() {
   clearTable(boardFor());
   Sim.fresh(BOARDS[S.board].rgb);
   Sim.forget();
-  mine = fresh();
+  onTable(fresh());
   Keep.begin(false);
   showUndo();
 }
@@ -3129,10 +3266,10 @@ async function startNew(which) {
     putUpFresh();
     hint(had ? 'A fresh board. The last one’s in My paintings.' : 'A fresh board.');
   } else {
-    Sim.keep();
+    Sim.keep(markOf(mine));
     globs.length = dropped.length = 0;
     Sim.fresh(BOARDS[which].rgb);
-    mine = fresh();
+    onTable(fresh());
     Keep.begin(false);
     showUndo();
     hint('A fresh board. Undo brings the last one back.');
@@ -3163,6 +3300,224 @@ async function deleteOne(id) {
   }
   await refresh();
   return 'Deleted.';
+}
+
+/* ---- a title, and a signature ---- */
+// Both belong to the painting that's on the table, and change as they're written: there's nothing to confirm. The
+// signature is written on a picture of the corner it goes in, and is kept as lines, not paint. `theirs` on a painting
+// says that its signature came with it, from somebody else's link.
+// closed. open: they can be changed. writing: the pen's on the board.
+const Plate = machine(
+  'plate',
+  { closed: ['open'], open: ['writing', 'closed'], writing: ['open', 'closed'] },
+  'closed',
+  {
+    onMove(to, from) {
+      if (from === 'writing') endLine();
+      if (to === 'closed') {
+        pressing.clear();
+        pen.finger = null; // which may still be down
+        $('plate').close();
+      }
+    },
+  },
+);
+// The line it's writing, as [x, y] pairs, where the keyboard has it, and the finger that's writing (or a mouse).
+const pen = { ink: 'black', line: null, at: null, finger: null };
+const corner = Object.assign(document.createElement('canvas'), { width: CORNER[0], height: CORNER[1] }); // with no signature on it
+const WRITE_HERE = 'Write your name on your painting’s bottom right corner.';
+const quoted = (title) => `“${title}”`;
+
+function showPlate() {
+  if (!Plate.is('closed') || !Screen.is('playing') || !Hand.is('idle')) return;
+  const c = corner.getContext('2d', { willReadFrequently: true });
+  const [w, h, x, y] = [...CORNER, Sim.size[0] * 100 - CORNER[0] - INSET, INSET].map((v) => v / 100);
+  Show.sign(null);
+  wholeBoard(() => {
+    const [[left, top], [right, bottom]] = [[x, y + h], [x + w, y]].map((p) => Show.onScreen(p).map((v, i) => v * [view.width, view.height][i]));
+    c.drawImage(view, left, top, right - left, bottom - top, 0, 0, ...CORNER);
+  });
+  Show.sign(mine.signature);
+  // black on black would look as if it hadn't worked, so it starts with whichever of the two shows
+  const seen = c.getImageData(0, 0, ...CORNER).data;
+  let [light, n] = [0, 0];
+  for (let i = 1; i < seen.length; i += 404, n++) light += seen[i]; // the green of a few thousand points
+  const dark = light / n < 90;
+  const last = S.signature?.ink || 'black';
+  pen.ink = mine.signature?.ink || ({ black: 1, white: 1 }[last] ? (dark ? 'white' : 'black') : last);
+  pen.at = null;
+  $('titleIn').value = mine.title || '';
+  setText($('plateSays'), WRITE_HERE);
+  Plate.go('open');
+  namePlate();
+  $('plate').showModal();
+}
+// Everything the sheet shows of the signature.
+function namePlate() {
+  for (const b of $('inks').children) setAttr(b, 'aria-pressed', b.dataset.ink === pen.ink);
+  setText($('signBtn'), mine.signature || !S.signature ? 'Clear' : 'Sign as last time');
+  setAttr($('signBtn'), 'aria-disabled', !mine.signature && !S.signature);
+  drawPad();
+}
+function drawPad() {
+  const c = $('pad').getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(corner, 0, 0);
+  c.setTransform(1, 0, 0, -1, 0, CORNER[1]);
+  c.strokeStyle = css(PENS[pen.ink].slice(0, 3));
+  writeLines(c, [...(mine.signature?.lines || []), ...(pen.line ? [pen.line.flat()] : [])]);
+  if (!pen.at) return;
+  for (const [wide, colour] of [[7, '#fff'], [3, '#16213d']]) {
+    c.lineWidth = wide;
+    c.strokeStyle = colour;
+    c.beginPath();
+    c.arc(...pen.at, NIB, 0, 7);
+    c.stroke();
+  }
+}
+// The title or the signature is different now.
+function marked() {
+  Show.sign(mine.signature);
+  Keep.edit();
+  namePlate();
+}
+function rename() {
+  const title = tidyTitle($('titleIn').value);
+  if (title === (mine.title || '')) return;
+  mine.title = title;
+  Keep.edit();
+}
+
+/* the pen */
+const onPad = ([x, y]) => [x, y].map((v, i) => Math.round(clamp(v, NIB / 2, CORNER[i] - NIB / 2)));
+const inkLeft = () => MOST_POINTS - (mine.signature?.lines || []).reduce((sum, line) => sum + line.length / 2, 0);
+function startLine(at) {
+  if (!Plate.is('open')) return;
+  if (inkLeft() < 2 || mine.signature?.lines.length >= MOST_LINES) {
+    setText($('plateSays'), 'The pen’s run dry. Clear it to start again.');
+    return;
+  }
+  Plate.go('writing');
+  pen.line = [onPad(at)];
+  drawPad();
+}
+function moveLine(at) {
+  const [to, was] = [onPad(at), pen.line.at(-1)];
+  if (Math.hypot(to[0] - was[0], to[1] - was[1]) >= 2) pen.line.push(to);
+}
+// The fewest of a line's points that keep its shape, to within this much (Ramer, Douglas and Peucker's way).
+function thin(line, by) {
+  const [a, b] = [line[0], line.at(-1)];
+  const [along, long] = [sub(b, a), Math.hypot(...sub(b, a)) || 1];
+  let [far, at] = [0, 0];
+  line.forEach((p, i) => {
+    const t = clamp(dot(sub(p, a), along) / long ** 2, 0, 1);
+    const off = Math.hypot(...p.map((v, j) => v - a[j] - along[j] * t));
+    if (off > far) [far, at] = [off, i];
+  });
+  if (far > by) return [...thin(line.slice(0, at + 1), by).slice(0, -1), ...thin(line.slice(at), by)];
+  return line.length > 1 ? [a, b] : [a];
+}
+function endLine() {
+  const most = inkLeft();
+  let line = thin(pen.line, 0.7);
+  for (let by = 1; line.length > most; by *= 1.5) line = thin(pen.line, by);
+  pen.line = null;
+  mine.signature = { ink: pen.ink, lines: [...(mine.signature?.lines || []), line.flat()] };
+  if (!mine.theirs) usual();
+  marked();
+}
+// Remembers this signature for the next painting.
+function usual() {
+  S.signature = mine.signature;
+  save();
+}
+function movePen(way, dt) {
+  if (!pen.at || !(way[0] || way[1])) return;
+  pen.at = pen.at.map((v, i) => clamp(v + unit(way)[i] * dt * 260, NIB / 2, CORNER[i] - NIB / 2));
+  if (Plate.is('writing')) moveLine(pen.at);
+  drawPad();
+}
+function wirePlate() {
+  const pad = $('pad');
+  [pad.width, pad.height] = CORNER;
+  $('plateBtn').onclick = showPlate;
+  $('plateShut').onclick = () => Plate.go('closed');
+  // A press outside the sheet shuts it, unless it began inside: a line can run over the edge.
+  let pressed = null;
+  $('plate').onpointerdown = (e) => (pressed = e.target);
+  $('plate').onclick = (e) => {
+    if (e.target === $('plate') && pressed === e.target && Plate.is('open')) Plate.go('closed');
+  };
+  $('plate').onclose = () => {
+    if (!Plate.is('closed')) Plate.go('closed'); // Escape
+  };
+  $('titleIn').oninput = rename;
+  $('titleIn').onblur = () => ($('titleIn').value = mine.title || '');
+  $('titleIn').onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing) $('titleIn').blur(); // which puts a phone's keyboard away
+  };
+  const from = (e) => {
+    const box = pad.getBoundingClientRect();
+    return [((e.clientX - box.left) / box.width) * CORNER[0], (1 - (e.clientY - box.top) / box.height) * CORNER[1]];
+  };
+  pad.onpointerdown = (e) => {
+    if (e.button || !Plate.is('open')) return;
+    pen.at = null;
+    startLine(from(e));
+    if (!Plate.is('writing')) return;
+    pen.finger = e.pointerId;
+    pad.setPointerCapture(pen.finger);
+  };
+  pad.onpointermove = (e) => {
+    if (e.pointerId !== pen.finger || !Plate.is('writing')) return;
+    for (const each of [...(e.getCoalescedEvents?.() || []), e]) moveLine(from(each));
+    drawPad();
+  };
+  pad.onpointerup = pad.onpointercancel = (e) => {
+    if (e.pointerId !== pen.finger) return;
+    pen.finger = null;
+    if (Plate.is('writing')) Plate.go('open');
+  };
+  // From the keyboard it's as it is on the board: the arrows move the pen (see moveKeys), and space holds it down.
+  const lift = () => {
+    if (pen.finger === null && Plate.is('writing')) Plate.go('open');
+  };
+  pad.onkeydown = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || !(ARROWS[e.key] || e.key === ' ')) return;
+    e.preventDefault();
+    if (e.repeat || pen.finger !== null) return;
+    pen.at ??= [CORNER[0] * 0.15, CORNER[1] / 2];
+    if (ARROWS[e.key]) pressing.add(e.key);
+    else startLine(pen.at);
+    drawPad();
+  };
+  pad.onkeyup = (e) => {
+    if (e.key === ' ') lift();
+  };
+  pad.onblur = () => {
+    pressing.clear();
+    lift();
+    pen.at = null;
+    drawPad();
+  };
+  $('inks').onclick = (e) => {
+    const ink = e.target.closest('[data-ink]')?.dataset.ink;
+    if (!ink || ink === pen.ink || !Plate.is('open')) return;
+    pen.ink = ink;
+    if (mine.signature) {
+      mine.signature = { ...mine.signature, ink };
+      if (!mine.theirs) usual();
+      marked();
+    } else namePlate();
+  };
+  $('signBtn').onclick = () => {
+    if (!Plate.is('open') || $('signBtn').getAttribute('aria-disabled') === 'true') return;
+    setText($('plateSays'), WRITE_HERE);
+    mine.signature = mine.signature ? null : { ...S.signature, ink: pen.ink };
+    mine.theirs = false;
+    marked();
+  };
 }
 
 /* ---- the sheet of them ---- */
@@ -3199,22 +3554,29 @@ const when = (time) => {
   const date = { day: 'numeric', month: 'short', ...(day.getFullYear() !== today.getFullYear() && { year: 'numeric' }) };
   return `${['Today', 'Yesterday'][ago] ?? day.toLocaleDateString([], date)}, ${day.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 };
+// Puts a painting's title on its card, over a line about it, and says what to call it: `other` if it hasn't one.
+function nameTitle(li, title, line, other) {
+  setText(li.querySelector('span'), title || 'Untitled');
+  setAttr(li.querySelector('span'), 'data-untitled', !title);
+  setText(li.querySelector('small'), line);
+  return title ? quoted(title) : other;
+}
 function nameCard({ li, about }) {
   const [open, copy, del] = li.querySelectorAll('button');
   const [here, time] = [about.id === mine.id, when(about.changed)];
-  setText(li.querySelector('span'), here ? 'Open now' : time);
+  const it = nameTitle(li, about.title, here ? 'Open now' : time, `the painting from ${time}`);
   setAttr(li, 'data-here', here);
-  setAttr(open, 'aria-label', here ? `The painting from ${time}, open now` : `Open the painting from ${time}`);
-  setAttr(copy, 'aria-label', `Copy the painting from ${time}`);
+  setAttr(open, 'aria-label', here ? `${it[0].toUpperCase()}${it.slice(1)}, open now` : `Open ${it}`);
+  setAttr(copy, 'aria-label', `Copy ${it}`);
   const sure = about.id === doomed;
   setText(del, sure ? 'Sure?' : 'Delete');
-  setAttr(del, 'aria-label', sure ? `Press again to delete the painting from ${time}` : `Delete the painting from ${time}`);
+  setAttr(del, 'aria-label', sure ? `Press again to delete ${it}` : `Delete ${it}`);
   setAttr(del, 'data-sure', sure);
 }
 function newCard(id) {
   const li = document.createElement('li');
   li.dataset.id = id;
-  const open = button({ 'data-do': 'open' }, '<img alt=""><span></span>');
+  const open = button({ 'data-do': 'open' }, '<img alt=""><span></span><small></small>');
   li.append(open, button({ 'data-do': 'copy' }, 'Copy'), button({ 'data-do': 'delete' }, 'Delete'));
   return { li };
 }
@@ -3333,6 +3695,7 @@ const SHARE_URL = 'https://share.michaelwarkentin.com'; // empty hands out this 
 const ACCOUNTS_URL = 'https://account.michaelwarkentin.com'; // empty hides the account
 const GONE = 'There’s no painting at that link any more.';
 const OUT = 'You’re signed out here. Sign in again below.';
+const RUDE = 'A link can’t have that title. Change it, and try again.';
 
 // Whose links these are: a random token of this browser's, made as the first one is. The Worker keeps only a hash of it.
 // It's read each time, since another tab may have made it.
@@ -3400,7 +3763,7 @@ async function fromWorker(asked, read = (response) => response.json()) {
   }
   const { status } = response;
   const full = signedIn() ? `You have ${MANY} links up, which is all you can. Remove one to share another.` : `You have ${FEW} links up, which is all you can without an account. Remove one, or sign in below.`;
-  const why = { 401: OUT, 404: GONE, 409: full, 413: 'This painting is too big to share.', 429: 'That’s a lot of links for one hour. Try again later.' };
+  const why = { 401: OUT, 404: GONE, 409: full, 413: 'This painting is too big to share.', 422: RUDE, 429: 'That’s a lot of links for one hour. Try again later.' };
   throw Object.assign(new Refused(why[status] || 'That can’t be done just now. Try again later.'), { status });
 }
 // Says who's asking: this browser, and for someone signed in, a pass from the accounts Worker, which is good once.
@@ -3427,25 +3790,26 @@ function newLink(id) {
   const li = document.createElement('li');
   li.dataset.id = id;
   const img = Object.assign(document.createElement('img'), { alt: '', loading: 'lazy', src: `${PAINTINGS_URL}/v1/paintings/${id}.jpg` });
-  li.append(img, document.createElement('span'), button({ 'data-do': 'hand' }, ''), button({ 'data-do': 'remove' }, ''));
+  li.append(img, document.createElement('span'), document.createElement('small'), button({ 'data-do': 'hand' }, ''), button({ 'data-do': 'remove' }, ''));
   return li;
 }
 // Everything the sheet says of the links it has.
 function nameLinks() {
   const list = $('links');
   const { paintings, most } = shared;
+  setText($('handoutTitle'), mine.title ? `Share ${quoted(mine.title)}` : 'Share this painting');
   // What can't be pressed just now keeps the focus, so it isn't lost from the keyboard.
   setText($('linkBtn'), Share.is('making') ? 'Making a link…' : !handyLink() ? 'Get a link' : bySheet() ? 'Share the link' : 'Copy the link');
   setAttr($('linkBtn'), 'aria-disabled', Share.is('making', 'removing'));
   for (const li of list.querySelectorAll('[data-id]')) {
-    const time = when(paintings.find(({ id }) => id === li.dataset.id)?.made ?? 0);
+    const { made = 0, title } = paintings.find(({ id }) => id === li.dataset.id) || {};
+    const link = `the link ${title ? 'to' : 'from'} ${nameTitle(li, title, when(made), when(made))}`;
     const [hand, remove] = li.querySelectorAll('button');
-    setText(li.querySelector('span'), time);
     setText(hand, bySheet() ? 'Share' : 'Copy');
-    setAttr(hand, 'aria-label', `${bySheet() ? 'Share' : 'Copy'} the link from ${time}`);
+    setAttr(hand, 'aria-label', `${bySheet() ? 'Share' : 'Copy'} ${link}`);
     const sure = li.dataset.id === going;
     setText(remove, sure ? 'Sure?' : 'Remove');
-    setAttr(remove, 'aria-label', sure ? `Press again to remove the link from ${time}` : `Remove the link from ${time}`);
+    setAttr(remove, 'aria-label', sure ? `Press again to remove ${link}` : `Remove ${link}`);
     setAttr(remove, 'data-sure', sure);
     setAttr(remove, 'aria-disabled', Share.is('loading', 'making', 'removing'));
   }
@@ -3541,6 +3905,7 @@ async function cardOf() {
 }
 const makeLink = () =>
   change('making', async () => {
+    if (!titleIsKind(mine.title || '')) throw new Refused(RUDE);
     const of = asItIs();
     // Only this waits its turn: sending it can take a while, and the painting goes on being kept.
     const { file, card } = await inTurn(async () => ({ ...(await takeDown()), card: await cardOf() }));
@@ -3559,7 +3924,7 @@ async function handOut(id) {
   const url = linkTo(id);
   if (bySheet()) {
     try {
-      await navigator.share({ title: 'Wet Paint', url });
+      await navigator.share({ title: shared.paintings.find((it) => it.id === id)?.title || 'Wet Paint', url });
       return;
     } catch (e) {
       if (e.name === 'AbortError') return; // they changed their mind
@@ -3761,6 +4126,7 @@ function fail(text, again = false) {
   if (Screen.is('failed')) return;
   if ($('about').open) $('about').close();
   if (!Rack.is('closed')) Rack.go('closed');
+  if (!Plate.is('closed')) Plate.go('closed');
   if (!Share.is('closed')) Share.go('closed');
   setText($('oopsText'), text);
   $('again').hidden = !again;
@@ -3807,9 +4173,9 @@ async function begin() {
   $('hint').classList.add('off');
   Screen.go(document.hidden ? 'paused' : 'playing');
   portray();
-  if (theirs) hint('This copy’s yours to paint on, and it’s still wet.', 5000);
+  if (theirs) hint(`This copy${mine.title ? ` of ${quoted(mine.title)} is` : '’s'} yours to paint on, and it’s still wet.`, 5000);
   else if (linked) hint(linked.says, 6000);
-  else if (last) hint(last.painting ? 'Just as you left it.' : 'Your last painting couldn’t be opened.', 4000);
+  else if (last) hint(last.painting ? (mine.title ? `${quoted(mine.title)}, just as you left it.` : 'Just as you left it.') : 'Your last painting couldn’t be opened.', 4000);
   if (DEBUG || theirs || last?.painting) return;
   // something to get a finger into straight away
   const [w, h] = Sim.size;
@@ -3857,9 +4223,10 @@ if (DEBUG) {
       sound: Sound.state.state,
       kept: Kept.state,
       rack: Rack.state,
+      plate: Plate.state,
       share: Share.state,
       link: handyLink(),
-      painting: { id: mine.id, rev: mine.rev, started: Keep.started, cells: [Sim.W, Sim.H], alive: Sim.alive, drying: Sim.drying },
+      painting: { id: mine.id, rev: mine.rev, title: mine.title || '', signature: mine.signature || null, started: Keep.started, cells: [Sim.W, Sim.H], alive: Sim.alive, drying: Sim.drying },
       settings: JSON.parse(JSON.stringify(S)),
       eye: { az: Eye.az, el: Eye.el, zoom: Eye.zoom },
       board: Sim.size,
