@@ -30,7 +30,9 @@ utilities; games live here so they get their own origin and their own rules.
   `js/letterfield/achievements.js`; War's rules, `js/war/core.js`, and its
   check on players' names, `js/war/names.js`; Fogbound's rules,
   `js/fogbound/core.js`, and its admirals, `js/fogbound/admirals.js`. The
-  Workers import them too, so each is written once.
+  Workers import them too, so each is written once. `js/account/` is every
+  game's: signing in with a passkey, and keeping War and Fogbound in step
+  (see Accounts).
 - `README.md`: the game list. The build turns it into `index.html`.
 - `changelog/`: each game's changelog for players, `<game>.md`, which the
   build turns into `/changelog/<game>` (see Changelogs).
@@ -238,7 +240,9 @@ The machines each page keeps:
 | `fogbound.html` | `screen` | menu, placing, battle, ending, over |
 | | `save` (a sunk daily fleet's offer) | none, checking, ineligible, offered, saving, saved |
 | | `board` (the leaderboard's sheet) | closed, open |
-| | `overlay` (the sheet over the game) | none, pause, help, invite, admiral |
+| | `overlay` (the sheet over the game) | none, pause, help, invite, admiral, account |
+| | `account` (signing in with a passkey; see Accounts) | out, making, unfinished, finishing, signing, in, asking, deleting |
+| | `sync` (keeping your devices in step) | off, idle, syncing, failed |
 | | `versus` (the two admirals, face to face as a battle begins) | none, showing, leaving |
 | | `speech` (which admiral is talking, in a battle) | none, you, them |
 | | `sea` (the sea's sounds between shots) | off, waiting, playing |
@@ -247,7 +251,9 @@ The machines each page keeps:
 | | `conn` (a room's WebSocket) | off, connecting, open, retrying |
 | | `flight` (a shot in the air; out is yours, in theirs) | none, out, in |
 | `war.html` | `screen` | menu, lobby, table, ending, over |
-| | `overlay` (what covers the screen) | none, pause, invite, styles, history |
+| | `overlay` (what covers the screen) | none, pause, invite, styles, history, account |
+| | `account` (signing in with a passkey; see Accounts) | out, making, unfinished, finishing, signing, in, asking, deleting |
+| | `sync` (keeping your devices in step) | off, idle, syncing, failed |
 | | `session` (what the page plays through) | none, joining, solo, room |
 | | `conn` (a room's WebSocket) | off, connecting, open, retrying |
 | | `spoils` (the show for a war won) | none, haul, report, lite, leaving |
@@ -283,7 +289,10 @@ out is dropped.
 
 ## Modules
 
-A game's page holds its markup, its style and its code, with one exception:
+Signing in with a passkey is a module too, for a reason of its own: several
+games' pages run it, and copies that ever differed would lock people out
+(`js/account/`, see Accounts). Otherwise, a game's page holds its markup, its
+style and its code, with one exception:
 code that a Worker runs too, like Letterfield's map (the Worker checks a
 claimed word is really there) and its achievements' rules (the Worker signs
 badges by them), or War's rules (rooms play by them) and its name check,
@@ -630,7 +639,7 @@ kept up to date), and deletes it when the pull request closes.
   Worker Previews take turns only when their branch brings database
   migrations, which go on the Previews' shared databases (see Previews in
   `worker/README.md`); every other pull request's is made at once.
-- **Accounts:** `point_preview.py` points Letterfield's `ACCOUNTS_URL` at the
+- **Accounts:** `point_preview.py` points each game's `ACCOUNTS_URL` at the
   accounts Worker's copy for previews, so passkeys and accounts made in a
   preview are test ones. The live one answers the live sites only.
 - **The share Worker:** a pull request whose branch changes `share/`,
@@ -997,6 +1006,50 @@ arranged. `tests/test_fogbound_banter.py` checks all of this.
   wait between moves, `__fog.say(side, moment, index)` has one of them speak,
   and `__fog.cast(mine, theirs)` changes who commands each fleet.
 
+## Accounts
+
+A passkey account keeps what a player has saved on every device they sign in
+on. It's optional everywhere: nothing asks for it, and every game plays the
+same without. It's one account with tools.michaelwarkentin.com, kept by the
+accounts Worker in mwarkentin/tools (its `accounts/README.md`), which only ever
+holds boxes sealed in the page. War, Fogbound and Letterfield have it so far.
+
+- **One sign-in for every game.** They share an origin, so `games.account` in
+  `localStorage` (this device's session and the games' key) signs in all of
+  them at once, and signing out of one signs out of all.
+- **`js/account/`** is the code: `keys.js`, a copy of the original that must
+  never change; `passkeys.js`, making and using passkeys, for every game; and
+  `sync.js`, the card, its two machines and the syncing, for War and Fogbound.
+  Letterfield brings a surveyor, guilds and notes along too, so its card and
+  its syncing are its own ("A passkey account" in `worker/SURVEY.md`).
+- **`ACCOUNTS_URL`** in each page is the Worker's address. Empty hides the
+  account, and so does a browser without passkeys. No query string overrides
+  it, since a link could then ask someone for their passkey.
+- **Each device writes only its own item,** `<game>_<device>`, holding what was
+  done on that device: War's record, newest games and power-ups, Fogbound's
+  record, admiral and hunt. The page adds the devices up to show them, so wins
+  on two devices played apart both count, and hearing of one twice changes
+  nothing. Never write a sum back into a device's own record (`war:stats`,
+  `fogbound.stats`): it would be counted again. The others' items are kept in
+  `war:devices` and `fogbound.devices`, so sums show offline and stay after
+  signing out.
+- **What isn't a count** is merged by a rule that gives every device the same
+  answer: power-ups are all kept, the newest choice of admiral wins, and of two
+  hunts for one day, the one on the leaderboard, then one that's finished, then
+  the one with more shots. A hunt already on screen is left to be played.
+- **An item is at most about 6 KB,** so War's leaves its oldest games off to
+  fit (`fits`). Ids aren't sealed, so they say nothing but the game and a random
+  name for the device (`games.device`, made when someone first signs in).
+- **Letterfield's surveyor** is settled by Letterfield alone. Another game
+  signs in and leaves `ready` false, and the next time Letterfield opens it puts
+  its surveyor in the account, or becomes the one the account names, bringing
+  this device's notes and guilds along. No other game changes `games.player`.
+- **Never** send the account anything it can read, or keep the account's own
+  key in `localStorage`.
+- `tests/test_account_sync.py` plays two devices in one browser against
+  `tests/fake_accounts.py`, and `worker/test/account-keys.test.js` checks the
+  keys. To give another game an account, start from `keepInStep()` in `sync.js`.
+
 ## Letterfield's shared survey
 
 Letterfield charts one shared map through the same Worker: a Durable Object
@@ -1046,8 +1099,9 @@ per sector of the map, plus an Atlas for the world's totals
   (empty hides it; no query string overrides it). It holds the player's token,
   sealed in the page. Never send it anything it can read, never keep the
   account's own key in `localStorage`, and never change what's between `BEGIN
-  KEYS` and `END KEYS`, a copy of that repo's `accounts/keys.js`: it locks
-  people out.
+  KEYS` and `END KEYS` in `js/account/keys.js`, a copy of that repo's
+  `accounts/keys.js`: it locks people out. Signing in to War or Fogbound signs
+  Letterfield in too (see Accounts).
 - Game tests fake the survey with `page.route_web_socket` and
   `tests/fake_survey.py`; see `tests/test_letterfield_survey.py`, and
   `tests/test_letterfield_surveyors.py` for the list and emotes,

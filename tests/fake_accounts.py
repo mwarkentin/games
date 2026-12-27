@@ -1,6 +1,6 @@
 """A fake of the accounts Worker (accounts/ in mwarkentin/tools) for game tests.
 
-It answers the requests Letterfield makes as that Worker does, apart from
+It answers the requests the games make as that Worker does, apart from
 checking passkeys' signatures: a passkey is known by its id. Chromium's
 stand-in for a phone's passkeys (`add_passkeys`) makes real ones, secrets
 included, so what the page seals is really sealed. The Worker itself is

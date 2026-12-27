@@ -242,10 +242,11 @@ def map_drawn(page: Page) -> None:
 
 # Each page whose script imports modules, the modules, and the machine whose
 # state on <html> says its script has run.
+ACCOUNT = {"/js/account/keys.js", "/js/account/passkeys.js"}  # signing in, which the three share
 MODULE_PAGES = {
-    "letterfield": ({"/js/letterfield/world.js", "/js/letterfield/achievements.js"}, "intro"),
-    "war": ({"/js/war/core.js", "/js/war/names.js"}, "screen"),
-    "fogbound": ({"/js/fogbound/core.js", "/js/fogbound/admirals.js"}, "screen"),
+    "letterfield": ({"/js/letterfield/world.js", "/js/letterfield/achievements.js", *ACCOUNT}, "intro"),
+    "war": ({"/js/war/core.js", "/js/war/names.js", *ACCOUNT, "/js/account/sync.js"}, "screen"),
+    "fogbound": ({"/js/fogbound/core.js", "/js/fogbound/admirals.js", *ACCOUNT, "/js/account/sync.js"}, "screen"),
 }
 
 

@@ -194,7 +194,7 @@ def stand_in_for_worker(context: BrowserContext) -> FakeLeaderboard:
     context.route(f"{WORKER_URL}/v1/survey/pass", FakePassDesk().handle)
     context.route(f"{WORKER_URL}/v1/survey/log/**", FakeSurveyLog().handle)  # later routes win
     context.route(f"{WORKER_URL}/v1/define/**", FakeDefinitions().handle)  # Letterfield's definitions
-    context.route(f"{ACCOUNTS_URL}/**", FakeAccounts().handle)  # Letterfield's passkey accounts
+    context.route(f"{ACCOUNTS_URL}/**", FakeAccounts().handle)  # passkey accounts
     return fake
 
 

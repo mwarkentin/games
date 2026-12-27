@@ -937,7 +937,13 @@ how it works and what it can't read). There's no name, email or password.
 - **What's kept here** is `games.account`: this device's session and the games'
   key, which every game can read, as they can the token itself. The account's
   own key, which opens Road trip weather's trips too, is only ever in memory.
-- **Its keys** are a copy of `accounts/keys.js`, which must never change
+- **War and Fogbound share it** ("Accounts" in `AGENTS.md`). One of them may
+  have signed this device in, and leaves `ready` false, since the account
+  hasn't been asked whose surveyor it is. Letterfield does as soon as it's next
+  looked at (`settleSoon`): an account that names nobody is given this device's
+  surveyor, and otherwise the device becomes the account's, as if it had signed
+  in here. The code they share is `js/account/passkeys.js`.
+- **Its keys** are `js/account/keys.js`, a copy of `accounts/keys.js` there, which must never change
   (`worker/test/account-keys.test.js`).
 - **Its recovery code** isn't for here. Made in Road trip weather, it's entered
   there, where a new passkey can be made with it, which then signs in here, and

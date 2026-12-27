@@ -22,7 +22,7 @@ FEEDBACK_URL = f"{REPO_URL}/issues/new/choose"
 # and the survey log's SURVEY_URL name. A pull request's preview points them at
 # its own Worker Preview instead (see scripts/point_preview.py).
 WORKER_URL = "https://api.games.michaelwarkentin.com"
-# The accounts Worker (accounts/ in mwarkentin/tools), Letterfield's
+# The accounts Worker (accounts/ in mwarkentin/tools), the games'
 # ACCOUNTS_URL, and the copy of it that's always there for previews, whose
 # accounts are test ones. The live one answers the live sites alone.
 ACCOUNTS_URL = "https://account.michaelwarkentin.com"
