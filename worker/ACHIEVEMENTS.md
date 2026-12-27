@@ -116,7 +116,7 @@ that isn't about charting first or other surveyors works in both.
 | | Thirty Days Out | Survey on 30 different days. | days surveyed ≥ 30 |
 | | Full Circle | Survey a year after your first find. | a day surveyed ≥ 365 days after the first |
 | **Company** (survey) | Fellowship | Be in a guild. | latched when the game is in one |
-| | Two Places at Once | Link another device, or save a recovery code. | latched when syncing is on or a code is saved |
+| | Two Places at Once | Link another device, or sign in to your account. | latched when syncing is on |
 | | Hats Off (secret) | Have someone tip their hat to you. | latched when a Thanks emote arrives |
 
 **Why these.**
@@ -143,7 +143,7 @@ that isn't about charting first or other surveyors works in both.
   joining more earns nothing. Nothing counts emotes sent. Hats Off is
   something another surveyor does for you, once; sending gains the sender
   nothing, so there's nothing to farm. Two Places at Once nudges toward
-  keeping a surveyor safe (a recovery code), which is worth nudging.
+  keeping a surveyor safe (an account), which is worth nudging.
 - **Bots** gain nothing: badges are personal, the counts are capped, and the
   survey's own limits already bound how fast anyone charts.
 - **Secrets** are found by playing (a palindrome, the word SURVEYOR, a round

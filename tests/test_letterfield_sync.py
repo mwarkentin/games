@@ -73,11 +73,10 @@ def test_a_device_never_linked_keeps_everything_here(page: Page, site_url, error
     page.locator("#whoEmotes").evaluate("e => e.click()")
     page.wait_for_timeout(3000)
     assert players.calls == []
-    # Your page is the one place that says so: no Stop syncing, and no recovery code saved.
+    # Your page is the one place that says so: no Stop syncing.
     open_you(page)
     card = page.locator("#pairCard")
     expect(card.get_by_role("button", name="Stop syncing")).to_have_count(0)
-    expect(card.get_by_role("button", name="Recovery code")).to_contain_text("Not saved")
     assert errors == []
 
 
@@ -159,7 +158,7 @@ def test_stopping_here_or_everywhere(page: Page, site_url, errors):
     expect(card.locator(".you-item")).to_have_text(
         [
             "This deviceThe others keep syncing",
-            "Every deviceAlso deletes the copy kept for syncing, and any recovery code",
+            "Every deviceAlso deletes the copy kept for syncing",
         ]
     )
     expect(card.get_by_role("button", name="This device")).to_be_focused()
@@ -181,16 +180,14 @@ def test_stopping_here_or_everywhere(page: Page, site_url, errors):
     open_you(page)
     card.get_by_role("button", name="Stop syncing").click()
     card.get_by_role("button", name="Every device").click()
-    expect(card).to_contain_text(
-        "Syncing stopped on every device, and the copy kept for it is deleted, with any recovery code."
-    )
+    expect(card).to_contain_text("Syncing stopped on every device, and the copy kept for it is deleted.")
     eventually(page, lambda: PID not in players.players)
     assert [b["token"] for b in players.sent("forget")] == [TOKEN]
     assert errors == []
 
 
 def test_stopping_everywhere_waits_for_the_worker_and_answers_under_the_rows(page: Page, site_url, errors):
-    """Its answer used to go into whatever card was open by then: once, over the recovery code's heading."""
+    """Its answer used to go into whatever card was open by then: once, over another card's heading."""
     players = FakePlayers(started=[PID])
     start(page, site_url, players)
     held = Held(players, lambda r: r.url.endswith("/v1/player/forget"))
@@ -201,7 +198,7 @@ def test_stopping_everywhere_waits_for_the_worker_and_answers_under_the_rows(pag
     card.get_by_role("button", name="Every device").click()
     held.wait_for(page)
     # Nothing else opens while it waits, so its answer can't land in another card.
-    expect(card.get_by_role("button", name="Recovery code")).to_have_count(0)
+    expect(card.get_by_role("button", name="I have a code")).to_have_count(0)
     expect(card).to_have_text("Stopping syncing on every device…")
     expect(html).to_have_attribute("data-pair", "stopping")
     # Focus waits on the card too, and Escape doesn't take the page away from under the answer.
@@ -211,11 +208,9 @@ def test_stopping_everywhere_waits_for_the_worker_and_answers_under_the_rows(pag
     held.release()
     expect(html).to_have_attribute("data-pair", "idle")
     note = card.locator(".pair-note")
-    expect(note).to_have_text(
-        "Syncing stopped on every device, and the copy kept for it is deleted, with any recovery code."
-    )
+    expect(note).to_have_text("Syncing stopped on every device, and the copy kept for it is deleted.")
     expect(note).to_be_focused()
-    expect(card.get_by_role("button", name="Recovery code")).to_contain_text("Not saved")  # its row, whole
+    expect(card.get_by_role("button", name="I have a code")).to_be_visible()  # under the rows, whole
     eventually(page, lambda: PID not in players.players)
     assert errors == []
 
@@ -242,17 +237,12 @@ def test_stopping_everywhere_without_the_worker_keeps_syncing(page: Page, site_u
 
 
 def test_stopped_elsewhere_stops_here_too(page: Page, site_url, errors):
-    # This device saved a recovery code, which stopping on every device took with it.
-    page.add_init_script("""if (location.protocol.startsWith('http') && !sessionStorage.getItem('seeded')) {
-      sessionStorage.setItem('seeded', '1'); localStorage.setItem('letterfield.recovery.v1', '1700000000000'); }""")
     start(page, site_url, FakePlayers())  # nothing started for us: stopped on every device
     expect(page.locator("html")).to_have_attribute("data-sync", "off", timeout=8000)
     expect(page.locator("#toast b")).to_have_text("Syncing has stopped")
     assert page.evaluate("localStorage.getItem('letterfield.sync.v1')") is None
-    assert page.evaluate("localStorage.getItem('letterfield.recovery.v1')") is None
     open_you(page)
     expect(page.locator("#pairCard").get_by_role("button", name="Stop syncing")).to_have_count(0)
-    expect(page.locator("#pairCard").get_by_role("button", name="Recovery code")).to_contain_text("Not saved")
     assert errors == []
 
 
@@ -334,7 +324,7 @@ def test_a_guild_list_from_there_while_naming_one_here_keeps_both(page: Page, si
 
 
 def test_a_tab_left_on_the_old_surveyor_starts_again_as_the_new_one(page: Page, site_url, errors):
-    """Another tab linked (or recovered) and became another surveyor. This one used to sync on as the
+    """Another tab linked (or signed in) and became another surveyor. This one used to sync on as the
     old self, whose Player says syncing has stopped, and so turned syncing off for the whole browser."""
     players = FakePlayers(started=[PID])
     start(page, site_url, players)

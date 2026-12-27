@@ -302,7 +302,7 @@ export const MARK_TEXT = {
   'thirty-days': ['tally', 'Thirty Days Out', 'Survey on 30 different days.'],
   'full-circle': ['orbit', 'Full Circle', 'Survey a year after your first find.'],
   'fellowship': ['carets', 'Fellowship', 'Be in a guild.'],
-  'two-places': ['devices', 'Two Places at Once', 'Link another device, or save a recovery code.'],
+  'two-places': ['devices', 'Two Places at Once', 'Link another device, or sign in to your account.'],
   'hats-off': ['hat', 'Hats Off', 'Have someone tip their hat to you.'],
   'number-of-the-beast': ['beast', 'Number of the Beast', 'Keep 666 words in your field notes.'],
 };

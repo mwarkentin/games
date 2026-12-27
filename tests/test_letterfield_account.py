@@ -10,17 +10,18 @@ from __future__ import annotations
 import json
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from common import ACCOUNTS_URL
 from fake_accounts import FakeAccounts, add_passkeys
 from fake_leaderboard import Held, blank_constants
-from fake_survey import FakeLinks, player_id
+from fake_survey import NOW_MS, FakeLinks, FakePlayers, player_id, reply
 from test_letterfield_guilds import CODE as COBALT
 from test_letterfield_guilds import MINE, in_cobalt
-from test_letterfield_linking import THEIRS, start
+from test_letterfield_linking import OTHER, THEIRS, start
 from test_letterfield_survey import SURVEY, eventually, open_you
-from test_letterfield_surveyors import TOKEN
+from test_letterfield_surveyors import KIM, TOKEN
+from test_letterfield_sync import start as sync_start
 from test_letterfield_sync import words
 
 KEPT = "JSON.parse(localStorage.getItem('games.account'))"
@@ -58,6 +59,7 @@ def create(page: Page):
         card.get_by_role("button", name="Finish setting up").click()
     is_in(page, "in")
     expect(card).to_contain_text("You’re signed in")
+    expect(card.get_by_role("link", name="Road trip weather")).to_be_visible()  # where a lost passkey is put right
     return card
 
 
@@ -121,7 +123,6 @@ def test_signing_in_makes_a_new_device_the_same_surveyor(page: Page, home, accou
 
     new_device(page, home)
     page.evaluate("finds => localStorage.setItem('letterfield.finds.v4', finds)", json.dumps([theirs]))
-    page.evaluate("localStorage.setItem('letterfield.recovery.v1', '5')")
     page.reload()
     page.wait_for_function("window.__lf && window.__lf.found.size === 1")
     open_card(page).get_by_role("button", name="Sign in", exact=True).click()
@@ -132,7 +133,131 @@ def test_signing_in_makes_a_new_device_the_same_surveyor(page: Page, home, accou
     page.wait_for_function("window.__lf.found.size === 2")
     assert page.evaluate("localStorage.getItem('games.initials')") == '"MLW"'
     assert [g["code"] for g in page.evaluate("window.__lf.myGuilds()")] == [COBALT]
-    assert page.evaluate("localStorage.getItem('letterfield.recovery.v1')") is None  # it was for the self it left
+    assert errors == []
+
+
+def test_a_change_made_before_the_notes_come_doesnt_replace_them(page: Page, home, accounts):
+    """A setting changed after signing in, before the first sync had brought the account's surveyor's settings (one
+    that failed, here), counted as newer than them, and they were then lost for good."""
+    links = FakeLinks()
+    start(page, home, links)
+    add_passkeys(page)
+    create(page)
+    players, me = links.players, player_id(TOKEN)
+    settings = {"initials": "ZED", "guild": OTHER, "muted": [KIM[0]], "mutedAs": {}, "emotes": True}
+    players.add(me, settings=settings, settings_at=5)
+    new_device(page, home, initials="QQQ")
+    failed = []
+
+    def flaky(route: Route) -> None:
+        if route.request.url.endswith("/sync") and not failed:
+            failed.append(1)
+            return reply(route, {"error": "down"}, 503)
+        players.handle(route)
+
+    page.route(f"{SURVEY}/v1/player/**", flaky)
+    open_card(page).get_by_role("button", name="Sign in", exact=True).click()
+    page.wait_for_function(f"window.__lf && window.__lf.pid() === '{me}'", timeout=10_000)
+    expect(page.locator("html")).to_have_attribute("data-sync", "failed", timeout=8000)
+    page.locator("#whoEmotes").evaluate("e => e.click()")  # a change here, before theirs have come
+    page.evaluate("window.__lf.syncNow()")
+    expect(page.locator("#surveyMeName")).to_have_text("ZED", timeout=8000)
+    expect(page.locator("html")).to_have_attribute("data-guild", "in")
+    assert page.evaluate("window.__lf.muted()") == [KIM[0]]
+    page.wait_for_timeout(2500)
+    assert players.players[me]["settings"]["initials"] == "ZED"
+    assert players.players[me]["settings"]["guild"] == OTHER
+
+
+def test_signing_in_keeps_this_devices_guilds_beside_theirs(page: Page, home, accounts, errors):
+    links, guilds = FakeLinks(), in_cobalt()
+    me = player_id(TOKEN)
+    guilds.guilds[COBALT]["members"] = [[player_id(THEIRS), "QQQ", NOW_MS]]
+    guilds.guilds[OTHER["code"]] = {"name": OTHER["name"], "tag": OTHER["tag"], "members": [[me, "ZED", NOW_MS]]}
+    start(page, home, links, guilds)
+    add_passkeys(page)
+    create(page)
+    settings = {
+        "initials": "ZED",
+        "guilds": [OTHER],
+        "guild": OTHER,
+        "labels": {OTHER["code"]: "Climbing"},
+        "muted": [],
+        "mutedAs": {},
+        "emotes": True,
+    }
+    links.players.add(me, settings=settings, settings_at=5)
+    new_device(page, home, initials="QQQ")
+    page.evaluate(
+        """([guild, labels]) => { localStorage.setItem('letterfield.guilds.v1', JSON.stringify([guild]));
+          localStorage.setItem('letterfield.guild-labels.v1', JSON.stringify(labels)); }""",
+        [MINE, {COBALT: "Family"}],
+    )
+    page.reload()
+    page.wait_for_function("window.__lf && window.__lf.myGuilds().length === 1")
+    guilds.calls.clear()
+    open_card(page).get_by_role("button", name="Sign in", exact=True).click()
+    page.wait_for_function(f"window.__lf && window.__lf.pid() === '{me}'", timeout=10_000)
+    # This device's guild is joined as the surveyor it's become, and its old self leaves...
+    assert [(p, b["token"]) for _, p, b in guilds.calls if p.endswith(("/join", "/leave"))] == [
+        (f"/{COBALT}/join", TOKEN),
+        (f"/{COBALT}/leave", THEIRS),
+    ]
+    # ...and once the account's surveyor's settings come, it goes beside theirs, and the whole list goes back up.
+    expect(page.locator("#surveyMeName")).to_have_text("ZED", timeout=8000)
+    page.wait_for_function(
+        f"JSON.parse(localStorage.getItem('letterfield.guilds.v1')).map(g => g.code).join() === '{OTHER['code']},{COBALT}'"
+    )
+    assert page.evaluate("localStorage.getItem('letterfield.guild-merge.v1')") is None
+    kept = links.players.players[me]
+    eventually(page, lambda: [g["code"] for g in kept["settings"]["guilds"]] == [OTHER["code"], COBALT])
+    # Their labels, and this device's for the guild it brought.
+    assert kept["settings"]["labels"] == {OTHER["code"]: "Climbing", COBALT: "Family"}
+    assert errors == []
+
+
+def test_a_device_syncing_already_carries_on_when_it_signs_in(page: Page, home, accounts, errors):
+    """Turning syncing on where it already was started it over: every find went up again, a batch at a time, and
+    the whole backup came back down."""
+    mine = words(page, home, 3)
+    players = FakePlayers(started=[player_id(TOKEN)])
+    links = FakeLinks(players=players)
+    sync_start(page, home, players, finds=mine, links=links)
+    eventually(page, lambda: len(players.sent()) >= 1)
+    page.wait_for_function("window.__lf.sync() === 'idle'")
+    at = json.loads(page.evaluate("localStorage.getItem('letterfield.sync.v1')"))["at"]
+    assert at > 0
+    add_passkeys(page)
+    create(page)
+    eventually(page, lambda: len(players.sent()) >= 2, timeout_ms=8000)
+    again = players.sent()[1]
+    assert again["since"] == at and again["finds"] == []
+    assert errors == []
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_devices_cards_buttons_follow_one_rule(page: Page, home, accounts, errors, scheme):
+    page.emulate_media(color_scheme=scheme)
+    start(page, home, FakeLinks())
+    add_passkeys(page)
+    card = create(page)
+    # Its heading is an eyebrow, 10px, whatever size the card's paragraphs are.
+    expect(card.locator(".eyebrow")).to_have_css("font-size", "10px")
+    # Filled for the main choice, outlined for the rest, red for the one that deletes, all 40px tall.
+    buttons = [card.get_by_role("button", name=n) for n in ("Done", "Sign out", "Delete account")]
+    for b, kind in zip(buttons, ("btn", "btn ghost", "btn danger"), strict=True):
+        expect(b).to_have_class(kind)
+        assert b.bounding_box()["height"] >= 40
+    # Red's text is white on the light theme's red, and dark on the dark theme's coral.
+    light = scheme == "light"
+    expect(buttons[2]).to_have_css("color", "rgb(255, 255, 255)" if light else "rgb(42, 15, 10)")
+    # A text input is white in the light theme, so it reads as a field to type in.
+    buttons[0].click()
+    card.get_by_role("button", name="I have a code").click()
+    box = page.locator("#pairInput")
+    expect(box).to_have_css("background-color", "rgb(255, 255, 255)" if light else "rgb(15, 23, 26)")
+    assert box.bounding_box()["height"] >= 40
+    expect(card.get_by_role("button", name="Cancel")).to_have_class("btn ghost")
     assert errors == []
 
 

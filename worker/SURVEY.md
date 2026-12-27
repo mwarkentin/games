@@ -422,7 +422,7 @@ count while it's recent, the world's total otherwise). It opens a Surveyors
 drawer like the notes': a sheet from the bottom on a phone, and on a computer
 a panel over the docked notes. `P` opens and closes it, and Escape closes it.
 It started as a fold of the field notes, but with guilds, your initials,
-linking devices and recovery codes it outgrew them, and the notes are about
+linking devices and accounts it outgrew them, and the notes are about
 the map and your finds. To make room on a phone's top bar, there's no title
 there at all (the tab and the Home Screen name say it).
 
@@ -446,13 +446,11 @@ everything about you is one tap away:
   numbers, Invite a mate, Leave guild; or Start a guild, which lives only
   here, since the list is for people rather than an offer most will pass
   over every time. On the map: Take emotes, and Muted. Devices: Link another
-  device, I have a code, Recovery code (saved or not), and Stop syncing
-  once syncing, which says your notes and settings are backed up. Each
+  device, I have a code, and Stop syncing once syncing, which says your notes and settings are backed up. Each
   opens its own steps in place.
 
   Each setting of yours shows once, beside the control that changes it:
-  the switch shows whether you take emotes, the recovery code whether it's saved,
-  and Stop syncing that you're backed up. Nothing else repeats them (not
+  the switch shows whether you take emotes, and Stop syncing that you're backed up. Nothing else repeats them (not
   your row in the list, nor the foot of the field notes, which only offers
   feedback).
 
@@ -868,8 +866,7 @@ theirs first, then this device's, which the linked surveyor joins (labels
 from both, theirs where both have one), so linking in either direction loses
 none that fit (a join that doesn't get through is tried again, up to three
 times). Either way the device's old self leaves its guilds, since it
-won't be back, and a recovery code saved on the device, which brings back
-that old self, is forgotten there. Field notes come from both devices from
+won't be back. Field notes come from both devices from
 then on, through syncing; sound and music stay each device's own.
 
 ### Why a code, and how it's kept safe
@@ -896,46 +893,6 @@ token for ten minutes:
 A passkey does this without a code ("A passkey account", below), for anyone
 who'd rather have an account.
 
-### A recovery code
-
-Linking needs a device that's already you. With none left (one phone,
-lost; every browser cleared), the token is gone, and with it the surveyor:
-their id, their guilds and any synced notes. A recovery code is a long code
-the player saves once and enters on any device, under **I have a code**, to be
-that surveyor again.
-
-    POST /v1/recovery         {token} → 201 {code, made}: a new code; any older one stops working
-    POST /v1/recovery/use     {code} → {token, made}, or 404
-    POST /v1/recovery/remove  {token} → {ok}
-
-- **Twenty characters** from the groups' alphabet, about 99 bits, shown in
-  fours: `BCDF-GHJK-MNPQ-RSTV-WXYZ`. It's shown once, with Copy and "Save as
-  a file", and the warning that whoever has it plays as you.
-- **The Worker keeps neither the code nor the token.** A code's SHA-512
-  gives the D1 row's id (its first half) and an AES-GCM key (its second)
-  that seals the token. The row holds the id, the player id, the sealed
-  token and when it was made (`recovery`, migration 0005), so reading D1
-  gives no one a token, and only the code opens its row.
-- **One code a player.** A new one replaces the old, which stops working,
-  so a code that gets out is put right by making another. "Remove it" takes
-  it away, and stopping syncing on every device takes it too.
-- **It keeps a backup.** Saving a code starts the player's Player and
-  marks it saved, which exempts it from the 180-day clear-out while the
-  code lasts. Using the code on a new device turns syncing on there with
-  this device's settings older than the backup's, so the first sync brings
-  back the initials, guilds and labels, mutes and notes (a setting changed
-  there before that sync answers waits for it, and goes up only if the
-  backup had none); that device's own
-  notes join them, and its guilds too: joined again as the recovered
-  surveyor, kept aside until the backup's list arrives, then added to it up
-  to five (any that don't fit are left), and the merged list goes back as the
-  newest settings. Its old self leaves them.
-- **Guessing it** is hopeless at 99 bits, and tries count against the same
-  per-address limit as link codes' (`linkTry`). Making codes has a limit of
-  its own (`recovery`, 5 an hour).
-- **Cost:** a D1 row per player who saves one, and a Player kept for them.
-  Nothing measurable.
-
 ### A passkey account
 
 A code has to be made on a device that's already you, or kept somewhere. An
@@ -956,16 +913,21 @@ how it works and what it can't read). There's no name, email or password.
   which starts the player's Player if there's none and keeps it for 400 days
   after its last sync rather than 180: an account goes after a year unused,
   and the notes should never go first. That Worker can't check there's an
-  account, but starting a Player is no more than making a recovery code does,
-  and it's limited per address (`keep`, 10 an hour).
-- **Signing in makes the device the account's surveyor,** the way a recovery
-  code does (`takeRecovered`): its own notes and guilds join theirs. An account
+  account, so it's limited per address (`keep`, 10 an hour).
+- **Signing in makes the device the account's surveyor** (`takeNamed`). Syncing
+  starts there with this device's settings older than theirs, so the first
+  sync brings their initials, guilds and labels, mutes and notes (a setting
+  changed there before that sync answers waits for it, and goes up only if they
+  had none). The device's own notes join them, and its guilds too: joined
+  again as the account's surveyor, kept aside until their list arrives, then
+  added to it up to five (any that don't fit are left), and the merged list goes
+  back as the newest settings. Its old self leaves them. An account
   that has no surveyor yet, as one made for Road trip weather hasn't, is given
   this device's.
 - **Signed in means syncing.** Stopping on this device signs it out, and
   stopping on every device takes the surveyor out of the account too, since the
-  notes behind it are gone. Linking to another surveyor, or using a recovery
-  code for one, signs out and leaves the account as it was.
+  notes behind it are gone. Linking to another surveyor signs out
+  and leaves the account as it was.
 - **Signing out** leaves the device the surveyor it is. **Deleting the account**
   asks for the passkey, and takes what every site keeps in it.
 - **The page asks the account once a day,** a few seconds after it opens, so
@@ -978,8 +940,13 @@ how it works and what it can't read). There's no name, email or password.
 - **Its keys** are a copy of `accounts/keys.js`, which must never change
   (`worker/test/account-keys.test.js`).
 - **Its recovery code** isn't for here. Made in Road trip weather, it's entered
-  there, where a new passkey can be made with it, which then signs in here. The
-  recovery code above goes to the games' Worker, so the account's never should.
+  there, where a new passkey can be made with it, which then signs in here, and
+  the account's card says so. It must never go to the games' Worker, so **I have
+  a code** refuses anything but a link code's eight characters without sending it.
+- **It took the place of Letterfield's own recovery code** on 2026-12-27, when
+  nobody had one saved: twenty characters that did what a passkey does, but had
+  to be kept somewhere, and were easily mixed up with the account's. Its table,
+  `recovery` (migration 0005), is empty and nothing reads it.
 
 Previews use the accounts Worker's own preview copy
 (`scripts/point_preview.py`), so an account made in one is a test one.
@@ -995,10 +962,9 @@ player's own devices reach it:
                             → {epoch, at, finds, novas, settings?, settingsAt?} | {off: true}
     POST /v1/player/forget  {token} → {off: true}
 
-- **Only a link, a recovery code or an account starts one.** Redeeming a link
-  code, saving a recovery code or signing in starts the player's Player
-  (removing a code starts none); until then a sync answers `off` and stores nothing. So a player who never linked a device or
-  saved a code keeps everything in their browser, as before, and making
+- **Only a link or an account starts one.** Redeeming a link code or signing in
+  starts the player's Player; until then a sync answers `off` and stores
+  nothing. So a player who never linked a device or signed in keeps everything in their browser, as before, and making
   Players costs as much as making codes, which is limited per address.
 - **A sync carries what's new.** Every row has the version it last changed
   in. A device sends what changed on it since its last sync (the finds and

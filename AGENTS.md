@@ -222,7 +222,7 @@ The machines each page keeps:
 | | `who` (the list of surveyors) | closed, loading, ready, refreshing, failed |
 | | `peoplePage` (the Surveyors drawer's page) | list, you |
 | | `guild` (your guilds, up to five) | out, naming, making, invited, joining, in, confirming, leaving |
-| | `pair` (linking another device, and the recovery code) | idle, making, showing, used, entering, redeeming, done, failed, recovery, keeping, kept, removing, stop, stopping, account |
+| | `pair` (linking another device) | idle, making, showing, used, entering, redeeming, done, failed, stop, stopping, account |
 | | `pairCode` (a link code made here, watched until used) | none, making, waiting, used, gone |
 | | `account` (signing in with a passkey) | out, making, unfinished, finishing, signing, in, asking, deleting, done |
 | | `sync` (keeping linked devices in step) | off, idle, syncing, failed |
@@ -376,8 +376,7 @@ turn down), a session with an error always keeps its replay, and one page
 load sends at most 25 errors, 3 of any one message, so a bug that throws
 every frame can't use up the month's quota. To hide something else from replays, give it the
 `sentry-mask` class. Anything that lets someone play as the player (a
-recovery or link code) needs it, wherever it can show, a screen reader's
-status included. That class only hides text: a picture, like a QR code, takes
+link code) needs it, wherever it can show, a screen reader's status included. That class only hides text: a picture, like a QR code, takes
 `sentry-block`, and an attribute is recorded as it is, so never put a code, or
 HTML that holds one, in a `data-` attribute. IP addresses aren't sent. `tests/test_telemetry.py`
 serves the site under its real hostname to check that it reports errors
@@ -1040,10 +1039,7 @@ per sector of the map, plus an Atlas for the world's totals
   characters to type. It carries the token, initials, guild and mutes, and
   starts a Player (a Durable Object per player) that keeps the linked
   devices' field notes, supernovas and settings in step ("Syncing linked
-  devices"). Nothing syncs for a player who never linked a device. A
-  recovery code, which the player saves, does the same with no other device
-  to hand ("A recovery code"); the Worker keeps the token sealed with it,
-  never the code or the token.
+  devices"). Nothing syncs for a player who never linked a device.
 - A passkey account does it with nothing to keep ("A passkey account" in
   `worker/SURVEY.md`). It's shared with tools.michaelwarkentin.com and kept by
   the accounts Worker in mwarkentin/tools, whose address is `ACCOUNTS_URL`
@@ -1057,8 +1053,7 @@ per sector of the map, plus an Atlas for the world's totals
   `tests/test_letterfield_surveyors.py` for the list and emotes,
   `tests/test_letterfield_guilds.py` for guilds,
   `tests/test_letterfield_linking.py` for linking devices,
-  `tests/test_letterfield_sync.py` for syncing them and
-  `tests/test_letterfield_recovery.py` for recovery codes, and
+  `tests/test_letterfield_sync.py` for syncing them, and
   `tests/test_letterfield_account.py` for the account, with
   `tests/fake_accounts.py` and Chromium's stand-in for passkeys. The real
   Worker's stand-in answers the survey with an empty fake too, and its

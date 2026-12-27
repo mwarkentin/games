@@ -6923,6 +6923,9 @@ function ray(x, y) {
   return V3.norm([far[0] - Cam.eye[0], far[1] - Cam.eye[1], far[2] - Cam.eye[2]]);
 }
 // The bit of fabric under a point on the screen, give or take `slop` pixels; the nearest, if there are several.
+// It's a corner of his cloth that's found, so the reach is never less than the way from the middle of a square
+// to its corners, which on a big screen, or close up, is more than any number of pixels.
+const REACH = 0.1; // metres
 function pick(x, y, slop) {
   const d = ray(x, y);
   const e = Cam.eye;
@@ -6935,8 +6938,9 @@ function pick(x, y, slop) {
       const t = V3.dot(v, d);
       if (t < 0.5) continue;
       const off = (Math.hypot(v[0] - d[0] * t, v[1] - d[1] * t, v[2] - d[2] * t) * scale) / t;
-      const score = t + off * 0.06;
-      if (off <= slop && score < least) {
+      const reach = Math.max(slop, (REACH * scale) / t);
+      const score = t + (off / reach) * slop * 0.06;
+      if (off <= reach && score < least) {
         least = score;
         best = { guy, i };
       }

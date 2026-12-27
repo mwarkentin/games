@@ -178,7 +178,7 @@ def test_a_scene_thats_new_every_frame_hands_replays_a_picture_now_and_then(
 
 
 def test_replays_never_show_a_code_that_plays_as_you(page: Page, production, sentry, errors):
-    """Letterfield's recovery and link codes make whoever has one that surveyor. Replays recorded them
+    """Letterfield's link codes make whoever has one that surveyor. Replays recorded them
     as text, as a QR code and in an attribute that kept a copy of the card's HTML."""
     # With no clipboard, Copy shows the words themselves, and says them to a screen reader.
     page.add_init_script(
@@ -190,17 +190,6 @@ def test_replays_never_show_a_code_that_plays_as_you(page: Page, production, sen
     page.wait_for_function("window.Sentry?.getReplay()?.getRecordingMode()")
     open_you(page)
     card, said, aloud = page.locator("#pairCard"), page.locator("#pairSaid"), page.locator("#findSay")
-
-    card.get_by_role("button", name="Recovery code").click()
-    card.get_by_role("button", name="Make one").click()
-    expect(page.locator("html")).to_have_attribute("data-pair", "kept")
-    recovery_code = page.evaluate("window.__lf.recoveryCode()")
-    shown = "-".join(re.findall(".{4}", recovery_code))
-    expect(card.locator("#recoveryCode")).to_have_text(shown)
-    card.get_by_role("button", name="Copy").click()
-    expect(said).to_have_text(shown)
-    expect(aloud).to_have_text(shown)
-    card.get_by_role("button", name="Done").click()
 
     card.get_by_role("button", name="Link another device").click()
     qr = card.locator("#pairQr path").get_attribute("d")
@@ -215,7 +204,6 @@ def test_replays_never_show_a_code_that_plays_as_you(page: Page, production, sen
     seen = json.dumps([event for event in sentry.replayed() if event["type"] in (2, 3)])
     assert "Scan this with the other device" in seen, "the replay should have the card, all but its codes"
     leaked = {
-        "recovery code": recovery_code in seen or shown in seen,
         "link code": link_code in seen or f"{link_code[:4]}-{link_code[4:]}" in seen,
         "QR code": qr in seen,
     }

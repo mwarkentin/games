@@ -13,7 +13,7 @@ import { routeDefine } from './define.js';
 import { corsHeaders, handle, json } from './leaderboard.js';
 import { routeSurvey } from './survey.js';
 import { routeLog } from './survey-log.js';
-import { routeLinks, routePlayers, routeRecovery } from './players.js';
+import { routeLinks, routePlayers } from './players.js';
 import { routeBadges } from './achievements.js';
 import { routeGuilds } from './survey-guild.js';
 import { routeSurveyors } from './survey-social.js';
@@ -32,7 +32,7 @@ export default {
       const { pathname } = new URL(request.url);
       if (pathname.startsWith('/v1/war/')) return await handleWar(request, env);
       if (pathname.startsWith('/v1/fogbound/')) return await handleFogbound(request, env);
-      const survey = routeSurvey(request, env) ?? routeSurveyors(request, env) ?? routeGuilds(request, env) ?? routeLinks(request, env) ?? routePlayers(request, env) ?? routeRecovery(request, env) ?? routeBadges(request, env) ?? routeLog(request, env) ?? routeDefine(request, env);
+      const survey = routeSurvey(request, env) ?? routeSurveyors(request, env) ?? routeGuilds(request, env) ?? routeLinks(request, env) ?? routePlayers(request, env) ?? routeBadges(request, env) ?? routeLog(request, env) ?? routeDefine(request, env);
       return await (survey ?? handle(request, env));
     } catch (error) {
       console.error(error);
