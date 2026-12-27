@@ -1024,6 +1024,10 @@ holds boxes sealed in the page. War, Fogbound and Letterfield have it so far.
   `sync.js`, the card, its two machines and the syncing, for War and Fogbound.
   Letterfield brings a surveyor, guilds and notes along too, so its card and
   its syncing are its own ("A passkey account" in `worker/SURVEY.md`).
+- **Looking after the account** (its passkeys, its recovery code, signing out a
+  lost phone) is the accounts Worker's own page, at `ACCOUNTS_URL`, which each
+  card links to as "Manage your account". It holds the account's own key, so
+  never do any of that in a game.
 - **`ACCOUNTS_URL`** in each page is the Worker's address. Empty hides the
   account, and so does a browser without passkeys. No query string overrides
   it, since a link could then ask someone for their passkey.
