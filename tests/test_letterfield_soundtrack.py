@@ -103,6 +103,19 @@ def test_every_piece_the_game_plays_is_on_the_album(page: Page, site_url, errors
     assert errors == []
 
 
+def test_the_recorder_serves_everything_the_game_needs(page: Page):
+    """It has a server of its own, which must hand over every module the page
+    imports, with none of the addresses of our Workers left in."""
+    server, url = render_album.serve_game()
+    try:
+        render_album.refuse_other_hosts(page)
+        render_album.open_game(page, url)
+        assert page.evaluate("() => Object.keys(__lf.musicTracks).length") > 0
+        assert "michaelwarkentin.com'" not in page.request.get(f"{url}/letterfield").text()
+    finally:
+        server.shutdown()
+
+
 def test_a_quiet_track_is_raised_only_as_far_as_its_peaks_allow():
     # Dripstone, nearly all silence, measures far under the target: its drops'
     # peaks, not its loudness, set how far it's raised, so its quiet isn't pushed up.
