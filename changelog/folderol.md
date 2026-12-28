@@ -5,6 +5,10 @@
   only the bottom edge of what you drew, and carries on from there.
 - Say how many drawings there'll be, from three to six, or keep going until
   somebody says that's everyone. Then unfold it, one drawing at a time.
+- Set a time limit for each drawing, from half a minute to five. When it runs
+  out, the drawing folds itself over, finished or not. The last five seconds
+  count down across the paper and tick, unless you press the speaker beside the
+  minutes to stop the ticking.
 - Nine felt-tip pens in four thicknesses, an eraser, undo and redo. Lines that
   run off the bottom of the page meet the next drawing's exactly.
 - Look closer at the finished picture, replay the unfolding, or save it.
