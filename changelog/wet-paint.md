@@ -1,8 +1,8 @@
 ## 2026-12-28
 
-- Tip the board by tilting your phone. Pick Tip, hold a finger on the board and
-  tilt, and the paint runs that way. Press Tip again to turn that off. Dragging
-  the board still tips it.
+- Your phone can be the board. Pick Tip, and the paint runs however you're really
+  holding it: tilt it to send the paint that way, and hold it flat to stop. Press
+  Tip again to turn that off. Dragging the board still tips it.
 
 ## 2026-12-27
 
