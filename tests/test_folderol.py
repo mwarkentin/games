@@ -17,6 +17,21 @@ PHONE = {"width": 375, "height": 667}
 BLACK, RED = [35, 33, 43, 255], [236, 58, 38, 255]
 LEGS = [[(0.3, 0.3), (0.3, 1.1)], [(0.7, 0.3), (0.7, 1.1)]]  # two lines right off the bottom
 BLOB = [[(0.4, 0.4), (0.6, 0.4)]]  # nowhere near an edge
+# Keeps when each note starts, and how many audio contexts the page makes (not the ones it only renders into).
+HEAR = """
+(() => {
+  const heard = window.__heard = { contexts: 0, notes: [], states: () => made.map((it) => it.state) };
+  const made = [];
+  window.AudioContext = class extends window.AudioContext {
+    constructor(...args) { super(...args); made.push(this); heard.contexts += 1; }
+  };
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (...args) {
+    if (this.context instanceof AudioContext) heard.notes.push(performance.now());
+    return start.apply(this, args);
+  };
+})()
+"""
 AT_REST = "(e) => Promise.all(e.getAnimations().map((a) => a.finished))"
 
 
@@ -248,6 +263,76 @@ def test_the_last_seconds_are_pointed_out(page: Page, site_url):
     leave(page, 9_900)
     expect(clock).to_have_class(re.compile("late"))
     expect(says).to_have_text("10 seconds left")
+
+
+def notes(page: Page) -> int:
+    return page.evaluate("__heard.notes.length")
+
+
+def test_it_ticks_for_the_last_five_seconds(page: Page, site_url, errors):
+    page.add_init_script(HEAR)
+    start(page, site_url, limit="½")
+    page.wait_for_function("__heard.states()[0] === 'running'")  # the press that began the drawing let it
+    leave(page, 7_300)
+    page.wait_for_timeout(1_500)
+    assert notes(page) == 0  # 6 and 5.8 seconds left
+    leave(page, 5_300)
+    expect(page.locator("html")).to_have_attribute("data-screen", "passing", timeout=15_000)
+    times = page.evaluate("__heard.notes")
+    assert len(times) == 5
+    assert all(700 < b - a < 1_300 for a, b in zip(times, times[1:], strict=False)), times
+    page.wait_for_function("__heard.states()[0] === 'suspended'")  # nothing to do while it changes hands
+
+    next_player(page)
+    page.wait_for_function("__heard.states()[0] === 'running'")
+    draw(page)
+    leave(page, 1_100)
+    page.wait_for_function("__heard.notes.length === 6")
+    assert page.evaluate("__heard.contexts") == 1
+    assert errors == []
+
+
+def test_the_ticking_can_be_switched_off(page: Page, site_url, errors):
+    page.add_init_script(HEAR)
+    open_game(page, site_url)
+    switch = page.get_by_role("button", name="Tick for the last five seconds")
+    expect(switch).to_be_hidden()  # nothing ticks without a limit
+    page.locator("#limits label", has_text="½").click()
+    expect(switch).to_have_attribute("aria-pressed", "true")
+    switch.click()
+    expect(switch).to_have_attribute("aria-pressed", "false")
+    page.click("#startBtn")
+    is_now(page, "drawing")
+    draw(page)
+    leave(page, 1_300)
+    is_now(page, "passing")
+    assert page.evaluate("[__heard.contexts, __heard.notes.length]") == [0, 0]  # no audio at all
+
+    page.reload()
+    expect(switch).to_have_attribute("aria-pressed", "false")  # as they left it
+    switch.click()
+    page.wait_for_function("__heard.notes.length === 1")  # what it sounds like
+    page.wait_for_function("__heard.states()[0] === 'suspended'")
+    is_now(page, "menu")
+    page.reload()
+    expect(switch).to_have_attribute("aria-pressed", "true")
+    assert errors == []
+
+
+def test_a_game_without_a_limit_makes_no_sound(page: Page, site_url):
+    page.add_init_script(HEAR)
+    start(page, site_url)
+    draw(page)
+    finish(page)
+    assert page.evaluate("[__heard.contexts, __heard.notes.length]") == [0, 0]
+
+
+def test_a_tick_is_heard_and_doesnt_clip(page: Page, site_url):
+    open_game(page, site_url)
+    for high in (True, False):
+        samples = page.evaluate("(high) => __folderol.tick(high)", high)
+        assert 0.3 < max(map(abs, samples)) < 0.9
+        assert max(map(abs, samples[-300:])) < 0.01  # it's over within a tenth of a second
 
 
 def test_the_clock_waits_while_nobody_can_draw(page: Page, site_url):
@@ -615,7 +700,11 @@ def test_everything_fits_the_screen(page: Page, site_url, size, limit):
                 )
 
     open_game(page, site_url)
-    fits("#limits span", "#startBtn")
+    fits("#limits span", "#startBtn", "#soundBtn")
+    sound, above, below = (
+        page.locator(it).last.bounding_box() for it in ("#soundBtn", "#goals span", "#limits span")
+    )  # between the two rows, and over neither
+    assert above["y"] + above["height"] <= sound["y"] and sound["y"] + sound["height"] <= below["y"]
     start(page, site_url, limit=limit)
     fits("#page", "#doneBtn", "#homeBtn", "#undoBtn", "#wipeBtn", "#sizes i", "#pens label", "#turn")
     if limit:

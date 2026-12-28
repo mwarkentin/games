@@ -1274,6 +1274,11 @@ the edge of the drawing before. It has no score and talks to no server.
   hands. At nothing left it's `foldOver()`, as if they'd pressed Done, and
   `timesUp()` is how the hand-over knows. Nobody goes back to a drawing whose
   time ran out, unless it's blank, which gets another go.
+- **It ticks for the last five seconds** (`TICKS`, `tick()`), the game's only
+  sound. The switch is beside the minutes on the menu, there only when there's a
+  limit, and kept in `folderol:sound`. The audio is made by the press that starts
+  a drawing, and stopped when the drawing's over, so an idle page does no work
+  for it. With no limit there's never any.
 - **A drawing is its lines, not a picture:** each mark is a pen (or `RUBBER`, or
   `WIPE` for a clear), a width and points, in thousandths of the paper's width,
   so it's drawn again at any size. What crosses a fold is cut off exactly at
@@ -1291,7 +1296,8 @@ the edge of the drawing before. It has no score and talks to no server.
   under open licences), one to each fold.
 - **`#debug`** stops the creature changing by itself. `__folderol.state()` says
   how the game stands, `at()` the colour at a place on a canvas, `pace()` how
-  fast folds move, and `left()` sets the milliseconds left on the clock.
+  fast folds move, `left()` sets the milliseconds left on the clock, and `tick()`
+  is a tick's samples.
 
 ## Underfoot
 

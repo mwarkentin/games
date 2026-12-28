@@ -89,6 +89,11 @@ button:disabled { opacity: .45; cursor: default; }
 .picks label + label span { padding-inline: 0; }
 .picks [value="30"] + span { font-size: 23px; line-height: 1; }
 .picks input:checked + span { background: var(--text); color: var(--on-text); }
+#start fieldset { position: relative; }
+#soundBtn { position: absolute; right: 0; bottom: 48px; width: 46px; height: 34px; display: grid; place-items: center end; padding-right: 6px; }
+#soundBtn svg { width: 25px; height: 25px; stroke: var(--text); stroke-width: 2.2; }
+#soundBtn[aria-pressed="true"] .cross, #soundBtn[aria-pressed="false"] .waves { display: none; }
+#limits:has([value="0"]:checked) + #soundBtn { visibility: hidden; }
 #go { display: flex; flex-wrap: wrap; gap: 8px; }
 #go button { flex: 1 0 auto; padding-inline: 12px; white-space: nowrap; }
 #feedback { font-size: 15px; text-align: center; }
@@ -190,6 +195,7 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
   #start legend { padding: 0; }
   #start button { min-height: 44px; font-size: 18px; }
   .picks span { height: 42px; }
+  #start #soundBtn { bottom: 43px; height: 27px; min-height: 0; }
   #menu #feedback { font-size: 14px; }
   #table { flex-direction: row; }
   #bar { flex-direction: column; padding: 56px 4px 6px 8px; width: 74px; gap: 0; }
@@ -317,6 +323,7 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
         <label><input type="radio" name="limit" value="120"><span>2</span></label>
         <label><input type="radio" name="limit" value="300"><span>5</span></label>
       </div>
+      <button type="button" id="soundBtn" aria-pressed="true" aria-label="Tick for the last five seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
     </fieldset>
     <div id="go">
       <button type="button" id="keptBtn" hidden></button>
@@ -736,7 +743,10 @@ desk.addEventListener('pointermove', (e) => {
   for (const step of steps.length ? steps : [e]) moveTo(...onPaper(step));
 });
 for (const type of ['pointerup', 'pointercancel']) {
-  desk.addEventListener(type, (e) => live?.id === e.pointerId && lift());
+  desk.addEventListener(type, (e) => {
+    if (live?.id === e.pointerId) lift();
+    if (game?.limit) wake(); // a phone call can stop the sound, and only a touch can start it again
+  });
 }
 
 // The keyboard's pen: arrows move it, Space puts it down and lifts it.
@@ -837,6 +847,7 @@ function begin() {
  *  THE CLOCK
  * ------------------------------------------------------------------ */
 const LATE = 10; // seconds left when it says so
+const TICKS = 5; // and when it starts to tick
 const windUp = () => { game.left = game.limit * 1000; };
 const timesUp = () => game.limit > 0 && game.left <= 0;
 
@@ -844,16 +855,23 @@ const timesUp = () => game.limit > 0 && game.left <= 0;
 function runClock() {
   showClock();
   if (!game.limit) return;
+  wake();
   const at = Screen.seq;
   let last = performance.now();
   const look = () => {
     if (Screen.seq !== at) return;
     const t = performance.now();
+    const before = Math.ceil(game.left / 1000);
     if (!document.hidden) game.left = Math.max(0, game.left - Math.min(500, t - last)); // never far at once, so a phone that slept loses nothing
     last = t;
     showClock();
-    if (timesUp()) foldOver();
-    else setTimeout(look, Math.min(100, game.left));
+    if (timesUp()) {
+      foldOver();
+      return;
+    }
+    const secs = Math.ceil(game.left / 1000);
+    if (secs < before && secs <= TICKS && ticking && audio?.state === 'running') tick(secs % 2);
+    setTimeout(look, Math.min(100, game.left % 1000 || 1000)); // on the second exactly, so the ticks are even
   };
   setTimeout(look);
 }
@@ -870,6 +888,46 @@ function showClock() {
   clock.classList.toggle('late', late);
   $('says').textContent = late ? `${secs} seconds left` : '';
 }
+
+// The ticking: a woodblock, high and low by turns. Its audio starts with the press that starts a drawing, as browsers
+// want, and stops once the drawing's over.
+let ticking = true; // whether they want it
+let audio = null;
+function wake() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!ticking || !AC) return;
+  audio ||= new AC();
+  if (audio.state !== 'running') audio.resume().catch(() => {});
+}
+function hush() {
+  setTimeout(() => Screen.is('drawing') || audio?.suspend().catch(() => {}), 300);
+}
+function tick(high, ctx = audio) {
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const loud = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(high ? 2300 : 1700, t);
+  osc.frequency.exponentialRampToValueAtTime(high ? 1660 : 1240, t + 0.015);
+  loud.gain.setValueAtTime(0, t);
+  loud.gain.linearRampToValueAtTime(0.5, t + 0.002);
+  loud.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+  osc.connect(loud).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + 0.09);
+}
+function wantTicking(yes) {
+  ticking = yes;
+  $('soundBtn').setAttribute('aria-pressed', yes);
+}
+$('soundBtn').addEventListener('click', () => {
+  wantTicking(!ticking);
+  try { localStorage.setItem('folderol:sound', ticking ? 'on' : 'off'); } catch { /* it'll tick again next time */ }
+  if (!ticking) return;
+  wake();
+  if (audio) tick(true); // so they know what they've asked for
+  hush();
+});
 
 /* ------------------------------------------------------------------ *
  *  HANDING IT OVER
@@ -1215,6 +1273,7 @@ const Screen = machine('screen', {
     for (const id of new Set(Object.values(SCENES))) $(id).hidden = id !== SCENES[to];
     $('homeBtn').hidden = !['drawing', 'passing'].includes(to);
     if (SCENES[from] === 'show' && SCENES[to] !== 'show') takeDown();
+    if (from === 'drawing') hush();
     if (to === 'menu') openMenu();
     if (to === 'drawing') {
       game.h ||= shape();
@@ -1253,6 +1312,7 @@ try {
     const usual = document.querySelector(`input[name="${name}"][value="${Number(localStorage.getItem(`folderol:${name}`))}"]`);
     if (usual) usual.checked = true;
   }
+  wantTicking(localStorage.getItem('folderol:sound') !== 'off');
 } catch { /* no storage: the usual start */ }
 pick('pen', 0);
 pick('size', 1);
@@ -1273,6 +1333,12 @@ if (DEBUG) {
     },
     pace(by) { pace = by; },
     left(ms) { game.left = ms; },
+    // a tick's samples, to see how loud it is
+    async tick(high) {
+      const ctx = new OfflineAudioContext(1, 4410, 44100);
+      tick(high, ctx);
+      return [...(await ctx.startRendering()).getChannelData(0)];
+    },
     pack,
     unpack,
   };
