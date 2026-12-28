@@ -1,0 +1,493 @@
+"""Folderol: drawing, folding it over, handing it on, and unfolding the picture.
+
+Drawings are made with the mouse, at places given as how far across and down the
+paper. `__folderol` (in #debug) says how the game stands, what colour a canvas is
+at a place, and how fast folds move. See "Folderol" in AGENTS.md.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+import pytest
+from playwright.sync_api import Locator, Page, expect
+
+PHONE = {"width": 375, "height": 667}
+BLACK, RED = [35, 33, 43, 255], [236, 58, 38, 255]
+LEGS = [[(0.3, 0.3), (0.3, 1.1)], [(0.7, 0.3), (0.7, 1.1)]]  # two lines right off the bottom
+BLOB = [[(0.4, 0.4), (0.6, 0.4)]]  # nowhere near an edge
+AT_REST = "(e) => Promise.all(e.getAnimations().map((a) => a.finished))"
+
+
+@pytest.fixture(autouse=True)
+def on_a_phone(page: Page):
+    page.set_viewport_size(PHONE)
+
+
+def is_now(page: Page, screen: str) -> None:
+    expect(page.locator("html")).to_have_attribute("data-screen", screen)
+
+
+def open_game(page: Page, site_url: str) -> None:
+    page.goto(f"{site_url}/folderol#debug")
+    page.evaluate("__folderol.pace(.05)")
+
+
+def start(page: Page, site_url: str, goal: str | None = None) -> None:
+    open_game(page, site_url)
+    if goal:
+        page.locator("#goals label", has_text=re.compile(f"^{goal}$")).click()
+    page.click("#startBtn")
+    is_now(page, "drawing")
+
+
+def line(page: Page, *path: tuple[float, float]) -> None:
+    box = page.locator("#page").bounding_box()
+    places = [(box["x"] + x * box["width"], box["y"] + y * box["height"]) for x, y in path]
+    page.mouse.move(*places[0])
+    page.mouse.down()
+    for place in places[1:]:
+        page.mouse.move(*place, steps=8)
+    page.mouse.up()
+
+
+def draw(page: Page, lines=LEGS, pen: str | None = None) -> None:
+    if pen:
+        page.locator(f"#pens label:has([aria-label='{pen}'])").click()
+    for path in lines:
+        line(page, *path)
+
+
+def finish(page: Page) -> None:
+    page.click("#doneBtn")
+    is_now(page, "passing")
+
+
+def next_player(page: Page) -> None:
+    page.click("#nextBtn")
+    is_now(page, "drawing")
+
+
+def unfold(page: Page) -> None:
+    page.click("#unfoldBtn")
+    is_now(page, "whole")
+
+
+def at(page: Page, what: str | int, x: float, y: float) -> list[int]:
+    return page.evaluate("([what, x, y]) => __folderol.at(what, x, y)", [what, x, y])
+
+
+def papers(page: Page) -> list[dict]:
+    return page.evaluate("__folderol.state().game.papers")
+
+
+def marks(page: Page) -> int:
+    return len(papers(page)[-1]["marks"])
+
+
+def folds(page: Page) -> Locator:
+    return page.locator("#roll canvas")
+
+
+def test_players_draw_until_they_say_thats_everyone(page: Page, site_url, errors):
+    start(page, site_url)
+    expect(page.locator("#turn")).to_have_text("Drawing 1")
+    expect(page.locator("#peek")).to_be_hidden()
+    draw(page)
+    finish(page)
+    expect(page.locator("#unfoldBtn")).to_be_hidden()  # one drawing isn't folded yet
+    next_player(page)
+    expect(page.locator("#turn")).to_have_text("Drawing 2")
+    draw(page, pen="Red")
+    finish(page)
+    unfold(page)
+
+    expect(folds(page)).to_have_count(2)
+    assert at(page, 0, 0.3, 0.7) == BLACK
+    assert at(page, 1, 0.3, 0.7) == RED
+    assert at(page, 1, 0.5, 0.5) == [255, 255, 255, 255]
+    assert errors == []
+
+
+def test_the_next_player_sees_the_edge_and_no_more(page: Page, site_url):
+    start(page, site_url)
+    draw(page, [*LEGS, [(0.45, 0.4), (0.55, 0.4)]])  # and something they mustn't see
+    finish(page)
+    expect(page.locator("canvas:visible")).to_have_count(0)  # nothing shows while it changes hands
+    next_player(page)
+
+    expect(page.locator("canvas:visible")).to_have_count(2)
+    peek, paper = (page.locator(f"#{name}").bounding_box() for name in ("peek", "page"))
+    assert peek["height"] == pytest.approx(paper["height"] / 10, abs=1)
+    assert peek["y"] + peek["height"] == pytest.approx(paper["y"], abs=1)
+    assert at(page, "peek", 0.3, 0.5) == at(page, "peek", 0.7, 0.5) == BLACK
+    across = page.evaluate(
+        "[...Array(200).keys()].filter((i) => __folderol.at('peek', i / 200, .5)[3] > 0).map((i) => i / 200)"
+    )
+    assert all(abs(x - 0.3) < 0.03 or abs(x - 0.7) < 0.03 for x in across), across
+    assert marks(page) == 0
+    assert at(page, "page", 0.3, 0.5)[3] == 0
+
+
+def test_a_line_carried_over_the_fold_meets_the_one_before(page: Page, site_url):
+    start(page, site_url)
+    draw(page)
+    finish(page)
+    next_player(page)
+    draw(page, [[(0.3, -0.06), (0.3, 0.5)]])  # begun up on the edge that's showing
+    finish(page)
+    unfold(page)
+    assert at(page, 0, 0.3, 0.995) == at(page, 1, 0.3, 0.002) == BLACK
+    assert at(page, 0, 0.5, 0.995)[3] == 255  # paper
+
+
+def test_a_set_number_of_drawings(page: Page, site_url):
+    start(page, site_url, "3")
+    for n in (1, 2):
+        expect(page.locator("#turn")).to_have_text(f"Drawing {n} of 3")
+        expect(page.locator("#fold")).to_be_visible()
+        draw(page)
+        finish(page)
+        expect(page.locator("#passTitle")).to_have_text("Pass it on")
+        expect(page.locator("#nextBtn")).to_have_text(f"Start drawing {n + 1}")
+        next_player(page)
+    expect(page.locator("#hint")).to_contain_text("last one")
+    expect(page.locator("#fold")).to_be_hidden()  # nobody's next
+    draw(page, BLOB)
+    finish(page)
+    expect(page.locator("#passTitle")).to_have_text("All folded up")
+    expect(page.locator("#nextBtn")).to_be_hidden()
+    unfold(page)
+    expect(folds(page)).to_have_count(3)
+
+    page.reload()
+    expect(page.locator("#goals input:checked")).to_have_value("3")  # as they had it last
+
+
+def test_a_set_number_can_stop_early(page: Page, site_url):
+    start(page, site_url, "6")
+    for _ in range(2):
+        draw(page)
+        finish(page)
+        if len(papers(page)) < 2:
+            next_player(page)
+    unfold(page)
+    expect(folds(page)).to_have_count(2)
+
+
+def test_a_bare_edge_is_pointed_out_and_can_be_put_right(page: Page, site_url):
+    start(page, site_url)
+    note = page.locator("#fold span")
+    expect(note).to_be_visible()
+    draw(page, BLOB)
+    expect(note).to_be_visible()
+    finish(page)
+    expect(page.locator("#passSays")).to_contain_text("nothing on the bottom edge")
+    page.get_by_role("button", name="Add a line to drawing 1").click()
+    is_now(page, "drawing")
+    assert marks(page) == 1
+    draw(page)
+    expect(note).to_be_hidden()
+    finish(page)
+    expect(page.locator("#passSays")).not_to_contain_text("nothing on the bottom edge")
+    expect(page.locator("#backBtn")).to_have_text("Go back to drawing 1")
+
+
+def test_undo_redo_clear_and_the_eraser(page: Page, site_url, errors):
+    start(page, site_url)
+    done, undo, redo, clear = (page.locator(f"#{name}Btn") for name in ("done", "undo", "redo", "wipe"))
+    for button in (done, undo, redo, clear):
+        expect(button).to_be_disabled()
+    draw(page)
+    expect(page.locator("#hint")).to_be_hidden()
+    assert at(page, "page", 0.7, 0.6) == BLACK
+    undo.click()
+    assert at(page, "page", 0.7, 0.6)[3] == 0
+    assert at(page, "page", 0.3, 0.6) == BLACK
+    redo.click()
+    assert at(page, "page", 0.7, 0.6) == BLACK
+    expect(redo).to_be_disabled()
+
+    clear.click()
+    assert at(page, "page", 0.3, 0.6)[3] == 0
+    expect(done).to_be_disabled()  # a blank page can't be passed on
+    page.keyboard.press("Control+z")
+    assert at(page, "page", 0.3, 0.6) == BLACK
+    expect(done).to_be_enabled()
+
+    draw(page, [[(0.2, 0.6), (0.4, 0.6)]], pen="Eraser")
+    assert at(page, "page", 0.3, 0.6)[3] == 0
+    assert at(page, "page", 0.3, 0.8) == BLACK
+    assert errors == []
+
+
+def test_a_line_that_misses_the_paper_isnt_kept(page: Page, site_url):
+    start(page, site_url)
+    line(page, (0.3, 1.08), (0.6, 1.1))
+    assert marks(page) == 0
+    expect(page.locator("#hint")).to_be_visible()
+    expect(page.locator("#undoBtn")).to_be_disabled()
+
+
+def test_a_hand_resting_beside_a_stylus_draws_nothing(page: Page, site_url):
+    start(page, site_url)
+    box = page.locator("#page").bounding_box()
+    cdp = page.context.new_cdp_session(page)
+
+    def stylus(kind: str, x: float) -> None:
+        cdp.send(
+            "Input.dispatchMouseEvent",
+            {
+                "type": kind,
+                "x": box["x"] + x,
+                "y": box["y"] + 100,
+                "button": "left",
+                "buttons": 1,
+                "clickCount": 1,
+                "pointerType": "pen",
+            },
+        )
+
+    def touch() -> None:
+        point = [{"x": box["x"] + 150, "y": box["y"] + 300}]
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+    touch()
+    assert marks(page) == 1  # a finger draws
+    stylus("mousePressed", 50)
+    stylus("mouseMoved", 120)
+    stylus("mouseReleased", 120)
+    assert marks(page) == 2
+    touch()
+    assert marks(page) == 2  # until there's a stylus
+
+
+def test_a_game_is_kept_when_the_page_goes(page: Page, site_url, errors):
+    start(page, site_url)
+    draw(page)
+    finish(page)
+    next_player(page)
+    draw(page, BLOB, pen="Red")
+    page.reload()
+    is_now(page, "menu")
+    page.get_by_role("button", name="Carry on, drawing 2").click()
+    is_now(page, "drawing")
+    expect(page.locator("#pens input:checked")).to_have_attribute("aria-label", "Black")
+    assert at(page, "page", 0.5, 0.4) == RED
+    assert at(page, "peek", 0.3, 0.5) == BLACK
+
+    page.evaluate("__folderol.pace(.05)")
+    finish(page)
+    page.reload()
+    page.get_by_role("button", name="Carry on to drawing 3").click()
+    is_now(page, "passing")
+    unfold(page)
+    page.reload()
+    page.get_by_role("button", name="Last picture").click()
+    is_now(page, "whole")
+    expect(folds(page)).to_have_count(2)
+    assert errors == []
+
+
+@pytest.mark.parametrize(
+    "kept",
+    [
+        "not json",
+        "null",
+        json.dumps({"v": 1, "h": 1000, "goal": 0, "stage": "drawing", "papers": []}),
+        json.dumps({"v": 1, "h": 1000, "goal": 0, "stage": "lost", "papers": [{"marks": []}]}),
+        json.dumps({"v": 1, "h": 1000, "goal": 0, "stage": "drawing", "papers": [{"marks": [[99, 5, "??"]]}]}),
+        json.dumps({"v": 1, "h": 1000, "goal": 0, "stage": "drawing", "papers": [{"marks": [[0, 5, "?"]]}]}),
+    ],
+)
+def test_a_kept_game_that_makes_no_sense_makes_way(page: Page, site_url, errors, kept):
+    page.add_init_script(f"localStorage.setItem('folderol:game', {json.dumps(kept)})")
+    open_game(page, site_url)
+    expect(page.locator("#keptBtn")).to_be_hidden()
+    page.click("#startBtn")
+    is_now(page, "drawing")
+    assert errors == []
+
+
+def test_starting_again_asks_before_throwing_anything_away(page: Page, site_url):
+    start(page, site_url)
+    draw(page)
+    page.click("#homeBtn")
+    is_now(page, "menu")
+    page.click("#startBtn")
+    ask = page.locator("#ask")
+    expect(ask).to_contain_text("It has one drawing in it.")
+    ask.get_by_role("button", name="Keep it").click()
+    expect(ask).to_be_hidden()
+    page.click("#keptBtn")
+    is_now(page, "drawing")
+    assert marks(page) == 2
+
+    page.click("#homeBtn")
+    page.click("#startBtn")
+    ask.get_by_role("button", name="Throw it away").click()
+    is_now(page, "drawing")
+    assert marks(page) == 0
+
+
+def test_saving_the_picture(page: Page, site_url):
+    start(page, site_url)
+    draw(page)
+    finish(page)
+    next_player(page)
+    draw(page, pen="Red")
+    finish(page)
+    unfold(page)
+    with page.expect_download() as saved:
+        page.click("#saveBtn")
+    assert re.fullmatch(r"folderol-\d{4}-\d\d-\d\d\.png", saved.value.suggested_filename)
+    png = saved.value.path().read_bytes()
+    assert png.startswith(b"\x89PNG")
+    width, height = (int.from_bytes(png[i : i + 4], "big") for i in (16, 20))
+    tall = page.evaluate("__folderol.state().game.h")
+    assert height / width == pytest.approx(2 * tall / 1000, rel=0.01)  # both drawings, one above the other
+    expect(page.locator("#saveBtn")).to_have_text("Save again")
+
+    page.click("#newBtn")
+    is_now(page, "menu")
+    page.click("#startBtn")  # nothing to lose, so nothing's asked
+    is_now(page, "drawing")
+
+
+def test_unfolding_opens_from_the_top_and_can_be_skipped_and_replayed(page: Page, site_url):
+    start(page, site_url)
+    for _ in range(2):
+        draw(page)
+        finish(page)
+        next_player(page)
+    draw(page, BLOB)
+    finish(page)
+    page.evaluate("__folderol.pace(1)")
+    page.click("#unfoldBtn")
+    is_now(page, "unfolding")
+    page.wait_for_function("document.querySelector('#roll canvas').style.transform === 'none'")
+    assert folds(page).nth(2).evaluate("(it) => it.style.transform") == "scaleY(0)"  # still a surprise
+    page.locator("#view").click()
+    is_now(page, "whole")
+    assert folds(page).evaluate_all("(all) => all.map((it) => it.style.transform)") == ["", "", ""]
+    page.evaluate("__folderol.pace(.05)")
+    page.click("#againBtn")
+    is_now(page, "whole")
+    expect(page.locator("#says")).to_have_text("Unfolded: one picture in 3 drawings.")
+
+
+def test_looking_closer(page: Page, site_url):
+    start(page, site_url)
+    for _ in range(3):
+        draw(page)
+        finish(page)
+        next_player(page)
+    draw(page)
+    finish(page)
+    unfold(page)
+    roll, view = page.locator("#roll"), page.locator("#view")
+    roll.evaluate(AT_REST)
+    whole = roll.bounding_box()
+    assert whole["height"] <= view.bounding_box()["height"]  # all of it fits
+    roll.click()
+    roll.evaluate(AT_REST)
+    assert roll.bounding_box()["width"] > whole["width"] * 2
+    roll.focus()
+    page.keyboard.press("Enter")
+    roll.evaluate(AT_REST)
+    assert roll.bounding_box()["width"] == pytest.approx(whole["width"], abs=1)
+
+
+def test_a_whole_game_from_the_keyboard(page: Page, site_url, errors):
+    open_game(page, site_url)
+    page.locator("#startBtn").focus()
+    page.keyboard.press("Enter")
+    is_now(page, "drawing")
+    for n in (1, 2):
+        expect(page.locator("#page")).to_be_focused()
+        page.keyboard.press("2")  # red
+        page.keyboard.press("Space")
+        for _ in range(25):
+            page.keyboard.press("Shift+ArrowDown")
+        page.keyboard.press("Space")
+        assert marks(page) == 1
+        assert at(page, "page", 0.5, 0.6) == RED
+        page.locator("#doneBtn").focus()
+        page.keyboard.press("Enter")
+        is_now(page, "passing")
+        page.locator("#nextBtn" if n == 1 else "#unfoldBtn").focus()
+        page.keyboard.press("Enter")
+    is_now(page, "whole")
+    assert errors == []
+
+
+def test_turning_the_phone_keeps_the_drawing(page: Page, site_url):
+    start(page, site_url)
+    draw(page, [[(0.3, 0.3), (0.3, 0.7)]])
+    tall = page.evaluate("__folderol.state().game.h")
+    page.set_viewport_size({"width": 667, "height": 375})
+    page.wait_for_function("document.querySelector('#page').getBoundingClientRect().bottom < 375")
+    assert page.evaluate("__folderol.state().game.h") == tall
+    assert at(page, "page", 0.3, 0.5) == BLACK
+    draw(page, [[(0.7, 0.3), (0.7, 0.7)]])
+    assert at(page, "page", 0.7, 0.5) == BLACK
+
+
+@pytest.mark.parametrize("size", [(320, 568), (375, 667), (667, 375), (768, 1024), (1280, 800)])
+def test_everything_fits_the_screen(page: Page, site_url, size):
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+
+    def fits(*selectors: str) -> None:
+        for selector in selectors:
+            for box in page.locator(selector).evaluate_all(
+                "(all) => all.map((it) => it.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom])"
+            ):
+                assert box[0] >= -1 and box[1] >= -1 and box[2] <= size[0] + 1 and box[3] <= size[1] + 1, (
+                    selector,
+                    box,
+                )
+
+    start(page, site_url)
+    fits("#page", "#doneBtn", "#homeBtn", "#undoBtn", "#wipeBtn", "#sizes i", "#pens label")
+    draw(page)
+    finish(page)
+    next_player(page)
+    fits("#peek", "#page")
+    draw(page, BLOB)
+    finish(page)
+    page.locator("#packet").evaluate(AT_REST)
+    fits("#packet", "#passTitle", "#nextBtn", "#unfoldBtn", "#backBtn")
+    unfold(page)
+    page.locator("#roll").evaluate(AT_REST)
+    fits("#roll", "#saveBtn", "#againBtn", "#newBtn")
+    page.click("#newBtn")
+    fits("#keptBtn", "#goals span")
+
+
+def test_without_motion_it_just_unfolds(page: Page, site_url, errors):
+    page.emulate_media(reduced_motion="reduce")
+    start(page, site_url)
+    draw(page)
+    finish(page)
+    next_player(page)
+    draw(page)
+    finish(page)
+    unfold(page)
+    assert page.evaluate("document.getAnimations().length") == 0
+    assert errors == []
+
+
+def test_the_creature_on_the_menu_changes_a_part_at_a_time(page: Page, site_url):
+    open_game(page, site_url)
+    head = page.locator("#toy button").first
+    expect(head).to_have_attribute("aria-label", "Head: a toucan. Press for another.")
+    head.click()
+    expect(head).to_have_attribute("aria-label", "Head: a robot. Press for another.")
+
+
+def test_lines_are_packed_and_unpacked_whole(page: Page, site_url):
+    open_game(page, site_url)
+    points = [0, 0, 1, -1, 1400, 1650, -400, -400, 15, 16, 15, 16]
+    assert page.evaluate("(pts) => __folderol.unpack(__folderol.pack(pts))", points) == points

@@ -1,0 +1,12 @@
+## 2026-12-28
+
+- Folderol is here, a drawing game for two or more on one phone, tablet or
+  computer. Draw something, fold it over and pass it on. The next player sees
+  only the bottom edge of what you drew, and carries on from there.
+- Say how many drawings there'll be, from three to six, or keep going until
+  somebody says that's everyone. Then unfold it, one drawing at a time.
+- Nine felt-tip pens in four thicknesses, an eraser, undo and redo. Lines that
+  run off the bottom of the page meet the next drawing's exactly.
+- Look closer at the finished picture, replay the unfolding, or save it.
+- Put it down whenever you like. Your picture is kept on the device until you
+  start another.

@@ -37,6 +37,10 @@ Some useful tools live next door at
 
 - [War](https://games.michaelwarkentin.com/war): the card game War with absurdly powerful card slams that change nothing at all, solo against up to 49 bots or with friends sharing a room code
 
+## Together
+
+- [Folderol](https://games.michaelwarkentin.com/folderol): draw a picture between you on one phone, each seeing only the folded edge of the drawing before, then unfold it to see what you've made
+
 ## Strategy
 
 - [Air Traffic Controller](https://games.michaelwarkentin.com/air-traffic-controller): keep aircraft separated while you land arrivals and hand off departures, a remake of the 1985 DOS game

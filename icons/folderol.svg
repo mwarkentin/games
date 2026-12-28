@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="crease" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28405a" stop-opacity=".34"/><stop offset="1" stop-color="#28405a" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#35b6ad"/>
+  <path fill="#1f8d86" d="M76 72H376L416 268L376 476H76L116 268Z"/>
+  <!-- one sheet, folded once: a robot down to the fold, and a cat below it -->
+  <g stroke="#23212b" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <g transform="matrix(1 0 .2 1 -31.2 0)">
+      <path fill="#fff" stroke="none" d="M96 52H416V256H96Z"/>
+      <path d="M256 122V94"/><circle cx="256" cy="84" r="15" fill="#ec3a26"/>
+      <path fill="#ec3a26" d="M126 164H158V222H126ZM354 164H386V222H354Z"/>
+      <path fill="#ffcf1f" stroke="none" d="M156 126H356V256H156Z"/><path d="M156 256V126H356V256"/>
+      <circle cx="212" cy="190" r="37" fill="#fff"/><circle cx="308" cy="190" r="25" fill="#fff"/><circle cx="220" cy="196" r="13" fill="#23212b" stroke="none"/><circle cx="304" cy="195" r="10" fill="#23212b" stroke="none"/>
+    </g>
+    <g transform="matrix(1 0 -.2 1 71.2 0)">
+      <path fill="#fff" stroke="none" d="M96 256H416V456H96Z"/>
+      <path fill="#ff8b1f" stroke="none" d="M156 256C156 344 198 398 256 398C314 398 356 344 356 256Z"/>
+      <path fill="url(#crease)" stroke="none" d="M96 256H416V284H96Z"/>
+      <path d="M156 256C156 344 198 398 256 398C314 398 356 344 356 256"/>
+      <path fill="#ff86b4" stroke-width="9" d="M232 288H280L256 316Z"/><path d="M256 314C254 346 214 348 204 324M256 314C258 346 298 348 308 324"/>
+      <path d="M172 306L112 292M178 334L118 346M340 306L400 292M334 334L394 346"/>
+    </g>
+  </g>
+</svg>
