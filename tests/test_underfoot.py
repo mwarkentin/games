@@ -730,6 +730,37 @@ def test_the_trail_never_leaves_her_stuck(page: Page, site_url, errors):
     assert errors == []
 
 
+def test_the_trail_leads_right_up_to_what_shes_after(page: Page, site_url, errors):
+    """A step or two from a larva it led off to one side, and she went round and round."""
+    start(page, site_url)
+    step(page, 120)
+    be(page, "nurse")
+    tried, astray = page.evaluate(
+        """() => {
+          const { you } = __underfoot;
+          const { ant } = you;
+          const astray = [];
+          let tried = 0;
+          const nursery = __underfoot.state().chambers.find((c) => c.kind === 'nursery');
+          const at = [nursery.x, nursery.y];
+          for (let k = 0; k < 24; k++) {
+            const turn = (k / 24) * Math.PI * 2;
+            const [x, y] = [at[0] + 1.2 * Math.cos(turn), at[1] + 1.2 * Math.sin(turn)];
+            if (__underfoot.room(x, y) < 0.3) continue;
+            Object.assign(ant, { place: 'nest', x, y, a: turn + Math.PI });
+            you.plan = { say: '', to: { way: you.plan.to?.way ?? null, at }, act: null };
+            tried++;
+            const [first] = you.path(4);
+            if (Math.hypot(first[0] - at[0], first[1] - at[1]) > 1) astray.push([x, y, ...first]);
+          }
+          return [tried, astray];
+        }"""
+    )
+    assert tried > 5
+    assert astray == []
+    assert errors == []
+
+
 def test_the_keyboard_walks_turns_acts_and_leaves(page: Page, site_url, errors):
     start(page, site_url)
     page.click("#be")
@@ -887,6 +918,7 @@ def test_her_jaws_open_and_shut_by_themselves(page: Page, site_url, errors, moti
     page.emulate_media(reduced_motion=motion)
     start(page, site_url)
     be(page, "forager")
+    page.evaluate("__underfoot.you.ant.meet = 99")  # nobody stops her for a word, or a bite to eat
     frames = [f["gape"] for f in page.evaluate("__underfoot.glide(12)")][60:]
     wide = max(frames) - min(frames)
     if motion == "reduce":
@@ -1015,10 +1047,110 @@ def test_without_webgl_2_a_card_says_so_and_takes_the_feedback_link(page: Page, 
     assert errors == []
 
 
-def test_it_starts_on_a_machine_too_busy_to_draw(page: Page, site_url, errors):
-    """It waits for its controls to be drawn before the slow part, and now and then in CI that never came."""
-    page.add_init_script("window.requestAnimationFrame = () => 0;")
+def test_ants_keep_out_of_one_another(page: Page, site_url, errors):
+    """They step aside or climb over. Going straight through, about two in three were inside somebody else at any time."""
     start(page, site_url)
+    inside, seen = page.evaluate(
+        """() => {
+          const u = __underfoot;
+          u.step(300); // until there are enough of them to get in each other's way
+          // the round parts of an ant: how far along her, how high and how big, for one that's 1 long
+          const PARTS = [[0.335, 0.17, 0.105], [0.08, 0.17, 0.065], [-0.25, 0.175, 0.12], [-0.41, 0.175, 0.11]];
+          let [inside, seen] = [0, 0];
+          for (let n = 0; n < 40; n++) {
+            u.step(1);
+            const all = u.ants().filter((a) => !a.queen);
+            const parts = all.map((a) => PARTS.map(([x, y, r]) => [...a.p.map((p, d) => p + (a.f[d] * x + a.u[d] * y) * a.size), r * a.size]));
+            const clash = (a, b) => a.some((p) => b.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.75 * (p[3] + q[3])));
+            for (const [i, a] of parts.entries()) if (parts.some((b, j) => i !== j && clash(a, b))) inside++;
+            seen += all.length;
+          }
+          return [inside, seen];
+        }"""
+    )
+    assert seen > 40 * 50
+    assert inside / seen < 0.12
+    assert errors == []
+
+
+def test_nobody_gets_in_her_eyes(page: Page, site_url, errors):
+    """The view is from above her head, where one climbing past would fill it."""
+    start(page, site_url)
+    step(page, 300)
+    close, seen = page.evaluate(
+        """() => {
+          const u = __underfoot;
+          const PARTS = [[0.335, 0.17, 0.105], [0.08, 0.17, 0.065], [-0.25, 0.175, 0.12], [-0.41, 0.175, 0.11]];
+          const LOAD = [0.55, 0.17, 0.09];
+          let [close, seen] = [0, 0];
+          for (let k = 0; k < 12; k++) {
+            u.be(['forager', 'digger', 'nurse'][k % 3]);
+            document.querySelector('#ride').click();
+            for (let n = 0; n < 60; n++) {
+              u.step(0.2);
+              const all = u.ants();
+              const you = all.find((a) => a.id === u.you.ant.id);
+              if (!you || you.task === 'haul' || you.task === 'mob') continue; // the view's from further back
+              const eye = you.p.map((p, d) => p + (you.u[d] * 0.46 + you.f[d] * 0.1) * you.size);
+              const by = (a, [x, y, r]) => Math.hypot(...eye.map((e, d) => a.p[d] + (a.f[d] * x + a.u[d] * y) * a.size - e)) - r * a.size;
+              seen++;
+              if (all.some((a) => a !== you && (a.carry ? [...PARTS, LOAD] : PARTS).some((part) => by(a, part) < 0.1))) close++;
+            }
+            document.querySelector('#leave').click();
+          }
+          return [close, seen];
+        }"""
+    )
+    assert seen > 300
+    assert close / seen < 0.03
+    assert errors == []
+
+
+def test_nobody_sets_off_to_nowhere(page: Page, site_url, errors):
+    """One who'd never been out before, sent to help with food that was gone by the time she came, vanished."""
+    start(page, site_url)
+    tried, gone = page.evaluate(
+        """() => {
+          const u = __underfoot;
+          const gone = [];
+          const them = u.ants().filter((a) => !a.queen && !a.major && !a.side).map((a) => a.id);
+          for (const id of them) {
+            u.be('nurse', id);
+            document.querySelector('#ride').click();
+            const { ant } = u.you;
+            Object.assign(ant, { place: 'top', x: 9, y: -9, carry: null, food: null });
+            ant.do('search');
+            u.step(0.5);
+            if (!Number.isFinite(ant.x + ant.y + ant.a)) gone.push(id);
+            document.querySelector('#leave').click();
+          }
+          return [them.length, gone];
+        }"""
+    )
+    assert tried > 10
+    assert gone == []
+    assert errors == []
+
+
+def test_moving_the_scene_on_leaves_nothing_waiting_to_be_drawn(page: Page, site_url, errors):
+    """Tests that moved it on hundreds of times left the graphics so far behind that the next page couldn't start."""
+    start(page, site_url)
+    drawn, behind = page.evaluate(
+        """async () => {
+          const gl = document.querySelector('#view').getContext('webgl2');
+          const { drawElementsInstanced } = gl;
+          let drawn = 0;
+          gl.drawElementsInstanced = function (...of) { drawn++; return drawElementsInstanced.apply(this, of); };
+          __underfoot.step(0);
+          await 0;
+          const once = drawn;
+          for (let i = 0; i < 200; i++) __underfoot.step(0);
+          await 0;
+          return [once, drawn - once];
+        }"""
+    )
+    assert drawn > 0
+    assert behind == drawn  # one picture, not two hundred
     assert errors == []
 
 

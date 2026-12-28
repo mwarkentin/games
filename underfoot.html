@@ -1512,11 +1512,17 @@ class Ant {
     this.feel = 0;
     this.jaw = 0;
     this.swing = 0;
+    this.heading = -rnd() * Math.PI; // which way she sets out from home
     this.phase = rnd();
     this.gait = 0;
     this.seed = rnd() * 60;
     this.from = null; // the way it stood before it changed places, while it gets there
     this.ease = 0;
+    this.flat = { p: [0, 0, 0], f: [1, 0, 0], u: [0, 1, 0] }; // how she'd stand with nobody under her
+    this.asideX = this.asideY = this.foreV = this.rearV = 0;
+    this.fore = this.rear = 0; // how high her head and her tail are, over somebody else's back
+    this.veer = 0; // how far she's turning aside for somebody, and brake: how much she's slowing
+    this.brake = 1;
     this.pose = { p: [0, 0, 0], f: [1, 0, 0], u: [0, 1, 0] };
     this.last = null;
     stand(this);
@@ -1563,6 +1569,20 @@ function stand(a) {
     const side = V3.cross(skin.out, skin.up);
     set3(f, V3.norm([0, 1, 2].map((d) => skin.up[d] * s + side[d] * c))); // facing up at a quarter turn
   }
+  set3(a.flat.p, p);
+  set3(a.flat.f, f);
+  set3(a.flat.u, u);
+  if (a.fore > 0.002 || a.rear > 0.002) {
+    const [high, tilt] = [(a.fore + a.rear) / 2, (a.fore - a.rear) / (0.8 * a.size)];
+    const over = overWay(a.place, u);
+    for (let d = 0; d < 3; d++) {
+      p[d] += over[d] * high;
+      f[d] += over[d] * tilt;
+    }
+    set3(f, V3.norm(f));
+    const lean = dot3(u, f);
+    set3(u, V3.norm([u[0] - f[0] * lean, u[1] - f[1] * lean, u[2] - f[2] * lean]));
+  }
   if (a.ease > 0 && a.from) {
     const k = smooth(0, 0.3, a.ease);
     for (const [now, was] of [[p, a.from.p], [f, a.from.f], [u, a.from.u]]) for (let d = 0; d < 3; d++) now[d] = mix(now[d], was[d], k);
@@ -1570,6 +1590,11 @@ function stand(a) {
     set3(u, V3.norm(u));
   }
 }
+// Which way is over somebody. In the nest it's out of the cut face: two on either side of a tunnel stand facing each other,
+// and stepping up from where they stand would only bring them together.
+const OUT = { nest: [0, 0, 1], top: [0, 1, 0] };
+const overWay = (place, u) => OUT[place] ?? u;
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const set3 = (to, from) => {
   to[0] = from[0];
   to[1] = from[1];
@@ -1622,7 +1647,13 @@ function walkNest(a, dt, dx, dy, speed) {
     dx += (gx / g) * (0.42 - near) * 2.6;
     dy += (gy / g) * (0.42 - near) * 2.6;
   }
-  if (Pool.at(a.x, a.y) > 0.4) speed *= 0.45;
+  const wet = Pool.at(a.x, a.y);
+  if (wet > 0.4) speed *= 0.45;
+  if (a.veer && wet < 0.2) {
+    const [c, s] = [Math.cos(a.veer), Math.sin(a.veer)];
+    [dx, dy] = [dx * c - dy * s, dx * s + dy * c];
+  }
+  if (wet < 0.2) speed *= a.brake; // or it's every ant for herself, over whoever's in front
   a.v += (speed * a.pace - a.v) * Math.min(1, dt * 8);
   if (dx || dy) a.a = turned(a.a, Math.atan2(dy, dx), dt * (5 + 2.4 / (a.v + 0.25)));
   let [x, y] = [a.x + Math.cos(a.a) * a.v * dt, a.y + Math.sin(a.a) * a.v * dt];
@@ -1650,8 +1681,8 @@ function walkTop(a, dt, to, speed) {
   if (a.x > 17.2) to = turned(to, Math.PI, 1);
   if (a.y < -21.2) to = turned(to, Math.PI / 2, 1);
   if (a.y > -0.6) to = turned(to, -Math.PI / 2, 1);
-  a.v += (speed * a.pace * (1 - 0.25 * Sky.wet) - a.v) * Math.min(1, dt * 7);
-  a.a = turned(a.a, to, dt * (5.5 + 2.5 / (a.v + 0.25)));
+  a.v += (speed * a.brake * a.pace * (1 - 0.25 * Sky.wet) - a.v) * Math.min(1, dt * 7);
+  a.a = turned(a.a, to + a.veer, dt * (5.5 + 2.5 / (a.v + 0.25)));
   treadTop(a, dt, a.x + Math.cos(a.a) * a.v * dt, a.y + Math.sin(a.a) * a.v * dt);
 }
 // To somewhere on the ground, or as near as what's in the way allows.
@@ -1675,12 +1706,12 @@ function tread(a, x, y) {
   a.phase += d / (0.46 * a.size);
   a.gait += (Math.min(1, a.v * 0.9) - a.gait) * 0.3;
 }
-// Along one of the nest's ways, each ant keeping to a lane of its own.
+// Along one of the nest's ways, keeping to the left of it, so those coming the other way have the other side.
 function along(a, way, dt, speed = 1.75) {
   const c = nestCell(a.x, a.y);
   let [dx, dy] = c < 0 ? [0, 0] : [way.dx[c], -way.dy[c]]; // rows count down the face
   if (!dx && !dy && c >= 0 && way.dist[c] >= FAR) [dx, dy] = [between(-1, 1), between(-1, 1)]; // just dug: no way worked out yet
-  const lane = a.lane * 0.22 + Math.sin(time * 1.3 + a.seed) * 0.16;
+  const lane = 0.3 + a.lane * 0.16 + Math.sin(time * 1.3 + a.seed) * 0.1;
   walkNest(a, dt, dx - dy * lane, dy + dx * lane, speed);
 }
 // To a point in a chamber. True once it's there.
@@ -1691,6 +1722,21 @@ function toSpot(a, x, y, ch, dt, speed = 1.6) {
   if (Nest.within(ch, a.x, a.y) < 1.15 || d < 1) walkNest(a, dt, dx / d, dy / d, Math.min(speed, 0.5 + d * 1.6));
   else along(a, ch.way, dt, speed);
   return false;
+}
+// Of a few places in a chamber, the one furthest from anybody.
+function roomIn(ch, a, n, of) {
+  let best = null;
+  for (let i = 0; i < 5; i++) {
+    const at = Nest.spot(ch, n + i * 11, of);
+    let far = 1.3;
+    Crowd.near('nest', ...at, 1.3, (b, d) => {
+      if (b !== a) far = Math.min(far, d);
+      return far < 0.3;
+    });
+    if (!best || far > best.far + 0.1) best = { far, at };
+    if (far > 1) break;
+  }
+  return best.at;
 }
 function toChamber(a, ch, dt, speed) {
   if (Nest.within(ch, a.x, a.y) < 0.8) return true;
@@ -1757,6 +1803,7 @@ function loiter(a, dt) {
 }
 
 /* ---- deciding what's next ---- */
+const REST = [8, 24]; // how long, in seconds: she's up sooner if she's wanted (see Colony.sort)
 function think(a) {
   a.goal = a.food = a.foe = a.spot = a.from2 = null;
   a.settled = false;
@@ -1795,7 +1842,7 @@ function think(a) {
     return a.do('search');
   }
   if (a.job === 'guard' && Sky.wet < 0.2 && rnd() < 0.6) return a.do('patrol', between(20, 45));
-  a.do('idle', between(3, 9));
+  a.do('idle', between(REST[0], REST[1]));
 }
 function claim(a, b, task) {
   b.by = a;
@@ -1825,9 +1872,19 @@ const DO = {
   /* in the nest */
   idle(a, dt) {
     if (!indoors(a, dt)) return;
-    a.goal ??= oneOf([...Nest.of('rest'), ...Nest.of('rest'), ...Nest.of('royal'), ...Nest.of('nursery')]);
-    if (Pool.any && Pool.at(a.x, a.y) > 0.2) return along(a, Nest.out, dt);
-    a.spot ??= Nest.spot(a.goal, a.id * 7, 40);
+    // mostly where she rested last, or the tunnels would fill up with ants on their way to lie down
+    if (!a.goal) {
+      const all = [...Nest.of('rest'), ...Nest.of('rest'), ...Nest.of('royal'), ...Nest.of('nursery')];
+      const dry = Pool.any ? all.filter((ch) => Pool.at(ch.x, ch.y) < 0.2 && Pool.at(ch.x, ch.y - ch.ry * 0.5) < 0.2) : all;
+      a.goal = a.den && rnd() < 0.7 && dry.includes(a.den) ? a.den : oneOf(dry.length ? dry : all);
+    }
+    a.den = a.goal;
+    if (Pool.any && Pool.at(a.x, a.y) > 0.2) {
+      a.goal = a.den = a.spot = null; // somewhere else, then, once she's out of it
+      a.settled = false;
+      return along(a, Nest.out, dt);
+    }
+    a.spot ??= roomIn(a.goal, a, a.id * 7, 40);
     if (a.settled || toSpot(a, ...a.spot, a.goal, dt)) {
       a.settled = true;
       loiter(a, dt);
@@ -1858,7 +1915,7 @@ const DO = {
     if (!indoors(a, dt)) return;
     const homes = Nest.of('nursery');
     a.goal ??= oneOf(homes.length ? homes : Nest.of('royal'));
-    a.spot ??= Nest.spot(a.goal, Math.floor(rnd() * 24), 24);
+    a.spot ??= roomIn(a.goal, a, Math.floor(rnd() * 24), 24);
     if (!toSpot(a, ...a.spot, a.goal, dt)) return;
     a.t += dt;
     loiter(a, dt);
@@ -2200,7 +2257,7 @@ const DO = {
     const to = Math.atan2(dy, dx);
     if (a.place === 'top') Top.lay('alarm', a.x, a.y, dt * 1.6);
     a.jaw = 1;
-    if (d > 0.72 * ((a.size + b.size) / 1.8)) {
+    if (d > 0.93 * ((a.size + b.size) / 2)) {
       if (a.place === 'nest') walkNest(a, dt, dx / d, dy / d, 2.2);
       else walkTop(a, dt, to, 2.6);
       return;
@@ -2295,9 +2352,19 @@ const DO = {
     Colony.lay(a, dt);
   },
 };
+// Edges away from whoever's holding on beside her.
+function spaced(a, crew, dt) {
+  const gap = Math.min(0.62, (TAU / crew.length) * 0.92);
+  for (const b of crew) {
+    if (b === a) continue;
+    const off = turned(0, a.slot - b.slot, Math.PI);
+    if (Math.abs(off) < gap) a.slot += (off || (a.id < b.id ? -0.01 : 0.01)) >= 0 ? (gap - Math.abs(off)) * dt * 3 : -(gap - Math.abs(off)) * dt * 3;
+  }
+}
 // Holding on to something that takes a crew, at her own place round it.
 function grip(a, f, dt) {
-  const r = reach(f) * (0.95 + 0.5 * Math.abs(Math.cos(a.slot)));
+  spaced(a, f.crew, dt);
+  const r = reach(f) * (0.95 + 0.5 * Math.abs(Math.cos(a.slot))) + 0.2;
   const turn = f.a + a.slot;
   const [x, z] = [f.x + Math.cos(turn) * r, f.z + Math.sin(turn) * r];
   a.v = Math.min(3, Math.hypot(x - a.x, z - a.y) / dt);
@@ -2310,6 +2377,7 @@ function grip(a, f, dt) {
 }
 // And on to the spider's back.
 function cling(a, dt) {
+  spaced(a, Spider.mob, dt);
   const turn = Spider.a + a.slot;
   const r = 0.75 + 0.35 * Math.abs(Math.sin(a.slot * 3));
   const [x, z] = [Spider.x + Math.cos(turn) * r, Spider.z + Math.sin(turn) * r];
@@ -2449,36 +2517,282 @@ function notice(a, dt) {
     }
   }
 }
-// Keeps two ants from standing in one another, and stops them for a word when they meet head on.
-function jostle(a, dt) {
-  Crowd.near(a.place, a.x, a.y, 0.62, (b, d) => {
-    if (b === a) return false;
-    const [dx, dy] = d > 0.01 ? [(a.x - b.x) / d, (a.y - b.y) / d] : [Math.cos(a.seed), Math.sin(a.seed)];
-    if (d < 0.46 && a.task !== 'fight' && !You.has(a)) {
-      const off = (0.46 - d) * dt * (You.has(b) ? 7 : 2.6); // they make way for the player
-      const [x, y] = [a.x + dx * off, a.y + dy * off];
-      if (a.place === 'top' || Nest.clearAt(x, y) > 0.15) [a.x, a.y] = [x, y];
+/* ---- keeping off one another ---- */
+// To the others, an ant is a line from her tail to her head, or to the front of what she's carrying, as thick as she is.
+// Those that see one another coming turn aside, those that touch are pushed apart, and where there's no room for that,
+// one climbs over the other. It's worked out in the round, since two on either side of a tunnel lean in towards each
+// other, but they're only ever moved along the ground: by x and y as an ant counts them, wherever she is.
+const SQ = 1.5; // the side of a square of the map of who's where
+const [SX, SY] = [27, 18];
+const SOON = 0.1; // how far ahead of herself she's minding, in seconds
+const SPRING = 19; // how quickly she's up on somebody and down again, how hard she starts, and how evenly she's pushed aside
+const HEAVE = 27;
+const EVEN = 0.35;
+const CLEAR = 0.35; // how much room there is round the eyes of the ant the player sees through
+const LAYERS = { nest: 0, top: 1, stem: 2 };
+const Touch = {
+  all: [], // everybody, and the dead that are lying about
+  heads: new Int32Array(SX * SY * 3),
+  next: [],
+  put(i, o, flat, a, tall, { front = 0.38, back = 0.42, thick = 0.125 }) {
+    const b = (this.all[i] ??= { m: [0, 0, 0] });
+    const { size, place } = o;
+    // m is the middle of her, f and u the ways she's facing and standing
+    Object.assign(b, { o, place, x: o.x, y: o.y, c: Math.cos(a), s: Math.sin(a), f: flat.f, u: flat.u, front: front * size, back: back * size, thick: thick * size });
+    set3(b.m, flat.p);
+    if (place === 'nest') [b.m[0], b.m[1]] = [o.x, o.y];
+    else if (place === 'top') [b.m[0], b.m[2]] = [o.x, o.y];
+    for (let d = 0; d < 3; d++) b.m[d] += flat.u[d] * tall;
+    b.px = b.py = b.turn = b.veer = b.fore = b.rear = 0;
+    b.brake = 1;
+    b.hard = false;
+    b.far = Math.max(b.front, b.back) + b.thick;
+    const k = (place === 'stem' ? 0 : clamp(Math.floor((o.x + 20) / SQ), 0, SX - 1) + SX * clamp(Math.floor((2 - o.y) / SQ), 0, SY - 1)) + LAYERS[place] * SX * SY;
+    this.next[i] = this.heads[k];
+    this.heads[k] = i;
+    return b;
+  },
+  step(dt) {
+    this.heads.fill(-1);
+    let n = 0;
+    let queen = null;
+    for (const a of Colony.ants) {
+      if (!a.alive) continue;
+      const b = this.put(n++, a, a.flat, a.faces, 0.17 * a.size, a.queen ? { back: 0.62, thick: 0.17 } : { front: a.carry ? 0.68 : 0.38, thick: a.major ? 0.14 : 0.125 });
+      b.held = a.task === 'haul' || a.task === 'mob';
+      b.fixed = b.held || a.queen || You.has(a);
+      b.on = !b.fixed && a.v > 0.35;
+      b.slim = true;
+      if (b.on) b.front += a.v * SOON;
+      if (a.queen) queen = b;
     }
-    if (a.side === b.side && a.meet <= 0 && b.meet <= 0 && !a.queen && !b.queen && !BUSY.has(b.task) && !BUSY.has(a.task)) {
-      const facing = Math.cos(a.a - b.a);
-      const ahead = -(dx * Math.cos(a.a) + dy * Math.sin(a.a));
-      if (facing < -0.45 && ahead > 0.4) {
-        const swap = Math.abs(a.crop - b.crop) > 0.4 && Math.min(a.crop, b.crop) < 0.5;
-        a.pause = b.pause = swap ? 1.5 : between(0.22, 0.5);
-        a.meet = between(7, 16);
-        b.meet = between(7, 16);
-        if (swap) {
-          // a drop of food, mouth to mouth
-          a.crop = b.crop = (a.crop + b.crop) / 2;
-          a.jaw = b.jaw = 1;
-          a.sharing = b.sharing = 1.5;
-          Colony.shared++;
-        }
-        return true;
+    const living = n;
+    for (const o of Top.bodies) {
+      if (o.held || o.buried) continue;
+      const nest = o.place === 'nest';
+      o.flat ??= { p: [0, 0, 0], f: nest ? [Math.cos(o.a), Math.sin(o.a), 0] : [Math.cos(o.a), 0, Math.sin(o.a)], u: nest ? [0, 0, 1] : [0, 1, 0] };
+      if (nest) o.flat.p[2] = -Nest.deep(o.x, o.y);
+      else o.flat.p[1] = Top.at(o.x, o.y);
+      const b = this.put(n++, o, o.flat, o.a, 0.12, { front: 0.25, back: 0.3 });
+      b.held = b.on = b.slim = false;
+      b.fixed = true;
+    }
+    for (let k = 0; k < this.heads.length; k++) {
+      const [i, j] = [k % SX, Math.floor(k / SX) % SY];
+      for (let p = this.heads[k]; p >= 0; p = this.next[p]) {
+        this.row(p, this.next[p], dt);
+        if (i < SX - 1) this.row(p, this.heads[k + 1], dt);
+        if (j === SY - 1) continue;
+        this.row(p, this.heads[k + SX], dt);
+        if (i > 0) this.row(p, this.heads[k + SX - 1], dt);
+        if (i < SX - 1) this.row(p, this.heads[k + SX + 1], dt);
       }
     }
-    return false;
-  });
+    for (let i = 0; i < living; i++) this.move(this.all[i], dt);
+  },
+  row(p, q, dt) {
+    for (; q >= 0; q = this.next[q]) this.pair(this.all[p], this.all[q], dt);
+  },
+  pair(a, b, dt) {
+    const [dx, dy, dz] = [b.m[0] - a.m[0], b.m[1] - a.m[1], b.m[2] - a.m[2]];
+    const d = dx * dx + dy * dy + dz * dz;
+    const near = a.far + b.far;
+    if (d > (near + 0.7) ** 2) return;
+    const [gx, gy] = [b.x - a.x, b.y - a.y]; // the same, along the ground
+    if (a.place !== 'stem') {
+      if (a.on) this.mind(a, b, gx, gy);
+      if (b.on) this.mind(b, a, -gx, -gy);
+    }
+    if (d > near * near || (a.held && b.held)) return;
+    if (d > 0.5 && a.o.meet <= 0 && b.o.meet <= 0) meet(a.o, b.o, a.c * b.c + a.s * b.s, gx * a.c + gy * a.s, Math.sqrt(d));
+    if (a.o === You.ant) this.shy(b, a, dt);
+    else if (b.o === You.ant) this.shy(a, b, dt);
+    if (a.o.foe === b.o || b.o.foe === a.o) return;
+    // where on each the two are closest: i along a, and j along b
+    const [f, g] = [a.f, b.f];
+    const both = dot3(f, g);
+    const [da, db] = [dx * f[0] + dy * f[1] + dz * f[2], dx * g[0] + dy * g[1] + dz * g[2]];
+    const flat = 1 - both * both;
+    let i = flat > 1e-4 ? clamp((da - both * db) / flat, -a.back, a.front) : clamp(da, -a.back, a.front);
+    const j = clamp(both * i - db, -b.back, b.front);
+    i = clamp(both * j + da, -a.back, a.front);
+    const n = this.n; // from there on a to there on b
+    n[0] = dx + g[0] * j - f[0] * i;
+    n[1] = dy + g[1] * j - f[1] * i;
+    n[2] = dz + g[2] * j - f[2] * i;
+    const gap = Math.hypot(n[0], n[1], n[2]);
+    const need = this.thick(a, i) + this.thick(b, j);
+    if (gap > need + 0.05) return;
+    let [x, y] = this.along(a, n);
+    const flatly = Math.hypot(x, y);
+    if (flatly > 0.03) [x, y] = [x / flatly, y / flatly];
+    else {
+      // right across one another: apart by the side each is already on
+      const side = gy * a.c - gx * a.s >= 0 ? 1 : -1;
+      [x, y] = [-a.s * side, a.c * side];
+    }
+    const over = (need + 0.05 - gap) * Math.min(1, dt * 16);
+    const [ka, kb] = [a.fixed ? 0 : a.on ? 0.6 : 0.4, b.fixed ? 0 : b.on ? 0.6 : 0.4];
+    if (ka) this.push(a, -x, -y, (over * ka) / (ka + kb), i, gx, gy);
+    if (kb) this.push(b, x, y, (over * kb) / (ka + kb), j, -gx, -gy);
+    if (a.o === You.ant || b.o === You.ant) {
+      a.hard = b.hard = true; // nobody walks over the player's eyes, so they're quicker out of the way
+      return;
+    }
+    // whoever's higher already stays so. Otherwise it's the one on the move who climbs
+    const [ha, hb] = [this.high(a, i), this.high(b, j)];
+    const way = overWay(a.place, a.u);
+    const lead = ha - dot3(n, way) - hb;
+    const aOver = b.fixed !== a.fixed ? b.fixed : Math.abs(lead) > 0.04 ? lead > 0 : a.on !== b.on ? a.on : a.o.id > b.o.id;
+    if (aOver) this.climb(a, i, this.rise(way, hb, -1, need));
+    else this.climb(b, j, this.rise(way, ha, 1, need));
+  },
+  n: [0, 0, 0],
+  // She's slim between her head and her tail.
+  thick: ({ o, thick, slim }, i) => (slim && i < 0.2 * o.size && i > -0.12 * o.size ? 0.08 * o.size : thick),
+  // How far one must be lifted to clear another that's h up itself. n is from this one to that if the sign's -1.
+  rise(way, h, sign, need) {
+    const { n } = this;
+    const up = sign * dot3(n, way);
+    const left = up * up - dot3(n, n) + need * need;
+    return left > 0 ? h + Math.sqrt(left) - up : 0;
+  },
+  // A way in the round, as x and y along the ground.
+  along({ place, f, u, c, s }, n) {
+    if (place === 'nest') return [n[0], n[1]];
+    if (place === 'top') return [n[0], n[2]];
+    const ahead = dot3(n, f);
+    const left = dot3(n, V3.cross(u, f));
+    return [ahead * s - left * c, ahead * c + left * s]; // up the stem, and round it
+  },
+  // How high a point along her is lifted (see stand).
+  high: ({ o }, i) => (o.fore === undefined ? 0 : (o.fore + o.rear) / 2 + (i * (o.fore - o.rear)) / (0.8 * o.size)),
+  // Puts that point of her at least so high, by raising the end it's nearer.
+  climb(a, i, high) {
+    if (high <= 0) return;
+    const k = clamp(0.5 + i / (0.8 * a.o.size), 0, 1.5);
+    const [fore, rear] = [Math.min(1, k * 2), clamp((1 - k) * 2, 0, 1)];
+    high = Math.min(0.7, high / (rear + (fore - rear) * k));
+    a.fore = Math.max(a.fore, high * fore);
+    a.rear = Math.max(a.rear, high * rear);
+  },
+  // Someone on her feet is moved aside rather than back, or two that met in a tunnel would stand there shoving.
+  push(a, x, y, far, i, dx, dy) {
+    if (a.place === 'stem') {
+      a.px += x * far;
+      a.py += y * far;
+      return;
+    }
+    const ahead = x * a.c + y * a.s;
+    if (a.on) {
+      x -= a.c * ahead * 0.7;
+      y -= a.s * ahead * 0.7;
+      if (ahead < -0.6) {
+        const off = dy * a.c - dx * a.s;
+        const side = off > 0.08 ? -1 : 1;
+        x -= a.s * side * 0.6;
+        y += a.c * side * 0.6;
+      }
+    }
+    a.px += x * far;
+    a.py += y * far;
+    a.turn += (a.c * y - a.s * x) * i * far * 3;
+  },
+  // Someone ahead: turn aside in good time, and don't run into the back of whoever's going the same way.
+  // The player sees from above her head, where another's back or load would fill the view, so they keep clear of there too.
+  shy(b, you, dt) {
+    if (b.fixed || you.held) return;
+    const { size } = you.o;
+    const n = this.n; // from her eyes to the nearest of b
+    for (let d = 0; d < 3; d++) n[d] = b.m[d] - you.m[d] - (0.29 * you.u[d] + 0.1 * you.f[d]) * size;
+    const j = clamp(-dot3(n, b.f), -b.back, b.front);
+    const [way, up] = [overWay(b.place, b.u), Math.max(0, this.high(b, j))];
+    for (let d = 0; d < 3; d++) n[d] += b.f[d] * j + way[d] * up;
+    const over = this.thick(b, j) + CLEAR - Math.hypot(n[0], n[1], n[2]);
+    if (over <= 0) return;
+    let [x, y] = this.along(b, n);
+    const flatly = Math.hypot(x, y);
+    [x, y] = flatly > 0.03 ? [x / flatly, y / flatly] : [-you.s, you.c];
+    b.hard = true;
+    this.push(b, x, y, over * Math.min(1, dt * 16), j, b.x - you.x, b.y - you.y);
+  },
+  mind(a, b, dx, dy) {
+    const ahead = dx * a.c + dy * a.s;
+    if (ahead < 0.15 || a.o.foe === b.o) return;
+    const off = dy * a.c - dx * a.s;
+    const wide = a.thick + b.thick + 0.12 + (b.o.queen ? 0.2 : Math.abs(a.c * b.s - a.s * b.c) * 0.3);
+    if (Math.abs(off) > wide) return;
+    const free = ahead - a.front - b.far;
+    if (free > 0.75) return;
+    const same = a.c * b.c + a.s * b.s > 0.35 && b.on;
+    const side = off > 0.04 ? -1 : off < -0.04 ? 1 : same ? Math.sign(a.o.lane) || 1 : 1;
+    const much = (1 - Math.abs(off) / wide) * smooth(0.75, 0, free);
+    a.veer += side * much * (same ? 0.5 : 0.9);
+    if (same) a.brake = Math.min(a.brake, mix(1, 0.45, smooth(0.35, -0.05, free) * (1 - Math.abs(off) / wide)));
+  },
+  move(b, dt) {
+    const a = b.o;
+    a.veer += (clamp(b.veer, -1.1, 1.1) - a.veer) * Math.min(1, dt * 8);
+    if (Math.abs(a.veer) < 0.01) a.veer = 0;
+    a.brake += (b.brake - a.brake) * Math.min(1, dt * 8);
+    const low = a === You.ant || a.queen;
+    // up and down smoothly, as if on springs
+    a.foreV += clamp((b.fore - a.fore) * SPRING * SPRING - 2 * SPRING * a.foreV, -HEAVE, HEAVE) * dt;
+    a.rearV += clamp((b.rear - a.rear) * SPRING * SPRING - 2 * SPRING * a.rearV, -HEAVE, HEAVE) * dt;
+    if (low) a.foreV = a.rearV = a.fore = a.rear = 0;
+    a.fore = Math.max(0, a.fore + a.foreV * dt);
+    a.rear = Math.max(0, a.rear + a.rearV * dt);
+    // and aside
+    const far = Math.hypot(b.px, b.py);
+    const most = dt * (b.hard ? 3 : 1.5);
+    const even = b.hard ? 0.7 : EVEN;
+    a.asideX += ((far > most ? (b.px * most) / far : b.px) - a.asideX) * even;
+    a.asideY += ((far > most ? (b.py * most) / far : b.py) - a.asideY) * even;
+    if (Math.abs(a.asideX) + Math.abs(a.asideY) < 1e-4) a.asideX = a.asideY = 0;
+    if (b.fixed || !(a.asideX || a.asideY)) return;
+    const [px, py] = [a.asideX, a.asideY];
+    if (a.place === 'stem') {
+      a.x = clamp(a.x + px / Stem.long, 0.03, 0.97);
+      a.y += py / (Stem.thick(a.x) + 0.15);
+      return;
+    }
+    let [x, y] = [a.x + px, a.y + py];
+    if (a.place === 'nest') {
+      const least = Math.min(0.2, Nest.clearAt(a.x, a.y) - 0.001);
+      if (Nest.clearAt(x, y) < least) {
+        if (Nest.clearAt(x, a.y) >= least) y = a.y;
+        else if (Nest.clearAt(a.x, y) >= least) x = a.x;
+        else return;
+      }
+    } else [x, y] = [clamp(x, -17.6, 17.6), clamp(y, -21.6, -0.3)];
+    if (!b.on) {
+      // a shuffle of the feet
+      const went = Math.hypot(px, py);
+      a.gait = Math.max(a.gait, Math.min(0.5, went * 30));
+      a.phase += went / (0.46 * a.size);
+    }
+    a.a += clamp(b.turn, -2 * dt, 2 * dt);
+    a.x = x;
+    a.y = y;
+  },
+};
+// Two that come face to face stop for a word, feeler to feeler.
+function meet(a, b, facing, ahead, d) {
+  if (facing > -0.55 || a.side !== b.side || !(a.meet <= 0 && b.meet <= 0) || a.queen || b.queen || BUSY.has(b.task) || BUSY.has(a.task) || ahead < d * 0.75) return;
+  if (d > 1.12 * ((a.size + b.size) / 2)) return;
+  const swap = Math.abs(a.crop - b.crop) > 0.4 && Math.min(a.crop, b.crop) < 0.5;
+  a.pause = b.pause = swap ? 1.5 : between(0.22, 0.5);
+  a.meet = between(7, 16);
+  b.meet = between(7, 16);
+  a.word = b;
+  b.word = a;
+  if (swap) {
+    // a drop of food, mouth to mouth
+    a.crop = b.crop = (a.crop + b.crop) / 2;
+    a.jaw = b.jaw = 1;
+    a.sharing = b.sharing = 1.5;
+    Colony.shared++;
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -2535,7 +2849,7 @@ const Colony = {
     const { want, count } = this;
     const hungry = this.store.length < n * 0.3;
     const fair = Sky.wet < 0.1 ? 0.25 + 0.75 * Sky.light : 0.02;
-    const nurse = Math.round(clamp(2 + Brood.all.length * 0.24, 2, n * 0.36));
+    const nurse = Math.round(clamp(2 + Brood.all.length * 0.34, 2, n * 0.4));
     const digger = Nest.edge.length ? Math.round(clamp(n * 0.2, 3, 24)) : 0;
     const forager = this.store.length < this.room() ? Math.round(n * (hungry ? 0.56 : 0.4) * fair) : 0;
     Object.assign(want, { nurse, digger, forager, guard: 0, rest: Math.max(0, n - nurse - digger - forager) });
@@ -2645,11 +2959,9 @@ function stepWorld() {
       a.v = 0;
       a.gait *= 0.8;
       a.feel = 1;
+      if (a.word?.place === a.place) a.a = turned(a.a, Math.atan2(a.word.y - a.y, a.word.x - a.x), dt * 4);
     } else DO[a.task](a, dt);
-    if (a.place !== 'stem' && a.task !== 'mob' && a.task !== 'haul') {
-      jostle(a, dt);
-      if (a.lift) a.lift = a.lift < 0.02 ? 0 : a.lift * 0.85;
-    }
+    if (a.lift && a.task !== 'mob') a.lift = a.lift < 0.02 ? 0 : a.lift * 0.85;
     // old age, hunger and drowning
     if (!a.queen && !a.side) {
       if (a.age > a.life && a.place !== 'stem' && !a.carry && a !== You.ant) kill(a);
@@ -2657,8 +2969,9 @@ function stepWorld() {
       if (a.place === 'nest' && Pool.any && Pool.at(a.x, a.y) > 0.75) a.hp -= dt / 30;
       if (a.hp <= 0) kill(a);
     }
-    if (a.alive) stand(a);
   }
+  Touch.step(dt);
+  for (const a of ants) if (a.alive) stand(a);
   if (ants.some((a) => !a.alive)) Colony.ants = ants.filter((a) => a.alive);
   for (const b of Top.bodies) b.t += dt;
   if (Top.bodies.length) Top.bodies = Top.bodies.filter((b) => b.held || b.t < (b.buried ? 260 : 150));
@@ -3477,7 +3790,7 @@ const You = {
     const a = this.ant;
     const { to } = this.plan;
     const path = [];
-    if (!to) return path;
+    if (!to || !this.led) return path; // riding along, she goes her own way
     let [x, y] = [a.x, a.y];
     for (let i = 0; i < n; i++) {
       if (a.place === 'stem') {
@@ -3494,7 +3807,8 @@ const You = {
         const { way } = to;
         let back = null;
         const signed = way && c >= 0 && way.dist[c] < FAR && (way.dx[c] || way.dy[c]);
-        if (signed && !(d < 1.4 && (!nest || straight(x, y, ...to.at, 0.5)))) {
+        const near = d < 1.4 && (!nest || straight(x, y, ...to.at, 0.5)); // so straight to it, whatever the way says
+        if (signed && !near) {
           // in two halves, to keep to the way round a corner
           const half = stride / 2;
           x += way.dx[c] * half;
@@ -3503,7 +3817,7 @@ const You = {
           const next = m >= 0 && way.dist[m] < FAR ? m : c;
           x += way.dx[next] * half;
           y += (nest ? -way.dy[next] : way.dy[next]) * half;
-        } else if (way && nest && (back = rejoin(x, y, way))) {
+        } else if (!near && way && nest && (back = rejoin(x, y, way))) {
           [x, y] = back;
         } else if (to.at) {
           x += (dx / d) * stride;
@@ -5600,14 +5914,18 @@ const Render = {
   },
 
   // chosen: the ant being followed, and k as in Stage.set.
-  draw(k, chosen) {
+  // Everything where it is in the picture, before any of it is drawn.
+  place(k, chosen) {
     this.now = time - (1 - k) * STEP; // the world's time in the picture, between two of its steps
     this.chosen = chosen;
+    this.k = k;
     // the glow of the one that's followed: a breath every three seconds, however fast the world goes, and stronger from
     // further off, where she's small
     this.pulse = (still.matches ? 0.75 : 0.7 + 0.3 * Math.sin(performance.now() / 480)) * mix(0.6, 1.5, smooth(7, 40, Cam.far));
     Light.update();
     Stage.set(k);
+  },
+  draw() {
     this.ants.send();
     this.blobs.send();
     this.lumps.send();
@@ -5677,14 +5995,14 @@ const Render = {
       this.sprites(0, Math.round(620 * wet * many), pale);
     } else if (Light.night > 0.3) this.sprites(2, Math.round(22 * smooth(0.3, 1, Light.night)), [0.95, 1.25, 0.25]);
     else this.sprites(2, 12, Light.sunC.map((v) => v * 0.07));
-    if (chosen) {
-      const { p, u } = chosen.pose;
-      const at = V3.add(chosen.last ? V3.mix(chosen.last.p, p, k) : p, u, chosen.size * 0.15);
+    if (this.chosen) {
+      const { p, u } = this.chosen.pose;
+      const at = V3.add(this.chosen.last ? V3.mix(this.chosen.last.p, p, this.k) : p, u, this.chosen.size * 0.15);
       gl.disable(gl.DEPTH_TEST); // so soil and water don't cut into it
       this.sprites(3, 1, [1, 0.56, 0.1].map((v) => v * 0.24 * this.pulse), (s) => {
         gl.uniform3fv(s.uAt, at);
         gl.uniform3fv(s.uUp, V3.norm(V3.sub(Cam.eye, at)));
-        gl.uniform1f(s.uR, chosen.size * 1.5);
+        gl.uniform1f(s.uR, this.chosen.size * 1.5);
       });
     }
     gl.disable(gl.BLEND);
@@ -7049,7 +7367,7 @@ function advance(dt) {
   if (n === MOST_STEPS) owed = Math.min(owed, STEP);
   loose(Math.min(0.05, dt * Math.min(paceNow(), 2)));
 }
-function paint(dt) {
+function paint(dt, drawn = true) {
   const smell = S.smell || (Tool.is('wipe') && !amInside()) ? 1 : amInside() ? (You.ant.place === 'nest' ? 0.05 : 0.14) : 0; // an ant always smells a little
   Render.smell += clamp(smell - Render.smell, -dt * 4, dt * 4);
   Render.sway = still.matches ? 0.25 : 1 + 0.8 * Sky.wet;
@@ -7057,7 +7375,8 @@ function paint(dt) {
   lookOut(dt);
   Render.resize(innerWidth, innerHeight, devicePixelRatio || 1);
   Render.maps(dt);
-  Render.draw(clamp01(owed / STEP), Eye.ant);
+  Render.place(clamp01(owed / STEP), Eye.ant);
+  if (drawn) Render.draw();
 }
 const due = { words: 0, you: 0, colony: 0, keep: 10, replay: 0 }; // seconds until the next time
 const isDue = (what, every, dt) => {
@@ -7178,20 +7497,25 @@ addEventListener('pagehide', keep);
 restore();
 wire();
 show();
-// The controls are drawn before the slow part begins. A machine too busy to draw them starts all the same, a second later.
-let begun = false;
-function start() {
-  if (begun) return;
-  begun = true;
-  begin();
-}
-requestAnimationFrame(() => setTimeout(start, 30));
-setTimeout(() => document.hidden || start(), 1000);
+requestAnimationFrame(() => setTimeout(begin, 30)); // the controls are drawn before the slow part begins
 
 /* ---- hooks for tests ---- */
 // In #debug the scene holds still, and step(seconds) moves it on by that much at once, however slow the machine, then
 // draws it. roll() lets it run by itself, as it does for players.
 if (DEBUG) {
+  // Draws the scene once, as the script that asked for it ends, and waits until it's drawn. A script may move the scene on
+  // hundreds of times: a picture for each would take far longer to draw than to ask for, and the next page to use this
+  // browser would have to wait for them all before it could start.
+  let asked = false;
+  const picture = () => {
+    if (asked) return;
+    asked = true;
+    queueMicrotask(() => {
+      asked = false;
+      paint(0);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    });
+  };
   window.__underfoot = {
     // The page: every state machine, the settings, and how the colony stands.
     state: () => ({
@@ -7247,7 +7571,7 @@ if (DEBUG) {
       canvas: { width: Render.W, height: Render.H, scale: Render.scale, soft: Render.soft },
       time,
     }),
-    ants: () => Colony.ants.map(({ id, side, queen, major, place, x, y, task, job, carry, pose }) => ({ id, side, queen, major, place, x, y, task, job, carry: carry?.kind ?? null, p: [...pose.p] })),
+    ants: () => Colony.ants.map(({ id, side, queen, major, size, place, x, y, task, job, carry, pose: { p, f, u } }) => ({ id, side, queen, major, size, place, x, y, task, job, carry: carry?.kind ?? null, p: [...p], f: [...f], u: [...u] })),
     step(seconds) {
       for (let n = Math.round(seconds / STEP); n > 0; n--) {
         stepWorld();
@@ -7256,7 +7580,8 @@ if (DEBUG) {
       being();
       Render.due = { ground: 0, scent: 0, smell: 0 };
       if (seconds > 0.2) Sight.steady = false; // the view catches up with her at once
-      paint(Math.max(seconds, 1 / 60));
+      paint(Math.max(seconds, 1 / 60), false);
+      picture();
       due.you = 0;
       readouts(Math.max(seconds, 1 / 60));
       return this.state();
@@ -7301,7 +7626,8 @@ if (DEBUG) {
     // Points the eye: any of az, el, zoom and at.
     look(to) {
       Object.assign(Eye, to, { now: null });
-      paint(0);
+      paint(0, false);
+      picture();
     },
     // Where a point is on screen, in CSS pixels: on the ground at x and z, or on the cut face at x and y.
     ground: (x, z) => onScreen([x, Top.at(x, z), z]),

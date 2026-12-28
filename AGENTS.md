@@ -1274,6 +1274,18 @@ earth with its front cut away, drawn with WebGL 2 and no library.
   after changing a rule watch 20 minutes of it at eight times: the colony should
   grow to a couple of hundred and stay fed, with nobody stuck in a wall, and
   still be there after a raid, a spider and a downpour.
+- **Ants keep out of one another** (`Touch`). Each is a line from her tail to her
+  head, or to the front of what she's carrying, with a thickness. One ahead is
+  steered round (`a.veer`, `a.brake`), one that touches is pushed aside, and where
+  there's no room she's climbed over (`a.fore`, `a.rear`). Nobody climbs over the
+  player's ant or moves the queen, and others keep clear of where the player sees
+  from (`shy`), which is above her head.
+  - **Take pushes and lifts gently:** one that isn't smoothed shows as a twitch, and
+    from the player's ant as a shaking view.
+  - **It changes how a colony does,** not only how it looks. Ants who go round one
+    another take longer over everything, so births, fights and floods all shift.
+    After changing it, compare 20 minutes with surprises on, over several seeds,
+    with the version before. In water nobody steps aside, or they drown.
 - **The player can be an ant** (`You`, and the page's side of it, `Being` and
   `Sight`). While they are, `You.step()` takes the place of `DO` for that one
   ant (`You.has(a)`), and everything else treats her as it treats the rest: she
@@ -1312,10 +1324,13 @@ earth with its front cut away, drawn with WebGL 2 and no library.
   judge how it looks by a test's screenshot.
 - **`#debug`** holds the scene still, with the same luck every time.
   `__underfoot.step(seconds)` moves it on by that much at once, however slow the
-  machine, and `roll()` lets it run by itself. `state()` and `ants()` say how
-  things stand, `ground()`, `face()` and `where()` where they are on the screen,
-  `hands` does what the tools do, and `look()` points the view. `be(mode)`
-  becomes an ant, `follow(seconds)` plays her as she's told to, `glide(seconds)`
+  machine, and `roll()` lets it run by itself. However many steps a script takes,
+  one picture is drawn, as it ends: drawing each left hundreds waiting for the
+  graphics, and the next test's page couldn't start until they were done.
+  `state()` and `ants()` say how things stand, `ground()`, `face()` and
+  `where()` where they are on the screen, `hands` does what the tools do, and
+  `look()` points the view. `be(mode)` becomes an ant, `follow(seconds)` plays
+  her as she's told to, `glide(seconds)`
   says which way the view faced in every frame, and `you` is what steers her.
 - **Tests ask for what every colony does** (food is fetched, rain is sheltered
   from), with time to spare, never for what one ant does: any change to the
