@@ -1532,14 +1532,16 @@ class Ant {
     this.place = place;
     this.x = x;
     this.y = y;
-    this.a = a;
+    this.a = this.faces = a;
   }
 }
 
 // Where an ant is in the round: its feet, which way it faces and which way is up for it.
 function stand(a) {
   const { p, f, u } = a.pose;
-  const [c, s] = [Math.cos(a.a), Math.sin(a.a)];
+  // finding her way she twitches at every turn, so she's shown facing the way she's been heading lately
+  a.faces = You.has(a) ? a.a : turned(a.faces ?? a.a, a.a, Math.abs(turned(0, a.a - (a.faces ?? a.a), Math.PI)) * 0.24);
+  const [c, s] = [Math.cos(a.faces), Math.sin(a.faces)];
   if (a.place === 'nest') {
     const e = 0.17;
     const gx = (Nest.deep(a.x + e, a.y) - Nest.deep(a.x - e, a.y)) / (2 * e);
@@ -2622,6 +2624,8 @@ function stepWorld() {
     const { pose } = a;
     a.last ??= { p: [0, 0, 0], f: [0, 0, 0], u: [0, 0, 0] };
     for (const k of PFU) set3(a.last[k], pose[k]);
+    a.last.phase = a.phase;
+    a.waved = (a.waved ?? a.seed) + dt * a.feel; // how far her feelers have got: they speed up and slow down
     a.age += dt;
     a.crop = Math.max(0, a.crop - dt / 800);
     a.meet -= dt;
@@ -3206,12 +3210,14 @@ function revive(k) {
  * ------------------------------------------------------------------ */
 const MODES = ['forager', 'digger', 'nurse', 'guard', 'queen'];
 const NARROW = 0.24; // how near a wall she can get
+const TIGHT = 0.12; // and what she can squeeze through, as the others do
 const You = {
   ant: null,
   led: false, // the player's walking her, rather than riding along while she gets on with it
   mode: 'forager',
   go: 0, // the stick, each way from -1 to 1
   turn: 0,
+  spin: 0, // how fast she's turning
   goal: null, // the egg, larva or food she's after, so it doesn't change with every step
   plan: { say: '', to: null, act: null },
   busy: null, // what the button set her doing, and how far she is through it
@@ -3322,7 +3328,8 @@ const You = {
     const speed = (go > 0 ? go * (a.queen ? 0.9 : 2.7) : go * 1.1) * (a.place === 'nest' && Pool.at(a.x, a.y) > 0.4 ? 0.45 : 1);
     a.v += (speed - a.v) * Math.min(1, dt * 9);
     if (Math.abs(a.v) < 0.01) a.v = 0;
-    a.a += (a.place === 'nest' ? -1 : 1) * turn * 2.5 * dt; // which way is right depends on which side of the soil she's seen from
+    this.spin += (turn * 2.4 - this.spin) * Math.min(1, dt * 11); // into a turn and out of it, never all at once
+    a.a += (a.place === 'nest' ? -1 : 1) * this.spin * dt; // which way is right depends on which side of the soil she's seen from
     const [mx, my] = [Math.cos(a.a) * a.v * dt, Math.sin(a.a) * a.v * dt];
     if (a.place === 'nest') this.walkIn(a, mx, my, dt);
     else if (a.place === 'top') this.walkOut(a, mx, my, dt);
@@ -3347,15 +3354,17 @@ const You = {
     let [gx, gy] = [gap(a.x + e, a.y) - gap(a.x - e, a.y), gap(a.x, a.y + e) - gap(a.x, a.y - e)];
     const g = Math.hypot(gx, gy);
     [gx, gy] = g > 0.01 ? [gx / g, gy / g] : [0, 0];
-    // along a wall rather than into it, and gently away from it
-    if (now < 0.42) {
+    // along a wall rather than into it, and gently away from it, but straight on through a narrow neck
+    const on = Math.sign(a.v) * 0.4;
+    const neck = now < 0.42 && gap(a.x + Math.cos(a.a) * on, a.y + Math.sin(a.a) * on) > TIGHT;
+    if (now < 0.42 && !neck) {
       const into = Math.min(0, mx * gx + my * gy) * smooth(0.42, NARROW, now);
       const off = (0.42 - now) * 1.6 * dt;
       mx += gx * (off - into);
       my += gy * (off - into);
     }
     let [x, y] = [a.x + mx, a.y + my];
-    const least = Math.min(NARROW, now - 0.0005);
+    const least = Math.min(neck ? TIGHT : NARROW, now - 0.0005);
     if (gap(x, y) < least) {
       if (gap(x, a.y) >= least) y = a.y;
       else if (gap(a.x, y) >= least) x = a.x;
@@ -3483,10 +3492,19 @@ const You = {
         if (d < stride * 0.8) break;
         const c = nest ? nestCell(x, y) : topCell(x, y);
         const { way } = to;
+        let back = null;
         const signed = way && c >= 0 && way.dist[c] < FAR && (way.dx[c] || way.dy[c]);
-        if (signed && !(to.at && d < 1.4)) {
-          x += way.dx[c] * stride;
-          y += (nest ? -way.dy[c] : way.dy[c]) * stride;
+        if (signed && !(d < 1.4 && (!nest || straight(x, y, ...to.at, 0.5)))) {
+          // in two halves, to keep to the way round a corner
+          const half = stride / 2;
+          x += way.dx[c] * half;
+          y += (nest ? -way.dy[c] : way.dy[c]) * half;
+          const m = nest ? nestCell(x, y) : topCell(x, y);
+          const next = m >= 0 && way.dist[m] < FAR ? m : c;
+          x += way.dx[next] * half;
+          y += (nest ? -way.dy[next] : way.dy[next]) * half;
+        } else if (way && nest && (back = rejoin(x, y, way))) {
+          [x, y] = back;
         } else if (to.at) {
           x += (dx / d) * stride;
           y += (dy / d) * stride;
@@ -3507,7 +3525,12 @@ const You = {
     const a = this.ant;
     const path = this.path(4);
     if (!path.length) return null;
-    const [x, y] = path.at(-1);
+    // as far ahead as she could walk straight to, or a corner would send her into the wall
+    let [x, y] = path[0];
+    for (const p of path) {
+      if (a.place === 'nest' && !straight(a.x, a.y, ...p)) break;
+      [x, y] = p;
+    }
     const to = a.place === 'stem' ? Math.atan2(x - a.x, 0) : Math.atan2(y - a.y, x - a.x);
     return (a.place === 'nest' ? -1 : 1) * turned(0, to - a.a, Math.PI);
   },
@@ -3525,7 +3548,24 @@ const nearestRoom = (a, kind) => {
   const far = (ch) => (c < 0 ? 0 : ch.way.dist[c]);
   return Nest.of(kind).reduce((x, ch) => (!x || far(ch) < far(x) ? ch : x), null);
 };
+// The nearest place the way goes by, from a corner too tight for it to reach.
+const rejoin = (x, y, way) => {
+  for (let r = 0.2; r < 1.3; r += 0.2) {
+    for (let i = 0; i < 12; i++) {
+      const at = [x + r * Math.cos((i / 12) * TAU), y + r * Math.sin((i / 12) * TAU)];
+      const c = nestCell(...at);
+      if (c >= 0 && way.dist[c] < FAR && Nest.clear[c] > TIGHT) return at;
+    }
+  }
+  return null;
+};
 const inRoom = (a, ch) => a.place === 'nest' && Nest.within(ch, a.x, a.y) < 0.96;
+// Whether she could walk straight from one place in the nest to another, or to `short` of it.
+const straight = (x, y, tx, ty, short = 0) => {
+  const far = Math.hypot(tx - x, ty - y);
+  for (let s = 0.1; s <= far - short; s += 0.1) if (Nest.deep(mix(x, tx, s / far), mix(y, ty, s / far), Nest.clear) < 0.2) return false;
+  return true;
+};
 const apartFrom = (a, x, y) => Math.hypot(x - a.x, y - a.y);
 // Whether something's in front of her, near enough to touch.
 const before = (a, x, y, far, wide = 1.2) => apartFrom(a, x, y) < far && Math.abs(turned(0, Math.atan2(y - a.y, x - a.x) - a.a, Math.PI)) < wide;
@@ -3708,7 +3748,8 @@ const JOB = {
     const c = bit ? nestCell(...bit) : -1;
     const act = c >= 0 && (Nest.plan[c] || Nest.soft(c)) ? { name: 'Dig', takes: 0.8, each: dust, run: () => mouthful(a, ...bit) } : null;
     const { edge, dig } = Nest;
-    if (!edge.length) return { say: act ? 'Dig, and make a tunnel of your own' : bit ? 'That won’t give. Try another wall' : 'Walk up to any wall and dig where you like', to: null, act };
+    // nothing planned, or no way to it from here yet
+    if (!edge.length || dig.dist[nestCell(a.x, a.y)] >= FAR) return { say: act ? 'Dig, and make a tunnel of your own' : bit ? 'That won’t give. Try another wall' : 'Walk up to any wall and dig where you like', to: null, act };
     const near = dig.dist[nestCell(a.x, a.y)] < 40 ? edge.reduce((x, e) => (apartFrom(a, cellX(e), cellY(e)) < apartFrom(a, cellX(x), cellY(x)) ? e : x)) : null;
     return { say: near ? 'This is where they’re digging. Dig in' : act ? 'Dig here, or go and help with the new tunnel' : 'Help with the new tunnel, or dig any wall you like', to: { way: dig, at: near === null ? undefined : [cellX(near), cellY(near)] }, act };
   },
@@ -4287,7 +4328,7 @@ void main(){vec3 N=normalize(vN);if(vM.y>.5&&dot(N,uEye-vP)<0.)N=-N;
 G.antV = `
 layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in float aK;
 layout(location=3) in vec4 i0;layout(location=4) in vec4 i1;layout(location=5) in vec4 i2;layout(location=6) in vec4 i3;layout(location=7) in vec4 i4;layout(location=8) in vec4 i5;
-out vec3 vP,vN,vL;flat out vec4 vC;flat out vec3 vX;
+out vec3 vP,vN,vL;flat out vec4 vC;flat out vec3 vX;flat out float vG;
 const float PI=3.14159265;
 void knee(vec3 H,vec3 F,float a,float b,vec3 up,out vec3 K){
  vec3 d=F-H;float l=clamp(length(d),.02,(a+b)*.995);d=normalize(d);
@@ -4295,7 +4336,7 @@ void knee(vec3 H,vec3 F,float a,float b,vec3 up,out vec3 K){
  vec3 u=normalize(up-d*dot(up,d));K=H+d*x+u*h;}
 void main(){
  vec3 X=normalize(i1.xyz),Y=normalize(i2.xyz-X*dot(i2.xyz,X)),Z=cross(X,Y);
- int part=int(aK+.5);float ph=i1.w,go=i2.w,curl=i5.x,seed=i5.z;
+ int part=int(aK+.5);float ph=i1.w,go=i2.w,curl=max(0.,i5.x),seed=i5.z;vG=max(0.,-i5.x);
  float bob=.010*sin(ph*4.*PI)*go;vec3 q=aP,n=aN;float nod=i5.w;
  if(part<10){
   if(part==0||part==5||part==6||part==7){
@@ -4323,9 +4364,9 @@ void main(){
   vec3 D=normalize(b0-a0),S=normalize(cross(D,vec3(.31,.2,.93))),U=cross(S,D);
   q=mix(a0,b0,aP.x)+S*aP.y+U*aP.z;n=S*aN.y+U*aN.z+D*aN.x;
  }else{
-  int k=(part-40)/2,seg=(part-40)-k*2;float s=k==0?1.:-1.;float f=i4.w;
+  int k=(part-40)/2,seg=(part-40)-k*2;float s=k==0?1.:-1.;float f=fract(i4.w)/.99,on=floor(i4.w)/1024.*2.*PI/3.; // see Stage.ant
   vec3 B=vec3(.215,.16,0.)+(vec3(.40,.195,s*.045)-vec3(.215,.16,0.))*i4.x;
-  float w1=sin(uTime*(3.+f*15.)+seed*7.+float(k)*2.1),w2=cos(uTime*(2.3+f*12.)+seed*5.+float(k));
+  float w1=sin(uTime*3.+on*15.+seed*7.+float(k)*2.1),w2=cos(uTime*2.3+on*12.+seed*5.+float(k));
   vec3 E=B+vec3(.075,.095+.02*w2,s*(.10+.02*w1));
   vec3 T=E+vec3(.17+.03*w1*(.4+f),-.10-.07*f+.05*w2*(.5+f),s*(.045+.05*w1*(.4+f)));
   T=mix(T,E+vec3(-.05,-.12,s*.02),curl);
@@ -4338,7 +4379,7 @@ void main(){
  gl_Position=uVP*vec4(vP,1.);
 }`;
 G.antF = `
-in vec3 vP,vN,vL;flat in vec4 vC;flat in vec3 vX;
+in vec3 vP,vN,vL;flat in vec4 vC;flat in vec3 vX;flat in float vG;
 void main(){
  vec3 N=normalize(vN),c=vC.rgb;int p=int(vC.w+.5);float g=.62;
  if(p==3){float b=smoothstep(.30,.42,abs(fract(vL.x*15.)-.5));c*=mix(.55,.80,b);g=.74;}
@@ -4346,7 +4387,10 @@ void main(){
  else if(p==7){c=vec3(.004);g=1.;}
  else if(p==5||p==6)c=c*1.4+.01;
  else if(p>=10)c=c*1.35+vec3(.012,.005,.002);
- put(lit(vP,N,c,g,p<10?.9:.75,vX.x,.12),vP);
+ c=lit(vP,N,c,g,p<10?.9:.75,vX.x,.12);
+ // the one that's followed glows, most of all round her edges
+ if(vG>0.)c+=vG*vec3(1.,.56,.10)*(.05+.62*pow(1.-abs(dot(N,normalize(uEye-vP))),2.2));
+ put(c,vP);
 }`;
 
 /* ---- round things: food, brood, stones, creatures' bodies ---- */
@@ -4422,7 +4466,7 @@ void main(){
  oC=vec4(c,a*(.66+.25*line)*smoothstep(.06,.3,d));
 }`;
 
-/* ---- rain, the rings it makes, fireflies, and the ring round an ant that's being followed ---- */
+/* ---- rain, the rings it makes, fireflies, and the glow round an ant that's being followed ---- */
 G.spriteV = `
 uniform int uWhat;uniform vec3 uAt,uUp;uniform float uR;out vec2 vQ;out float vA;
 void main(){
@@ -4452,7 +4496,7 @@ in vec2 vQ;in float vA;uniform int uWhat;uniform vec3 uTint;out vec4 oC;
 void main(){float r=length(vQ),a;
  if(uWhat==0)a=vA*(1.-abs(vQ.x));else if(uWhat==1)a=vA*smoothstep(.22,.0,abs(r-.78));
  else if(uWhat==2)a=vA*(exp(-r*r*26.)*3.+.35*max(0.,1.-r)*max(0.,1.-r));
- else a=smoothstep(.045,.015,abs(r-.93))*.95;
+ else a=exp(-r*r*4.)*max(0.,1.-r);
  oC=vec4(uTint*a,uWhat==0||uWhat==1?a*.6:0.);}`;
 
 /* ---- what's behind it all: a garden, well out of focus, and the table the block stands on ---- */
@@ -4922,7 +4966,7 @@ const Stage = {
   p: [0, 0, 0],
   f: [0, 0, 0],
   u: [0, 0, 0],
-  ant(p, size, f, u, phase, gait, colour, inside, head, tail, jaw, feel, curl, lift, seed, nod) {
+  ant(p, size, f, u, phase, gait, colour, inside, head, tail, jaw, feel, curl, lift, seed, nod, waved = 0) {
     const { data } = Render.ants;
     let i = Render.ants.next();
     data[i++] = p[0];
@@ -4944,7 +4988,9 @@ const Stage = {
     data[i++] = head;
     data[i++] = tail;
     data[i++] = jaw;
-    data[i++] = feel;
+    // how lively her feelers are, and before the point, how far they've got: round again every third of a turn, which
+    // is a whole number of waves at both of their speeds
+    data[i++] = Math.floor(((waved / (TAU / 3)) % 1) * 1024) + 0.99 * clamp01(feel);
     data[i++] = curl;
     data[i++] = lift;
     data[i++] = seed;
@@ -5040,14 +5086,16 @@ const Stage = {
         f[d] = last ? mix(last.f[d], pose.f[d], k) : pose.f[d];
         u[d] = last ? mix(last.u[d], pose.u[d], k) : pose.u[d];
       }
+      const phase = last ? mix(last.phase, a.phase, k) : a.phase;
+      const waved = (a.waved ?? a.seed) - (1 - k) * STEP * a.feel;
       const inside = a.place === 'nest' ? 1 - a.ease / 0.3 : a.from ? a.ease / 0.3 : 0;
       const colour = a.side ? INK.rival : a.queen ? INK.queen : a.major ? INK.dark : a.age < 60 ? V3.mix(INK.young, INK.worker, smooth(10, 60, a.age)) : INK.worker;
       const size = a.age < 1.5 && !a.queen && !a.side ? a.size * (0.4 + 0.4 * a.age) : a.size;
       const cross = a.task === 'fight' || a.task === 'mob' || a.task === 'rally' ? 0.6 : 0;
       const own = a === You.ant && Cam.inside > 0.55 && Sight.back < 0.2; // no head in the way of her eyes, and the feelers are drawn apart
-      if (own) this.own(a, colour, inside);
+      if (own) this.own(a, colour, inside, waved);
       else if (Cam.inside > 0.9 && Sight.back < 0.2) this.aside(a, p);
-      this.ant(p, size, f, u, a.phase % 1, clamp01(a.gait), colour, inside, own ? 0.001 : a.major ? 1.32 : a.queen ? 0.86 : 1, a.queen ? 1.62 : 0.9 + 0.16 * Math.min(1, a.crop), a.jaw, a.feel, 0, cross, a.seed, a.nod);
+      this.ant(p, size, f, u, phase % 1, clamp01(a.gait), colour, inside, own ? 0.001 : a.major ? 1.32 : a.queen ? 0.86 : 1, a.queen ? 1.62 : 0.9 + 0.16 * Math.min(1, a.crop), a.jaw, a.feel, a === Render.chosen ? -Render.pulse : 0, cross, a.seed, a.nod, waved);
       if (a.carry) this.load(a.carry, own ? this.held(size, f, u) : p, f, u, size, inside);
       else if (a.sharing > 0) this.blob(0, ...[0, 1, 2].map((d) => p[d] + f[d] * size * 0.6 + u[d] * size * 0.17), 0.05, 0.05, 0.05, light3('#ffd070'), { gloss: 0.9, inside, glow: 1 });
     }
@@ -5084,12 +5132,12 @@ const Stage = {
     return [0, 1, 2].map((d) => eye[d] + ahead[d] * 0.92 - up[d] * 0.5 - f[d] * size * 0.66 - u[d] * size * 0.17);
   },
   // What an ant sees of herself: her feelers, and her jaws when they're busy.
-  own(a, colour, inside) {
+  own(a, colour, inside, waved) {
     const { eye, ahead, right, up } = Cam;
     const at = (f, r, h) => [0, 1, 2].map((d) => eye[d] + (ahead[d] * f + right[d] * r + up[d] * h) * a.size);
     const pale = colour.map((v) => v * 1.5 + 0.012);
     for (const s of [1, -1]) {
-      const [w1, w2] = [Math.sin(time * (3 + a.feel * 9) + s * 1.3 + a.seed), Math.cos(time * (2.3 + a.feel * 8) + s * 2 + a.seed)];
+      const [w1, w2] = [Math.sin(Render.now * 2 + waved * 6 + s * 1.3), Math.cos(Render.now * 1.6 + waved * 5 + s * 2)];
       const [base, elbow] = [at(0.16, s * 0.1, -0.21), at(0.36, s * (0.2 + 0.012 * w1), -0.1 + 0.012 * w2)];
       const mid = at(0.52, s * (0.19 + 0.03 * w1), -0.15 + 0.02 * w2);
       const tip = at(0.7, s * (0.15 + 0.06 * w1 * (0.4 + a.feel)), -0.24 + 0.035 * w2 - 0.03 * a.feel);
@@ -5097,7 +5145,7 @@ const Stage = {
       this.limb(elbow, 0.0085 * a.size, mid, 0.0095 * a.size, pale, 0.6, inside);
       this.limb(mid, 0.0095 * a.size, tip, 0.0075 * a.size, pale, 0.5, inside);
       if (a.jaw || a.carry) {
-        const open = a.jaw ? 0.03 + 0.03 * Math.sin(time * 15) : 0.05;
+        const open = a.jaw ? 0.03 + 0.03 * Math.sin(Render.now * 12) : 0.05;
         const joint = at(0.36, s * (0.085 + open), -0.27);
         this.limb(at(0.2, s * 0.07, -0.25), 0.03 * a.size, joint, 0.024 * a.size, colour, 0.8, inside);
         this.limb(joint, 0.024 * a.size, at(0.48, s * open * 0.7, -0.275), 0.006 * a.size, colour, 0.8, inside);
@@ -5107,13 +5155,13 @@ const Stage = {
   // The way to go next, as drops of scent laid along it.
   lead() {
     const { place } = You.ant;
-    const run = still.matches ? 0 : (time * 1.6) % 1;
-    const path = You.path(15);
+    const path = Trail.shown;
+    const run = Trail.run;
     const colour = light3('#ffcf5a').map((v) => v * 3.2);
     for (let i = 1; i < path.length - 1; i++) {
       const [x, y] = [mix(path[i][0], path[i + 1][0], run), mix(path[i][1], path[i + 1][1], run)];
       const p = place === 'nest' ? [x, y, 0.05 - Nest.deep(x, y)] : place === 'top' ? [x, Top.at(x, y) + 0.05, y] : V3.add(Stem.skin(x, y).p, Stem.skin(x, y).out, 0.05);
-      const r = 0.038 * Math.sin(Math.PI * clamp01((i + run) / (path.length - 0.5))) ** 0.5;
+      const r = 0.038 * Math.sin(Math.PI * clamp01((i + run) / (path.length - 0.5))) ** 0.5 * Trail.ripe;
       this.blob(0, ...p, r, r, r, colour, { glow: 1, inside: place === 'nest' ? 1 : 0 });
     }
   },
@@ -5480,7 +5528,7 @@ const Render = {
     if (u.uSkyC) gl.uniform3fv(u.uSkyC, L.skyC);
     if (u.uGndC) gl.uniform3fv(u.uGndC, L.gndC);
     if (u.uNestC) gl.uniform3fv(u.uNestC, L.nestC);
-    if (u.uTime) gl.uniform1f(u.uTime, time % 3600);
+    if (u.uTime) gl.uniform1f(u.uTime, this.now % 3600);
     if (u.uWet) gl.uniform1f(u.uWet, Sky.soaked);
     if (u.uSoaked) gl.uniform1f(u.uSoaked, Sky.soaked);
     if (u.uNight) gl.uniform1f(u.uNight, L.night);
@@ -5537,6 +5585,11 @@ const Render = {
 
   // chosen: the ant being followed, and k as in Stage.set.
   draw(k, chosen) {
+    this.now = time - (1 - k) * STEP; // the world's time in the picture, between two of its steps
+    this.chosen = chosen;
+    // the glow of the one that's followed: a breath every three seconds, however fast the world goes, and stronger from
+    // further off, where she's small
+    this.pulse = (still.matches ? 0.75 : 0.7 + 0.3 * Math.sin(performance.now() / 480)) * mix(0.6, 1.5, smooth(7, 40, Cam.far));
     Light.update();
     Stage.set(k);
     this.ants.send();
@@ -5612,10 +5665,10 @@ const Render = {
       const { p, u } = chosen.pose;
       const at = V3.add(chosen.last ? V3.mix(chosen.last.p, p, k) : p, u, chosen.size * 0.15);
       gl.disable(gl.DEPTH_TEST); // so soil and water don't cut into it
-      this.sprites(3, 1, [1.5, 0.92, 0.1], (s) => {
+      this.sprites(3, 1, [1, 0.56, 0.1].map((v) => v * 0.24 * this.pulse), (s) => {
         gl.uniform3fv(s.uAt, at);
         gl.uniform3fv(s.uUp, V3.norm(V3.sub(Cam.eye, at)));
-        gl.uniform1f(s.uR, chosen.size * 1.02);
+        gl.uniform1f(s.uR, chosen.size * 1.5);
       });
     }
     gl.disable(gl.BLEND);
@@ -6462,10 +6515,23 @@ function blink() {
 }
 
 /* ---- the view ---- */
+// One way turned some of the way round to another, about an axis: k of it, and no more than `most`.
+const swung = (from, to, axis, k, most) => {
+  const flat = (v) => V3.add(v, axis, -V3.dot(v, axis));
+  const [a, b] = [flat(from), flat(to)];
+  if (Math.hypot(...a) < 0.3 || Math.hypot(...b) < 0.3) return V3.norm(V3.mix(from, to, k)); // it's mostly along the axis
+  const by = clamp(Math.atan2(V3.dot(V3.cross(a, b), axis), V3.dot(a, b)) * k, -most, most);
+  return V3.add(V3.add(a.map((v) => v * Math.cos(by)), V3.cross(axis, a), Math.sin(by)), axis, V3.dot(from, axis));
+};
 const Sight = {
-  steady: false, // false: f and u have to catch up at once
+  steady: false, // false: everything has to catch up at once
   f: [1, 0, 0],
   u: [0, 1, 0],
+  to: [1, 0, 0], // the way she's been facing lately, which f follows
+  over: 0, // for how much longer it's tipping over, after a doorway
+  p: [0, 0, 0], // where her feet were
+  dip: 0, // how far the view is behind the ground's ups and downs
+  calm: 0, // riding along, how unhurriedly it turns, since she turns this way and that as she finds her way
   tilt: 0, // looking up or down
   yaw: 0, // or aside, riding along
   back: 0, // how far the view has drawn back behind her, when she's hanging on to something too big to see past
@@ -6484,11 +6550,23 @@ function lookOut(dt) {
     const [p, f, u] = PFU.map((d) => (last ? V3.mix(last[d], pose[d], k) : pose[d]));
     // up is the place's own, more than the slope's right under her, or walls would make the view roll
     const level = a.place === 'stem' ? u : a.place === 'nest' ? [0, 0, 1] : UPRIGHT;
-    const up = a.ease > 0 ? u : V3.norm(V3.mix(level, u, still.matches ? 0.1 : 0.25));
-    const [quick, slow] = Sight.steady ? [1 - Math.exp(-dt * 26), 1 - Math.exp(-dt * 9)] : [1, 1];
+    const up = a.ease > 0 ? u : V3.norm(V3.mix(level, u, still.matches ? 0.05 : 0.15));
+    const soon = (rate) => (Sight.steady ? 1 - Math.exp(-dt * rate) : 1);
+    Sight.calm += ((You.led ? 0 : 1) - Sight.calm) * soon(6);
+    Sight.over = a.ease > 0 ? 1.1 : Math.max(0, Sight.over - dt);
+    // Round to where she's facing soon, but up and down with a slope only slowly, and not all the way: the soil is full
+    // of bumps, and a view that took each of them would shake.
+    Sight.to = swung(Sight.to, f, level, soon(mix(60, 4, Sight.calm)), Math.PI);
+    const turn = swung(Sight.f, Sight.to, level, soon(mix(18, 5, Sight.calm)), Sight.steady ? dt * mix(20, 2.2, Sight.calm) : Math.PI);
+    const round = V3.norm(V3.add(turn, level, (0.55 * V3.dot(f, level) - V3.dot(turn, level)) * soon(4)));
+    // but through a doorway, what was ahead is overhead, so the whole view tips over as one
+    const over = smooth(0, 0.8, Sight.over);
+    Sight.f = V3.norm(V3.mix(round, V3.mix(Sight.f, f, soon(7)), over));
+    Sight.u = V3.norm(V3.mix(Sight.u, up, soon(mix(5, 7, over))));
+    if (Sight.steady && a.ease <= 0) Sight.dip -= V3.dot(V3.sub(p, Sight.p), level);
+    Sight.dip = clamp(Sight.steady ? Sight.dip * Math.exp(-dt * 6) : 0, -0.22 * a.size, 0.3 * a.size);
+    Sight.p = p;
     Sight.steady = true;
-    Sight.f = V3.norm(V3.mix(Sight.f, f, quick));
-    Sight.u = V3.norm(V3.mix(Sight.u, up, slow));
     const walking = Math.abs(a.v) > 0.3;
     if (!fingers.size) {
       Sight.yaw *= Math.exp(-dt * 2);
@@ -6497,15 +6575,14 @@ function lookOut(dt) {
     const { busy } = You;
     const holds = a.task === 'mob' || a.task === 'haul' ? 1 : 0;
     Sight.back += (holds - Sight.back) * (still.matches ? 1 : 1 - Math.exp(-dt * 4));
-    const jab = still.matches || !busy ? 0 : 0.1 * Math.sin((busy.t / busy.takes) * Math.PI);
-    const bob = still.matches ? 0 : 0.012 * Math.sin(a.phase * TAU * 2) * clamp01(a.gait);
+    const jab = still.matches || !busy ? 0 : 0.05 * Math.sin((busy.t / busy.takes) * Math.PI);
     const right = V3.norm(V3.cross(Sight.f, Sight.u));
     const level2 = V3.cross(Sight.u, right);
     const flat = V3.add(level2.map((v) => v * Math.cos(Sight.yaw)), right, Math.sin(Sight.yaw));
     const t = clamp(Sight.tilt - 0.1 - jab - 0.32 * Sight.back, -1.1, 1.1);
     const ahead = V3.add(flat.map((v) => v * Math.cos(t)), Sight.u, Math.sin(t));
     Sight.now = {
-      eye: V3.add(V3.add(p, Sight.u, a.size * 0.46 + bob + 1.5 * Sight.back), flat, a.size * 0.1 - 2 * Sight.back),
+      eye: V3.add(V3.add(p, Sight.u, a.size * 0.46 + Sight.dip + 1.5 * Sight.back), flat, a.size * 0.1 - 2 * Sight.back),
       ahead: V3.norm(ahead),
       up: V3.norm(V3.add(Sight.u.map((v) => v * Math.cos(t)), flat, -Math.sin(t))),
     };
@@ -6528,13 +6605,56 @@ function lookOut(dt) {
   Cam.at = V3.add(Cam.eye, Cam.ahead, 4 * k + Cam.far * (1 - k));
 }
 
+// The drops of scent that lead the way. The way itself is worked out afresh from wherever she is, square by square, so
+// it jumps about; what's shown moves over to it, and stays put on the ground as she walks along it.
+const Trail = {
+  shown: [],
+  place: '',
+  from: null, // where she was, in the picture
+  ripe: 0, // from 0 to 1 as a new one shows
+  run: 0, // how far the drops have gone from one of its points to the next
+  step(dt) {
+    const { ant: a } = You;
+    const stride = 0.42;
+    const long = 15;
+    const raw = You.path(long);
+    // rounder than the squares it goes by
+    const way = raw.map((p, i) => {
+      const [b, c] = [raw[i - 1] ?? [a.x, a.y], raw[i + 1] ?? p];
+      return a.place === 'stem' || i === raw.length - 1 ? p : [0, 1].map((d) => (b[d] + 2 * p[d] + c[d]) / 4);
+    });
+    const { shown } = this;
+    const here = [a.x, a.y];
+    const fresh = this.place !== a.place || a.ease > 0 || !shown.length || !way.length || Math.hypot(shown[0][0] - way[0][0], shown[0][1] - way[0][1]) > 1.2;
+    // how much of the trail she's walked since
+    let gone = 0;
+    if (!fresh && shown.length > 1 && this.from) {
+      const [dx, dy] = [shown[1][0] - shown[0][0], shown[1][1] - shown[0][1]];
+      const d = Math.hypot(dx, dy) || 1;
+      gone = a.place === 'stem' ? 0 : ((here[0] - this.from[0]) * dx + (here[1] - this.from[1]) * dy) / d / stride;
+    }
+    this.run = (((this.run + (still.matches ? 0 : dt * 1.6) - gone) % 1) + 1) % 1;
+    const soon = 1 - Math.exp(-dt * 7);
+    this.shown = way.map((p, i) => {
+      if (fresh || i >= shown.length) return p;
+      const s = clamp(i + gone, 0, shown.length - 1); // the same place on the ground as before
+      const [b, c] = [shown[Math.floor(s)], shown[Math.ceil(s)]];
+      return p.map((v, d) => mix(mix(b[d], c[d], s % 1), v, soon));
+    });
+    this.ripe = fresh ? 0 : Math.min(1, this.ripe + dt * 3);
+    this.place = a.place;
+    this.from = here;
+  },
+};
+
 /* ---- the controls ---- */
 const keys = new Set();
 const PUSH = { ArrowUp: [1, 0], w: [1, 0], ArrowDown: [-1, 0], s: [-1, 0], ArrowLeft: [0, -1], a: [0, -1], ArrowRight: [0, 1], d: [0, 1] };
 const Stick = { id: null, x: 0, y: 0 };
 let held = null; // the name of what the button is held down to go on doing
 function steer() {
-  let [go, turn] = [-Stick.y, Stick.x];
+  // the stick turns her gently near the middle, where a thumb is never quite still
+  let [go, turn] = [-Stick.y, Math.sign(Stick.x) * clamp01((Math.abs(Stick.x) - 0.1) / 0.9) ** 1.4];
   for (const k of keys) {
     go += PUSH[k][0];
     turn += PUSH[k][1];
@@ -6862,6 +6982,7 @@ function paint(dt) {
   Render.sway = still.matches ? 0.25 : 1 + 0.8 * Sky.wet;
   frameView(dt);
   lookOut(dt);
+  if (amInside() && You.led) Trail.step(dt);
   Render.resize(innerWidth, innerHeight, devicePixelRatio || 1);
   Render.maps(dt);
   Render.draw(clamp01(owed / STEP), Eye.ant);
@@ -6907,7 +7028,7 @@ function quality(raw) {
     Render.scale = Q.was;
     Q.floor = ms;
     Q.before = 0;
-  } else if (ms > Math.max(24, Q.floor * 1.25) && Render.scale > 0.5) {
+  } else if (ms > Math.max(amInside() ? 19 : 24, Q.floor * 1.25) && Render.scale > 0.5) {
     Q.before = ms;
     Q.was = Render.scale;
     Render.scale = Math.max(0.5, Render.scale * Math.min(0.82, Math.max(0.6, Math.sqrt(16.7 / ms))));
@@ -7053,6 +7174,7 @@ if (DEBUG) {
       }
       being();
       Render.due = { ground: 0, scent: 0, smell: 0 };
+      if (seconds > 0.2) Sight.steady = false; // the view catches up with her at once
       paint(Math.max(seconds, 1 / 60));
       due.you = 0;
       readouts(Math.max(seconds, 1 / 60));
@@ -7079,8 +7201,20 @@ if (DEBUG) {
         stepWorld();
       }
       [You.go, You.turn] = [0, 0];
+      Sight.steady = false;
       return this.step(0);
     },
+    // Plays so many seconds at 60 frames a second, without drawing them, and says which way an ant's view faced in each.
+    glide(seconds) {
+      return Array.from({ length: Math.round(seconds * 60) }, () => {
+        advance(1 / 60);
+        being();
+        frameView(1 / 60);
+        lookOut(1 / 60);
+        return amInside() ? { place: You.ant.place, tipping: Sight.over > 0, eye: [...Cam.eye], ahead: [...Cam.ahead] } : null;
+      }).filter(Boolean);
+    },
+    room: (x, y) => Nest.deep(x, y, Nest.clear), // how far it is to a wall, or 0 inside one
     hands: Hands,
     // Points the eye: any of az, el, zoom and at.
     look(to) {

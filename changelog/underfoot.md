@@ -7,6 +7,9 @@
   please, a nurse fetching eggs and feeding larvae, a guard fighting off red
   ants, spiders and ladybugs, or the queen. Yellow drops of scent show the way
   to what needs doing, and Ride along lets her get on with it while you watch.
+- The ant you follow has a soft glow, in place of the ring round her.
+- Ants turn more smoothly, and their feelers no longer shake in a colony that's
+  been going a while.
 - Underfoot is here: a block of earth in 3D, cut open so you can see the ant
   colony living in it. Nobody tells the ants what to do. They find food, lay
   trails, dig new rooms, feed their young and look after their queen, each

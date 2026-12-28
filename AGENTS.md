@@ -1290,6 +1290,12 @@ earth with its front cut away, drawn with WebGL 2 and no library.
   - **The nest has no roof** from outside, since it's cut open. From an ant's eyes
     the cut face is drawn twice, the second time bulging out as a lid (`uLid`),
     and light falls off with distance (`uSelf`).
+  - **The view is steadier than she is.** `lookOut()` turns soon after she does,
+    takes the ground's bumps slowly, and riding along follows only where she's
+    been heading, so never draw straight from her heading. `Trail` keeps the drops
+    still on the ground, since the way under them is worked out square by square.
+  - **Never draw `time * speed` when the speed changes:** late in a colony's life a
+    small change of speed is a leap. Add it up as it goes, like `a.waved`.
   - **Leaving** hands whatever she's carrying back to her own rules (`release`), so
     an egg isn't lost.
 - **The colony is kept** in `localStorage` (`underfoot:colony`), every ten
@@ -1304,8 +1310,8 @@ earth with its front cut away, drawn with WebGL 2 and no library.
   machine, and `roll()` lets it run by itself. `state()` and `ants()` say how
   things stand, `ground()`, `face()` and `where()` where they are on the screen,
   `hands` does what the tools do, and `look()` points the view. `be(mode)`
-  becomes an ant, `follow(seconds)` plays her as she's told to, and `you` is what
-  steers her.
+  becomes an ant, `follow(seconds)` plays her as she's told to, `glide(seconds)`
+  says which way the view faced in every frame, and `you` is what steers her.
 - **Tests ask for what every colony does** (food is fetched, rain is sheltered
   from), with time to spare, never for what one ant does: any change to the
   rules changes everybody's life from then on.

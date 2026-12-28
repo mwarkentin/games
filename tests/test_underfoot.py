@@ -558,6 +558,35 @@ def test_an_ant_is_chosen_and_left_again(page: Page, site_url, errors):
     assert errors == []
 
 
+def test_the_ant_being_followed_glows(page: Page, site_url, errors):
+    start(page, site_url)
+    page.focus("#view")
+    page.keyboard.press("Space")
+    step(page, 1)
+
+    def gold() -> float:
+        """How much more red than blue there is, on her and close round her."""
+        return page.evaluate(
+            """() => {
+              const u = __underfoot;
+              const { x, y } = u.where(window.followed);
+              let sum = 0;
+              for (let dx = -12; dx <= 12; dx += 6) for (let dy = -12; dy <= 12; dy += 6) {
+                const [r, , b] = u.colour(x + dx, y + dy);
+                sum += r - b;
+              }
+              return sum / 25;
+            }"""
+        )
+
+    page.evaluate("id => { window.followed = id; }", state(page)["eye"]["ant"])
+    glowing = gold()
+    page.keyboard.press("Escape")
+    assert state(page)["eye"]["ant"] is None
+    assert glowing > gold() + 8
+    assert errors == []
+
+
 def test_the_ant_being_followed_can_be_the_one(page: Page, site_url):
     start(page, site_url)
     expect(page.locator("#be")).to_have_text("Be an ant")
@@ -666,6 +695,41 @@ def test_digging_where_you_like_opens_the_nest(page: Page, site_url):
     assert now["open"] > had["open"]
 
 
+def test_the_trail_never_leaves_her_stuck(page: Page, site_url, errors):
+    """From all over a nest that's grown: out with a load of soil, and to somewhere to dig without one."""
+    start(page, site_url)
+    step(page, 420)  # a new nest has hardly any corners
+    be(page, "digger")
+    tried, stuck = page.evaluate(
+        """() => {
+          const u = __underfoot;
+          const { you } = u;
+          const all = ['Say hello', 'Climb up', 'Dig', 'Eat', 'Pick it up', 'Tip it out'];
+          const spots = [];
+          for (let x = -14; x < 14; x += 0.6) for (let y = -17; y < -2; y += 0.6) if (u.room(x, y) > 0.26) spots.push([x, y]);
+          const stuck = [];
+          let tried = 0;
+          for (const [x, y] of spots.filter((_, i) => i % Math.ceil(spots.length / 40) === 0)) {
+            for (const carry of [{ kind: 'soil', colour: '#80573a', r: 0.15 }, null]) {
+              const { ant } = you;
+              Object.assign(ant, { place: 'nest', x, y, a: x * 7, v: 0, hp: ant.whole, crop: 1, carry });
+              let there = false;
+              for (let t = 0; t < 48 && !there; t += 4) {
+                const s = u.follow(4, all);
+                there = carry ? s.you.place === 'top' : s.you.act === 'Dig' || !you.plan.to || !!you.plan.to.at;
+              }
+              tried++;
+              if (!there) stuck.push([carry ? 'out' : 'in', x, y, ant.x, ant.y, you.plan.say]);
+            }
+          }
+          return [tried, stuck];
+        }"""
+    )
+    assert tried > 40
+    assert stuck == []
+    assert errors == []
+
+
 def test_the_keyboard_walks_turns_acts_and_leaves(page: Page, site_url, errors):
     start(page, site_url)
     page.click("#be")
@@ -735,6 +799,37 @@ def test_riding_along_she_gets_on_with_it(page: Page, site_url, errors):
     expect(html(page)).to_have_attribute("data-you", "walking")
     page.keyboard.up("w")
     assert state(page)["you"]["led"]
+    assert errors == []
+
+
+def test_the_view_through_her_eyes_is_steady(page: Page, site_url, errors):
+    """She twitches as she finds her way, and the ground is all bumps. The view mustn't."""
+    start(page, site_url)
+    step(page, 60)
+    be(page, "digger")
+
+    def shake(frames: list[dict]) -> tuple[float, float]:
+        """How far the view is from its own quarter-second average, in degrees, and the most it turns in one frame."""
+        off, most = [], 0.0
+        for i in range(7, len(frames) - 7):
+            near = frames[i - 7 : i + 8]
+            if any(f["tipping"] or f["place"] != near[0]["place"] for f in near):
+                continue  # through a doorway the whole view tips over
+            mean = [sum(f["ahead"][d] for f in near) / 15 for d in range(3)]
+            off.append(math.dist(frames[i]["ahead"], mean) ** 2)
+            most = max(most, math.dist(frames[i]["ahead"], frames[i - 1]["ahead"]))
+        assert len(off) > 100
+        return math.degrees((sum(off) / len(off)) ** 0.5), math.degrees(most)
+
+    page.evaluate("__underfoot.you.go = 1")
+    walking, _ = shake(page.evaluate("__underfoot.glide(5)"))
+    assert walking < 0.4
+    page.evaluate("__underfoot.you.go = 0")
+    page.click("#ride")
+    page.evaluate("__underfoot.glide(1) && 0")
+    riding, most = shake(page.evaluate("__underfoot.glide(20)"))
+    assert riding < 1.5  # it was over 4
+    assert most < 4  # and 7
     assert errors == []
 
 
