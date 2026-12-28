@@ -266,6 +266,7 @@ The machines each page keeps:
 | | `session` (what the page plays through) | none, joining, solo, room |
 | | `conn` (a room's WebSocket) | off, connecting, open, retrying |
 | | `spoils` (the show for a war won) | none, haul, report, lite, leaving |
+| `folderol.html` | `screen` | menu, drawing, folding (the page closing up), passing (it's changing hands), unfolding, whole |
 | `underfoot.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
 | | `hand` (what the fingers on the scene are doing) | idle, looking, using (a tool that's dragged), pinching |
 | | `tool` (what a tap does) | look, crumb, berry, grub, stone, water, dig, wipe |
@@ -1252,6 +1253,39 @@ And the names of the tools: Map centre, Last find, the Effects and Music
 sliders. A survey that can't take more people here is "crowded", and a
 period still running is "so far", never "live". Never show internal words
 like sector, Atlas, claim or pass.
+
+## Folderol
+
+`folderol.html` is the drawing game sometimes called exquisite corpse, for
+several people sharing one device: each draws on a folded sheet, seeing only
+the edge of the drawing before. It has no score and talks to no server.
+
+- **Nobody sees more than the edge.** The next player gets the bottom tenth
+  (`PEEK`) of the last drawing, in a canvas of its own (`#peek`) that holds
+  nothing else, and no drawing shows at all while the device changes hands
+  (`passing`). A page opened again starts at the menu, never at the paper.
+- **It ends either way:** at a set number of drawings (`goal`), or, at 0, when
+  they say that's everyone. Any hand-over from the second on offers to unfold
+  it, so a set number can stop early too, and `MOST` is where the paper runs
+  out.
+- **A drawing is its lines, not a picture:** each mark is a pen (or `RUBBER`, or
+  `WIPE` for a clear), a width and points, in thousandths of the paper's width,
+  so it's drawn again at any size. What crosses a fold is cut off exactly at
+  it, so a line carried on from the edge meets the one before.
+- **The paper takes the screen's shape** as a game starts (`shape()`) and keeps
+  it, however the device is turned after that.
+- **It's kept** in `localStorage` (`folderol:game`), one picture at a time, with
+  lines packed as text (`pack()`). `revive()` trusts none of it. The format has
+  a version (`v`), and pens are kept by their place in `PENS`, so add new ones
+  at the end. Starting another asks first, unless this one's been saved.
+- **The menu's creature** is three heads, bodies and legs (`h0` to `l2` in the
+  page's `<defs>`), each 600 by 300. Necks cross the first fold from 255 to 345
+  and waists the second from 215 to 385, so any three fit together. The
+  wordmark is outlines from three typefaces (Chango, Monoton and Ultra, all
+  under open licences), one to each fold.
+- **`#debug`** stops the creature changing by itself. `__folderol.state()` says
+  how the game stands, `at()` the colour at a place on a canvas, and `pace()`
+  how fast folds move.
 
 ## Underfoot
 
