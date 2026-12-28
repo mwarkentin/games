@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="day" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd35e"/>
+      <stop offset="1" stop-color="#ffb52e"/>
+    </linearGradient>
+    <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b4426"/>
+      <stop offset="1" stop-color="#a8703f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#day)"/>
+  <!-- the ground, cut open -->
+  <path fill="url(#soil)" d="M0 330 C120 318 220 338 330 326 C400 318 460 330 512 324 V512 H0 Z"/>
+  <path fill="#2f8f3f" d="M0 316 C120 304 220 324 330 312 C400 304 460 316 512 310 V338 C460 344 400 332 330 340 C220 352 120 332 0 344 Z"/>
+  <!-- a way in, and a room at the end of it -->
+  <path fill="none" stroke="#2b1709" stroke-width="34" stroke-linecap="round" d="M408 322 C410 378 350 396 280 412"/>
+  <ellipse cx="236" cy="416" rx="78" ry="34" fill="#2b1709"/>
+  <g fill="#fff1d2" transform="translate(8 -4)">
+    <ellipse cx="196" cy="430" rx="17" ry="10" transform="rotate(-14 196 430)"/>
+    <ellipse cx="230" cy="434" rx="17" ry="10" transform="rotate(10 230 434)"/>
+    <ellipse cx="214" cy="414" rx="17" ry="10" transform="rotate(-4 214 414)"/>
+  </g>
+  <!-- an ant, on her way home with a crumb -->
+  <g fill="none" stroke="#3a1c10" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M232 236 L196 218 L166 312"/>
+    <path d="M250 242 L238 286 L222 316"/>
+    <path d="M268 240 L292 282 L286 318"/>
+    <path d="M276 232 L318 238 L338 316"/>
+    <path d="M244 238 L214 252 L198 316"/>
+    <path d="M338 176 L356 128 L392 116"/>
+    <path d="M326 176 L326 122 L356 92"/>
+  </g>
+  <ellipse cx="164" cy="222" rx="68" ry="49" fill="#3a1c10" transform="rotate(-14 164 222)"/>
+  <circle cx="226" cy="224" r="15" fill="#3a1c10"/>
+  <ellipse cx="262" cy="222" rx="39" ry="25" fill="#5c2c18" transform="rotate(-10 262 222)"/>
+  <ellipse cx="327" cy="198" rx="41" ry="36" fill="#5c2c18" transform="rotate(18 327 198)"/>
+  <!-- light on her back -->
+  <g fill="none" stroke="#c98a63" stroke-width="10" stroke-linecap="round">
+    <path d="M126 204 C138 188 160 182 180 184"/>
+    <path d="M308 176 C316 171 326 170 334 173"/>
+  </g>
+  <circle cx="342" cy="192" r="8" fill="#170904"/>
+  <!-- the crumb -->
+  <path fill="#e23a2f" d="M362 212 C376 190 412 188 424 208 C436 232 414 262 390 262 C368 260 352 234 362 212 Z"/>
+  <path fill="#2f8f3f" d="M386 196 L372 182 L392 186 L402 172 L406 188 L424 188 L410 200 Z"/>
+  <g fill="#ffe08a">
+    <circle cx="380" cy="218" r="4"/>
+    <circle cx="402" cy="216" r="4"/>
+    <circle cx="390" cy="238" r="4"/>
+    <circle cx="408" cy="236" r="4"/>
+  </g>
+</svg>

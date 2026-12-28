@@ -153,7 +153,7 @@ def test_errors_reach_sentry_with_a_replay(page: Page, production, sentry, error
     assert errors == ["Uncaught: bucket overflow"], "the SDK shouldn't log errors of its own"
 
 
-@pytest.mark.parametrize("game", ["wacky-balloon-guys", "wet-paint"])
+@pytest.mark.parametrize("game", ["underfoot", "wacky-balloon-guys", "wet-paint"])
 def test_a_scene_thats_new_every_frame_hands_replays_a_picture_now_and_then(
     page: Page, production, sentry, errors, game
 ):
