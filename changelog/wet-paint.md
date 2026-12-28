@@ -1,3 +1,9 @@
+## 2026-12-28
+
+- Tip the board by tilting your phone. Pick Tip, hold a finger on the board and
+  tilt, and the paint runs that way. Press Tip again to turn that off. Dragging
+  the board still tips it.
+
 ## 2026-12-27
 
 - Wet Paint is here. Drag a glob of colour from its pot, drop it on the board
@@ -28,6 +34,3 @@
   black, white, red or gold. Wet paint can't smudge it, and your next painting
   can be signed the same way with one press. Both go with a painting when you
   share it, and your signature's in the pictures you save.
-- Tip the board by tilting your phone. Pick Tip, hold a finger on the board and
-  tilt, and the paint runs that way. Press Tip again to turn that off. Dragging
-  the board still tips it.
