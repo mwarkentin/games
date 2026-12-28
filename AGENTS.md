@@ -285,6 +285,7 @@ The machines each page keeps:
 | `wet-paint.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
 | | `hand` (what the fingers on the scene are doing) | idle, holding (a glob from its pot), working, tipping, looking, pinching |
 | | `tool` (what's in hand) | finger, brush, knife, comb, tube, dryer, tip, dropper |
+| | `tilt` (tipping the board by tilting the phone) | off, asking (whether the page may know how it's held), listening, feeling |
 | | `sound` | off, waiting, playing |
 | | `glob` (each one off its pot; `el: null`, see `__paint.state()`) | held, falling, landing, gone |
 | | `kept` (whether the painting on the table is saved) | opening, off (nothing can be kept here), clean, changed, saving, failed |
@@ -1433,6 +1434,24 @@ with WebGL 2 and no library.
   it's a recipe in `POTS`.
 - **Shaders fold constants.** `a * a - 1. + 1e-9` compiled to nothing and drew a
   black board, so keep a small number well clear of what it's added to.
+- **Tipping** is `lean`, by a drag or the arrows, and `Tilt`, by the phone's own
+  tilt. Both are in the screen's terms, and `tipBoard()` turns them to the board's
+  and adds them up in `Sim.tip`, which is what pushes the paint.
+  - **With Tip in hand the phone is the board,** at the angle it's really held, with
+    no finger on it. So its tilt never leans the picture (`Show.tip` is the drag
+    alone), which glides to right above the board meanwhile (`goAbove()`), and the
+    light goes by only some of it (`SWAY`), or a board held to be read would be dark.
+  - **Paint can run with nobody touching the page.** So a sheet over the board holds
+    it flat, a page that opens with Tip in hand waits for a touch (`picked`), and
+    while it runs (`running`) the painting is kept now and then and the screen stays on.
+  - **The browser may have to be asked** (`requestPermission()`), and only from a
+    tap: Safari each time the page opens, and Chrome if it's set to. A no turns it
+    off (`tilt` in the settings) until Tip is pressed twice, and a question that's
+    waved away isn't asked again by touching the board.
+  - **It listens only with Tip in hand,** since the sensors use the battery, and
+    only where a finger is the main pointer.
+  - Tests are `tests/test_wet_paint_tilting.py`, which send the sensor's events
+    themselves.
 - **Without graphics hardware** (`Show.soft`: a virtual machine, or the tests'
   browser) the grid is a third as fine and the picture half as sharp. Don't
   judge how it looks by a test's screenshot.
