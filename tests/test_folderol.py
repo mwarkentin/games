@@ -167,6 +167,29 @@ def test_a_line_carried_over_the_fold_meets_the_one_before(page: Page, site_url)
     assert at(page, 0, 0.5, 0.995)[3] == 255  # paper
 
 
+def test_the_next_drawing_can_start_the_moment_its_handed_over(page: Page, site_url, errors):
+    start(page, site_url)
+    draw(page)
+    tall = page.locator("#page").bounding_box()["height"]
+    # Pressed by the page itself, quicker than any finger or this test could be.
+    paper = page.evaluate(
+        """() => new Promise((done) => {
+          const root = document.documentElement;
+          new MutationObserver((_, watch) => {
+            if (root.dataset.screen !== 'passing') return;
+            watch.disconnect();
+            document.getElementById('nextBtn').click();
+            const it = document.getElementById('page');
+            done({ height: it.getBoundingClientRect().height, moving: it.getAnimations().length });
+          }).observe(root, { attributes: true });
+          document.getElementById('doneBtn').click();
+        })"""
+    )
+    is_now(page, "drawing")
+    assert paper == {"height": pytest.approx(tall, abs=1), "moving": 0}  # not still folded flat
+    assert errors == []
+
+
 def test_a_set_number_of_drawings(page: Page, site_url):
     start(page, site_url, "3")
     for n in (1, 2):

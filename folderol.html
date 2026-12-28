@@ -943,17 +943,20 @@ function foldOver() {
   Screen.go('folding');
   const at = Screen.seq;
   const took = still.matches ? 0 : FOLDING * pace;
+  let moves = [];
   if (took) {
     const how = { duration: took, easing: 'cubic-bezier(.5, 0, .3, 1)', fill: 'forwards' };
     const up = page.offsetHeight - $('strip').offsetHeight;
     // The page's own strip is cut off, so what's left of it shrinks to nothing as the strip rises.
-    const folds = [
+    moves = [
       page.animate([{ transform: 'none' }, { transform: 'scaleY(0)' }], how),
       $('strip').animate([{ transform: 'none' }, { transform: `translateY(${-up}px)` }], how),
     ];
-    setTimeout(() => folds.forEach((it) => it.cancel()), took + 60);
   }
-  setTimeout(() => Screen.seq === at && Screen.go('passing'), took);
+  setTimeout(() => {
+    moves.forEach((it) => it.cancel()); // as it's put away, not after: the next drawing's on the same canvas
+    if (Screen.seq === at) Screen.go('passing');
+  }, took);
 }
 
 function handOver(from) {
