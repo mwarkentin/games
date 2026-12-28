@@ -37,6 +37,10 @@ Some useful tools live next door at
 
 - [War](https://games.michaelwarkentin.com/war): the card game War with absurdly powerful card slams that change nothing at all, solo against up to 49 bots or with friends sharing a room code
 
+## Together
+
+- [Folderol](https://games.michaelwarkentin.com/folderol): draw a picture between you on one phone, each seeing only the folded edge of the drawing before, then unfold it to see what you've made
+
 ## Strategy
 
 - [Air Traffic Controller](https://games.michaelwarkentin.com/air-traffic-controller): keep aircraft separated while you land arrivals and hand off departures, a remake of the 1985 DOS game
@@ -44,6 +48,6 @@ Some useful tools live next door at
 
 ## Toys
 
-- [Underfoot](https://games.michaelwarkentin.com/underfoot): a living ant colony in 3D, cut open so you can watch them dig, forage and raise their young, and feed them, flood them, wipe out their trails or set a spider on them
+- [Underfoot](https://games.michaelwarkentin.com/underfoot): a living ant colony in 3D, cut open so you can watch them dig, forage and raise their young, and feed them, flood them, wipe out their trails, set a spider on them or become one of them
 - [Wacky Balloon Guys](https://games.michaelwarkentin.com/wacky-balloon-guys): inflatable tube men dancing outside a car lot in 3D, simulated as real cloth on a real blower, with the wind, rain, snow, lightning and a twister in your hands
 - [Wet Paint](https://games.michaelwarkentin.com/wet-paint): grab globs of paint, drop them on a board in 3D and mix them with your finger, a brush, a knife or a comb, in oil, acrylic, watercolour, pouring or puffy paint that each move, mix and dry their own way

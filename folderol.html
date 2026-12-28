@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Pass one phone around and draw a picture together, each seeing only the edge of the drawing before, then unfold it to see what you’ve all made.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#35b6ad">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f4146">
+<title>Folderol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@500;700;800&display=swap">
+<style>
+/* Layout: one scene fills the screen at a time (the menu, the table you draw at, handing it over, the unfolded picture),
+   each a column from top to bottom. The table's paper takes whatever the bar above it and the pens below leave free. */
+:root {
+  --desk: #35b6ad;
+  --hand: #ffc52e; /* while it's changing hands, so the whole room can tell */
+  --ink: #23212b;
+  --text: var(--ink);
+  --on-text: #fff;
+  --paper: #fff;
+  --key: #fff;
+  --go: #dc3621;
+  --mid: #fff; /* the wordmark's middle fold */
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --left: env(safe-area-inset-left, 0px);
+  --right: env(safe-area-inset-right, 0px);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk: #0f4146;
+    --hand: #5c3d00;
+    --text: #fdf6e3;
+    --on-text: var(--ink);
+    --key: #2b2a35;
+    --mid: #35b6ad;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
+html { background: var(--desk); transition: background-color .3s; }
+html[data-screen="passing"] { background: var(--hand); }
+body {
+  font: 500 17px/1.35 Grandstander, "Comic Neue", ui-rounded, "Trebuchet MS", sans-serif;
+  color: var(--text);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+h1, h2, p, fieldset { margin: 0; padding: 0; border: 0; }
+svg { display: block; fill: none; stroke: var(--ink); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none !important; }
+:focus-visible, input:focus-visible + * { outline: 3px solid var(--text); outline-offset: 3px; }
+input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+#defs { position: absolute; width: 0; height: 0; }
+
+.scene { position: fixed; inset: 0; display: flex; flex-direction: column; padding: var(--top) var(--right) var(--bottom) var(--left); }
+.big, .plain { min-height: 52px; padding: 6px 22px 2px; border-radius: 15px; border: 3px solid var(--ink); font-weight: 800; font-size: 20px; line-height: 1.1; }
+.big { background: var(--go); color: #fff; }
+.plain { background: var(--key); }
+.big:active, .plain:active { transform: translateY(2px); }
+button:disabled { opacity: .45; cursor: default; }
+.round { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; }
+.round svg { width: 27px; height: 27px; stroke: var(--text); stroke-width: 2.4; }
+
+/* the menu */
+#menu { gap: 10px; padding: calc(var(--top) + 16px) calc(var(--right) + 16px) calc(var(--bottom) + 10px) calc(var(--left) + 16px); align-items: center; overflow: hidden auto; }
+#menu > * { flex: none; }
+#menu h1 { width: min(100%, 430px); }
+#menu h1 svg { width: 100%; overflow: visible; stroke: none; }
+.outer { fill: var(--text); }
+.middle { fill: var(--mid); }
+#lede { max-width: 27em; text-align: center; text-wrap: balance; }
+#menu #room { flex: 1 1 0; width: 100%; min-height: 140px; max-height: 720px; display: grid; place-items: center; container-type: size; }
+#toy { height: 100%; height: min(100cqh - 16px, 150cqw - 60px); aspect-ratio: 2 / 3; display: flex; flex-direction: column; rotate: -1.6deg; background: var(--paper); box-shadow: 0 5px 0 rgba(20, 30, 40, .2); }
+#toy button { flex: 1; min-height: 0; display: block; background: var(--paper); }
+#toy button:nth-child(2) { background: linear-gradient(#e6ecf1, #fff 16%, #fff 84%, #edf1f5); }
+#toy svg { width: 100%; height: 100%; }
+#start { width: min(100%, 430px); display: grid; gap: 10px; }
+#start legend { padding: 0 0 4px; font-weight: 700; }
+#goals { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 6px; }
+#goals span { display: grid; place-items: center; height: 46px; padding: 4px 11px 0; border-radius: 13px; border: 3px solid transparent; background: var(--key); font-weight: 700; white-space: nowrap; cursor: pointer; }
+#goals label + label span { padding-inline: 0; }
+#goals input:checked + span { background: var(--text); color: var(--on-text); }
+#go { display: flex; flex-wrap: wrap; gap: 8px; }
+#go button { flex: 1 0 auto; padding-inline: 12px; white-space: nowrap; }
+#feedback { font-size: 15px; text-align: center; }
+#feedback a { color: inherit; }
+
+/* the table */
+#table { overflow: hidden; }
+#bar { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 8px 0 58px; min-height: 52px; }
+#turn { flex: 1; font-weight: 800; font-size: 20px; line-height: 1.1; padding-top: 4px; }
+#homeBtn { position: fixed; z-index: 2; top: calc(var(--top) + 6px); left: calc(var(--left) + 8px); }
+#desk { flex: 1; min-height: 0; display: grid; place-items: center; touch-action: none; cursor: crosshair; }
+#sheet { position: relative; width: var(--w); box-shadow: 0 5px 0 rgba(20, 30, 40, .2); background: var(--paper); }
+#sheet canvas { display: block; width: 100%; }
+#page { outline-offset: 5px; }
+#peek { background: #edf1f5; box-shadow: 0 2px 0 #c3ccd6; position: relative; }
+#fold { position: absolute; left: 0; right: 0; bottom: 0; height: var(--s); display: grid; place-items: center; border-top: 2px dashed #a9b6c4; color: #63707f; font-size: 15px; line-height: 1; pointer-events: none; }
+#fold.inked span { visibility: hidden; }
+#hint { position: absolute; left: 12%; right: 12%; top: 42%; color: #63707f; font-size: 19px; text-align: center; text-wrap: balance; pointer-events: none; }
+#tip { position: absolute; width: 26px; height: 26px; margin: -13px; border: 3px solid var(--ink); border-radius: 50%; background: rgba(255, 255, 255, .5); pointer-events: none; }
+#tip.down { background: var(--c); }
+#strip { position: absolute; left: 0; bottom: 0; }
+html[data-screen="folding"] :is(#fold, #hint, #tip, #peek) { visibility: hidden; }
+html[data-screen="folding"] #sheet { background: none; box-shadow: none; }
+html[data-screen="folding"] #page { background: var(--paper); clip-path: inset(0 0 var(--s) 0); transform-origin: top; }
+html:not([data-screen="folding"]) #strip { display: none; }
+#kit { flex: none; width: min(100%, 560px); margin: 0 auto; }
+#sizes { display: flex; align-items: center; padding: 6px 10px 0; }
+#sizes label { cursor: pointer; }
+#sizes i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 3px solid transparent; }
+#sizes i::before { content: ""; width: var(--d); height: var(--d); border-radius: 50%; background: var(--text); }
+#sizes input:checked + i { border-color: var(--text); }
+#doneBtn { margin-left: auto; min-width: 116px; min-height: 48px; }
+#pens { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-rows: 100%; padding: 0 4px; height: 82px; margin-bottom: calc(-1 * var(--bottom)); padding-bottom: var(--bottom); box-sizing: content-box; overflow: hidden; }
+#pens label { cursor: pointer; }
+#pens svg { width: 100%; height: 130px; translate: 0 26px; transition: translate .16s; stroke-width: 3; }
+#pens input:checked + svg { translate: 0 6px; }
+#pens input:focus-visible + svg { outline-offset: -5px; }
+
+/* handing it over */
+#pass { align-items: center; justify-content: center; gap: 12px; padding-inline: calc(var(--left) + 24px) calc(var(--right) + 24px); text-align: center; overflow: hidden auto; }
+#pass > * { flex: none; }
+#packet { width: min(62vw, 270px, 40vh); margin-bottom: 10px; rotate: -2deg; }
+#packet svg { width: 100%; overflow: visible; stroke-width: 5; }
+#packet .open, #packet.up .shut { display: none; }
+#packet.up .open { display: inline; }
+#pass h2 { font-size: 38px; line-height: 1.05; font-weight: 800; outline: 0; }
+#passSays { max-width: 21em; font-size: 18px; text-wrap: balance; }
+#choices { width: min(100%, 320px); display: grid; gap: 10px; margin-top: 8px; }
+#backBtn { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* the picture */
+#view { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+#view::-webkit-scrollbar { display: none; }
+#roll { position: relative; margin: 0 auto; transform-origin: 0 0; cursor: zoom-in; }
+#roll.close { cursor: zoom-out; }
+#roll canvas { display: block; width: 100%; transform-origin: top; background: var(--paper); }
+#shade, #rest { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; }
+#shade { background: var(--ink); transform-origin: top; opacity: 0; }
+#rest { height: 9px; background: linear-gradient(#cfd8e1 3px, #fff 3px 6px, #cfd8e1 6px); }
+html:not([data-screen="unfolding"]) :is(#shade, #rest) { display: none; }
+#after { flex: none; display: flex; justify-content: center; gap: 8px; padding: 8px 12px 12px; }
+#after button { padding-inline: 14px; font-size: 18px; white-space: nowrap; }
+html[data-screen="unfolding"] #after { visibility: hidden; }
+
+#ask { width: min(calc(100vw - 40px), 380px); padding: 22px 20px 18px; border: 3px solid var(--ink); border-radius: 18px; background: var(--key); color: var(--text); text-align: center; }
+#ask::backdrop { background: rgba(20, 24, 34, .55); }
+#askTitle { font-weight: 800; font-size: 22px; line-height: 1.15; }
+#ask p { margin: 6px 0 16px; }
+#ask div { display: grid; gap: 8px; }
+#says { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* room for the menu's two halves side by side */
+@media (min-width: 760px) and (min-height: 500px), (orientation: landscape) and (max-height: 500px) {
+  #menu { display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 580px); grid-template-rows: 1fr auto auto auto auto 1fr; column-gap: clamp(28px, 7vw, 110px); row-gap: clamp(8px, 2.6vh, 22px); justify-content: center; align-content: stretch; padding-inline: calc(var(--left) + 28px) calc(var(--right) + 28px); }
+  #menu h1 { grid-row: 2; width: 100%; }
+  #menu #lede { grid-row: 3; text-align: left; justify-self: start; }
+  #start { grid-row: 4; width: 100%; max-width: 430px; justify-self: start; }
+  #feedback { grid-row: 5; justify-self: start; text-align: left; }
+  #menu #room { grid-column: 2; grid-row: 1 / -1; align-self: stretch; max-height: none; min-height: 0; }
+}
+@media (min-width: 760px) and (min-height: 700px) {
+  #lede { font-size: 21px; }
+  #kit { width: min(100%, 640px); }
+  #pens { height: 100px; }
+  #pens svg { height: 175px; }
+}
+/* a phone on its side: the bar stands up on the left, and the pens come in from the right */
+@media (orientation: landscape) and (max-height: 500px) {
+  #menu { row-gap: 5px; grid-template-columns: minmax(0, 400px) minmax(0, 260px); padding-top: calc(var(--top) + 4px); padding-bottom: calc(var(--bottom) + 4px); }
+  #menu h1 { max-width: 270px; }
+  #menu #lede { font-size: 15px; line-height: 1.25; text-wrap: wrap; }
+  #start { gap: 6px; }
+  #start legend { padding: 0; }
+  #start button { min-height: 44px; font-size: 18px; }
+  #goals span { height: 42px; }
+  #menu #feedback { font-size: 14px; }
+  #table { flex-direction: row; }
+  #bar { flex-direction: column; padding: 56px 4px 6px 8px; width: 74px; gap: 0; }
+  #turn { flex: none; font-size: 15px; text-align: center; margin-bottom: auto; }
+  #kit { width: 154px; margin: 0; display: grid; grid-template-columns: 74px 80px; }
+  #sizes { flex-direction: column; padding: 6px 0; gap: 2px; }
+  #doneBtn { margin: auto 0 0; min-width: 0; width: 100%; padding-inline: 4px; font-size: 18px; }
+  #pens { height: auto; grid-template-columns: 1fr; grid-auto-rows: 1fr; padding: 4px 0; margin: 0 calc(-1 * var(--right)) 0 0; }
+  #pens label { position: relative; }
+  #pens svg { position: absolute; left: 4px; top: 50%; width: 34px; height: 130px; margin: -65px 0 0 48px; rotate: -90deg; translate: 22px 0; }
+  #pens input:checked + svg { translate: 2px 0; }
+  #pass h2 { font-size: 30px; }
+  #pass { display: grid; grid-template-columns: auto minmax(0, 330px); align-content: center; gap: 4px 34px; text-align: left; }
+  #packet { grid-row: 1 / 4; width: 230px; margin: 0; }
+  #show { flex-direction: row; }
+  #after { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg id="defs" aria-hidden="true"><defs>
+<!-- the creatures on the menu, three of each part. Necks cross the first fold from 255 to 345 and waists the second from 215 to 385, so any three meet -->
+<g id="h0">
+  <path fill="#2f7be8" d="M255 304C258 268 236 246 214 218C176 168 196 78 282 66C352 58 400 108 394 170C390 214 344 244 345 304"/>
+  <path fill="#ffa51f" d="M388 112C452 78 560 104 560 190C560 214 546 224 534 212C504 186 444 192 386 200C396 170 398 142 388 112Z"/>
+  <path fill="#23212b" d="M500 104C540 124 562 156 560 190C560 214 546 224 534 212C528 206 520 201 510 198C520 164 516 130 500 104Z"/>
+  <path d="M392 156C430 146 470 146 512 152"/>
+  <path d="M268 68C262 42 242 30 220 34M286 64C288 38 278 18 258 8M306 65C314 42 326 30 344 28"/>
+  <circle cx="322" cy="136" r="31" fill="#fff"/><circle cx="331" cy="140" r="11" fill="#23212b"/>
+  <path fill="#ff8fb6" stroke="none" d="M306 196a24 15 0 1 0 48 0a24 15 0 1 0-48 0"/>
+  <path d="M246 268C262 276 278 268 292 276C308 284 324 274 344 280" opacity=".9"/>
+</g>
+<g id="h1">
+  <path fill="#c9d2dc" d="M255 240V304M345 240V304M255 240H345V304H255Z" stroke="none"/><path d="M255 240V304M345 240V304M255 262C280 270 320 270 345 262M255 284C280 292 320 292 345 284"/>
+  <path d="M300 74V38"/><circle cx="300" cy="24" r="16" fill="#f0442e"/>
+  <path fill="#f0442e" d="M146 128H178V184H146ZM422 128H454V184H422Z"/>
+  <path fill="#ffd02e" d="M190 76C260 68 340 68 410 76C424 130 424 188 412 240C340 250 260 250 188 240C176 188 176 130 190 76Z"/>
+  <circle cx="246" cy="136" r="38" fill="#fff"/><circle cx="352" cy="136" r="25" fill="#fff"/><circle cx="254" cy="142" r="13" fill="#23212b"/><circle cx="347" cy="141" r="9" fill="#23212b"/>
+  <path fill="#fff" d="M232 194H368V222H232ZM259 194V222M286 194V222M314 194V222M341 194V222"/>
+</g>
+<g id="h2">
+  <path fill="#ff8b2c" d="M255 304C256 284 240 270 222 256C166 230 158 170 176 122L166 34L238 76C278 66 322 66 362 76L434 34L424 122C442 170 434 230 378 256C360 270 344 284 345 304"/>
+  <path fill="#ff8fb6" d="M188 66L222 86C204 96 194 104 190 112ZM412 66L378 86C396 96 406 104 410 112Z"/>
+  <path d="M300 72V106M274 74L278 98M326 74L322 98"/>
+  <path fill="#c8f04a" d="M208 150C222 124 262 124 274 154C258 176 224 174 208 150ZM392 150C378 124 338 124 326 154C342 176 376 174 392 150Z"/><path stroke-width="13" d="M243 138V164M357 138V164"/>
+  <path fill="#ff8fb6" d="M284 182H316L300 198Z"/><path d="M300 198C298 222 266 224 258 206M300 198C302 222 334 224 342 206"/>
+  <path d="M214 192L134 178M214 206L130 214M386 192L466 178M386 206L470 214"/>
+</g>
+<g id="b0">
+  <path fill="#fff" d="M255-4C255 26 236 38 208 46C202 130 208 220 215 304H385C392 220 398 130 392 46C364 38 345 26 345-4"/>
+  <path fill="#f0442e" stroke="none" d="M204 82C260 98 340 98 396 82L396 124C340 140 260 140 204 124ZM206 166C262 182 338 182 394 166L392 208C338 224 262 224 208 208ZM212 250C264 266 336 266 388 250L385 300H215Z"/>
+  <path d="M255 4C270 28 330 28 345 4M208 46C202 130 208 220 215 304M392 46C398 130 392 220 385 304"/>
+  <path class="limb" stroke-width="58" d="M214 82C172 116 140 170 98 160C66 150 62 116 64 92"/><path stroke="#f0442e" stroke-width="40" d="M214 82C172 116 140 170 98 160C66 150 62 116 64 92"/>
+  <path fill="#ffd9b8" d="M40 86C28 66 22 48 32 44C42 42 46 54 50 62C48 42 48 22 60 22C70 22 70 42 72 60C76 44 82 32 91 36C100 42 92 62 88 80C84 98 50 102 40 86Z"/>
+  <path class="limb" stroke-width="58" d="M386 82C430 116 452 176 506 178"/><path stroke="#f0442e" stroke-width="40" d="M386 82C430 116 452 176 506 178"/>
+  <path fill="#e2a45a" d="M506 126L558 122L536 214Z"/><path d="M516 150L546 172M548 148L524 182"/><path fill="#ff8fb6" d="M496 126C484 78 516 58 536 62C566 62 580 98 566 122C548 134 516 136 496 126Z"/>
+  <path fill="#ffd9b8" d="M502 158C520 150 552 152 554 166C556 184 548 200 530 204C508 208 494 190 502 158Z"/>
+</g>
+<g id="b1">
+  <g id="tent"><path class="limb" stroke-width="50" d="M204 104C142 98 122 38 74 46C38 54 42 98 74 92M206 206C150 204 118 262 70 244C38 228 52 190 80 204"/><path stroke="#9a5be0" stroke-width="32" d="M204 104C142 98 122 38 74 46C38 54 42 98 74 92M206 206C150 204 118 262 70 244C38 228 52 190 80 204"/></g>
+  <use href="#tent" transform="matrix(-1 0 0 1 600 0)"/>
+  <path fill="#9a5be0" d="M255-4C252 40 188 60 184 144C182 210 215 250 215 304H385C385 250 418 210 416 144C412 60 348 40 345-4"/>
+  <path fill="#ffd02e" d="M236 112a20 18 0 1 0 40 0a20 18 0 1 0-40 0M318 84a14 13 0 1 0 28 0a14 13 0 1 0-28 0M330 158a25 23 0 1 0 50 0a25 23 0 1 0-50 0M234 196a16 15 0 1 0 32 0a16 15 0 1 0-32 0M300 232a18 17 0 1 0 36 0a18 17 0 1 0-36 0"/>
+</g>
+<g id="b2">
+  <g id="wing"><path fill="#ffd02e" d="M218 66C160 10 70 18 22 84C52 78 72 88 74 108C98 98 118 112 116 136C140 126 160 142 156 166C178 156 200 166 210 188Z"/><path d="M74 108C100 82 130 74 158 82M116 136C136 112 158 104 180 108M156 166C168 146 184 138 200 138"/></g>
+  <use href="#wing" transform="matrix(-1 0 0 1 600 0)"/>
+  <path fill="#1fb573" d="M255-4C255 26 234 40 212 52C200 130 206 220 215 304H385C394 220 400 130 388 52C366 40 345 26 345-4"/>
+  <path fill="#fff" d="M252 30L300 176L348 30C330 40 270 40 252 30Z"/>
+  <path fill="#f0442e" d="M300 58L246 34C240 52 240 72 248 88ZM300 58L354 34C360 52 360 72 352 88Z"/><circle cx="300" cy="60" r="12" fill="#f0442e"/>
+  <path d="M300 176V300"/><circle cx="322" cy="206" r="9" fill="#ffd02e"/><circle cx="322" cy="252" r="9" fill="#ffd02e"/>
+</g>
+<g id="l0">
+  <path class="limb" stroke-width="46" d="M252 90L240 206M348 90L372 206"/><path stroke="#ffa51f" stroke-width="28" d="M252 90L240 206M348 90L372 206"/>
+  <path fill="#2f7be8" d="M215-4C214 44 206 74 198 108C230 118 262 118 290 110L300 62L310 110C338 118 370 118 402 108C394 74 386 44 385-4"/>
+  <path d="M215 16C270 28 330 28 385 16"/>
+  <g id="skate"><path fill="#fff" d="M212 182H266L268 214C296 220 312 232 312 254H204C204 228 208 206 212 182Z"/><path stroke="#f0442e" stroke-width="13" d="M206 254H312"/><circle cx="230" cy="274" r="15" fill="#ffd02e"/><circle cx="288" cy="274" r="15" fill="#ffd02e"/><path d="M240 200H262M240 216H264"/></g>
+  <use href="#skate" x="134"/>
+</g>
+<g id="l1">
+  <path fill="#1fb573" d="M215-4C212 80 252 130 270 188C276 210 262 226 228 236C190 246 164 266 160 288C214 296 264 288 300 260C336 288 386 296 440 288C436 266 410 246 372 236C338 226 324 210 330 188C348 130 388 80 385-4"/>
+  <path d="M226 24C238 46 260 46 270 24C280 46 304 46 314 24C324 46 350 46 374 24M234 70C248 92 272 92 286 70C300 92 326 92 366 70M254 114C266 134 288 134 300 114C312 134 330 134 346 114M276 156C284 170 300 170 324 156M214 268L254 254M386 268L346 254"/>
+</g>
+<g id="l2">
+  <circle cx="300" cy="196" r="92" fill="#fff" stroke="#23212b" stroke-width="28"/>
+  <path d="M300 104V288M208 196H392M235 131L365 261M365 131L235 261" stroke-width="6"/>
+  <path class="limb" stroke-width="30" d="M300 40V196"/><path stroke="#c9d2dc" stroke-width="13" d="M300 40V196"/>
+  <path fill="#f0442e" d="M215-4C216 34 236 58 300 60C364 58 384 34 385-4"/>
+  <circle cx="300" cy="196" r="20" fill="#ffd02e"/><path stroke-width="14" d="M300 196L346 236M326 238H370M300 196L254 156M230 154H274"/>
+</g>
+<g id="pen"><path fill="var(--c)" d="M16 5C17 2 23 2 24 5L27 18H13Z"/><path fill="#fff" d="M12 18H28L32 36H8Z"/><path fill="var(--c)" d="M6 36H34V140H6Z"/><path fill="#fff" d="M6 50H34V58H6Z"/></g>
+<g id="rubber"><path fill="#ff9fbf" d="M7 26C7 6 33 6 33 26V44H7Z"/><path fill="#fff" d="M5 40H35V140H5Z"/><path fill="#2f7be8" stroke="none" d="M7 52H33V62H7Z"/></g>
+</defs></svg>
+
+<main id="menu" class="scene">
+  <h1><svg viewBox="0 0 1080 150" role="img" aria-label="Folderol">
+    <clipPath id="c0"><path d="M0 0H1080V50H0Z"/></clipPath><clipPath id="c1"><path d="M0 50H1080V100H0Z"/></clipPath><clipPath id="c2"><path d="M0 100H1080V150H0Z"/></clipPath>
+    <path class="outer" transform="matrix(1 0 .3 1 0 0)" clip-path="url(#c0)" d="M0 135 0 19Q1 1 11 0Q18 0 103 0Q112 0 112 19Q112 29 104 29H70Q67 29 65 32Q63 35 63 40V55Q63 61 67 61H93Q97 61 98 64Q100 66 100 75Q100 83 98 85Q97 88 93 88H70Q66 88 65 90Q63 93 63 98V135Q63 143 61 146Q58 150 55 150H11Q7 150 4 146Q1 142 0 135ZM194 150Q177 150 163 144Q149 137 141 127Q132 116 128 103Q123 89 123 75Q123 61 128 48Q132 34 141 24Q149 13 163 6Q177 0 193 0Q210 0 223 6Q235 12 243 22Q259 42 259 71Q259 85 255 99Q250 112 242 124Q234 135 222 142Q209 149 194 150ZM222 72Q222 62 217 55Q212 48 203 48Q193 48 187 55Q181 63 181 73Q181 84 187 90Q193 97 202 97Q210 97 216 89Q222 81 222 72ZM328 51 327 94Q327 103 329 108Q331 112 337 112H372Q378 113 378 127Q378 139 376 144Q374 149 369 149Q350 150 331 150Q312 150 283 150Q278 150 275 146Q272 142 271 136Q270 117 270 77Q270 37 271 23Q271 9 273 5Q275 0 281 0H317Q323 0 325 5Q327 9 327 20Q328 30 328 51ZM465 149Q454 150 433 150Q413 150 405 149Q398 149 394 146Q390 143 390 137Q389 114 389 85Q389 55 390 22Q390 2 404 1Q414 0 435 0Q456 0 467 1Q479 1 490 8Q501 14 507 24Q521 45 521 72Q521 100 507 123Q500 134 489 141Q478 148 465 149ZM457 46V98Q457 100 458 101Q459 102 461 102Q471 102 477 93Q483 84 483 71Q483 58 478 49Q472 39 464 39Q462 39 460 40Q457 41 457 46ZM533 19Q534 1 544 0Q554 0 633 0Q641 0 641 16Q641 29 634 29H601Q598 29 596 32Q594 35 594 39V55Q594 61 598 61H625Q627 61 629 62Q630 63 631 66Q632 69 632 76Q632 83 630 85Q629 88 625 88H601Q597 88 595 90Q594 93 594 99V109Q594 118 600 118H637Q640 118 642 121Q644 123 644 130Q644 138 641 144Q639 150 636 150H544Q539 150 537 146Q534 142 533 133Q532 124 532 78Q532 33 533 19ZM723 45 723 84Q723 88 727 88Q737 88 743 81Q748 73 748 63Q748 53 743 46Q738 39 727 39Q723 39 723 45ZM766 108Q769 113 788 140Q789 142 789 144Q789 149 785 149Q777 150 768 150Q759 150 750 149Q746 149 742 144L728 117Q727 116 726 115Q723 114 723 118V140Q723 149 714 149Q705 150 694 150Q683 150 667 149Q663 149 660 145Q657 141 656 136Q655 117 655 77Q655 37 656 19Q657 0 670 0Q683 0 704 0Q725 0 739 0Q760 1 773 20Q786 39 786 63Q786 77 781 89Q776 101 766 108ZM871 150Q854 150 840 144Q826 137 818 127Q809 116 805 103Q800 89 800 75Q800 61 805 48Q809 34 818 24Q826 13 840 6Q854 0 870 0Q887 0 900 6Q912 12 920 22Q936 42 936 71Q936 85 932 99Q927 112 919 124Q911 135 899 142Q886 149 871 150ZM899 72Q899 62 894 55Q889 48 880 48Q870 48 864 55Q858 63 858 73Q858 84 864 90Q870 97 879 97Q887 97 893 89Q899 81 899 72ZM1005 51 1004 94Q1004 103 1006 108Q1008 112 1014 112H1049Q1055 113 1055 127Q1055 139 1053 144Q1051 149 1046 149Q1027 150 1008 150Q989 150 960 150Q955 150 952 146Q949 142 948 136Q947 117 947 77Q947 37 948 23Q948 9 950 5Q952 0 958 0H994Q1000 0 1002 5Q1004 9 1004 20Q1005 30 1005 51Z"/>
+    <path class="middle" transform="matrix(1 0 -.3 1 30 0)" clip-path="url(#c1)" d="M46 150H39V0H112V7H46V13H112V20H46V26H112V33H46V65H109V72H46V78H109V85H46V91H109V98H46ZM33 150H26V0H33ZM20 150H13V0H20ZM7 150H0V0H7ZM170 52Q161 61 161 75Q161 89 170 98Q179 108 191 108Q203 108 212 98Q221 89 221 75Q221 61 212 52Q203 42 191 42Q179 42 170 52ZM158 90Q156 83 156 75Q156 67 158 60Q161 53 166 47Q171 42 177 39Q184 36 191 36Q198 36 205 39Q211 42 216 47Q221 53 224 60Q226 67 226 75Q226 83 224 90Q221 97 216 103Q211 108 205 111Q198 114 191 114Q184 114 177 111Q171 108 166 103Q161 97 158 90ZM156 52Q150 63 150 75Q150 87 156 98Q161 108 171 114Q180 120 191 120Q202 120 211 114Q221 108 226 98Q232 87 232 75Q232 63 226 52Q221 42 211 36Q202 30 191 30Q180 30 171 36Q161 42 156 52ZM151 101Q145 89 145 75Q145 61 151 49Q157 38 168 31Q178 24 191 24Q204 24 214 31Q225 38 231 49Q237 61 237 75Q237 89 231 101Q225 112 214 119Q204 126 191 126Q178 126 168 119Q157 112 151 101ZM143 53Q139 63 139 75Q139 87 143 97Q147 108 154 115Q161 123 171 128Q180 132 191 132Q202 132 211 128Q221 123 228 115Q235 108 239 97Q243 87 243 75Q243 63 239 53Q235 42 228 35Q221 27 211 22Q202 18 191 18Q180 18 171 22Q161 27 154 35Q147 42 143 53ZM142 107Q134 92 134 75Q134 58 142 43Q149 29 162 20Q176 12 191 12Q206 12 220 20Q233 29 240 43Q248 58 248 75Q248 92 240 107Q233 121 220 130Q206 138 191 138Q176 138 162 130Q149 121 142 107ZM133 48Q128 61 128 75Q128 89 133 102Q138 115 147 124Q155 133 167 139Q178 144 191 144Q204 144 215 139Q227 133 235 124Q244 115 249 102Q254 89 254 75Q254 61 249 48Q244 35 235 26Q227 17 215 11Q204 6 191 6Q178 6 167 11Q155 17 147 26Q138 35 133 48ZM128 104Q123 90 123 75Q123 60 128 46Q134 32 143 22Q152 12 165 6Q177 0 191 0Q205 0 217 6Q230 12 239 22Q248 32 254 46Q259 60 259 75Q259 90 254 104Q248 118 239 128Q230 138 217 144Q205 150 191 150Q177 150 165 144Q152 138 143 128Q134 118 128 104ZM270 0H277V150H270ZM313 0H320V117H378V124H320V130H378V137H320V143H378V150H313ZM299 0H306V150H299ZM284 0H292V150H284ZM423 111V39Q423 39 463 39Q472 39 479 50Q486 60 486 75Q486 90 479 100Q472 111 463 111ZM429 104H463Q470 104 475 96Q480 87 480 75Q480 63 475 54Q470 46 463 46H429ZM418 117H463Q474 117 483 105Q492 92 492 75Q492 63 488 54Q484 44 477 38Q470 33 463 33H418ZM412 124V26H463Q472 26 480 33Q488 39 493 50Q497 62 497 75Q497 88 493 100Q488 111 480 117Q472 124 463 124ZM406 130H463Q473 130 483 123Q492 116 498 103Q503 90 503 75Q503 60 498 47Q492 34 483 27Q473 20 463 20H406ZM400 137V13H463Q475 13 486 21Q496 30 503 44Q509 58 509 75Q509 92 503 106Q496 120 486 129Q475 137 463 137ZM395 143H463Q473 143 483 138Q492 133 499 123Q507 114 511 102Q515 89 515 75Q515 61 511 48Q507 36 499 27Q492 17 483 12Q473 7 463 7H395ZM463 150H389V0H463Q478 0 492 10Q505 20 513 37Q521 55 521 75Q521 90 516 104Q512 118 504 128Q496 138 485 144Q474 150 463 150ZM564 150H557V0H564ZM551 150H545V0H551ZM538 150H532V0H538ZM576 117H644V124H576V130H644V137H576V143H644V150H570V0H644V7H576V13H644V20H576V26H644V33H576V59H611V65H576V72H611V78H576V85H611V91H576ZM701 75H738Q747 75 753 70Q758 64 758 53Q758 45 752 39Q746 33 738 33H686V150H680V26H738Q749 26 757 34Q764 42 764 53Q764 66 757 74Q749 82 738 82H701ZM701 88H738Q752 88 761 78Q771 69 771 53Q771 40 761 30Q751 20 738 20H673V150H667V13H738Q748 13 757 19Q766 24 771 33Q777 43 777 53Q777 71 765 83Q754 95 738 95H701ZM701 101H738Q750 101 760 95Q771 89 777 78Q783 67 783 53Q783 41 777 30Q771 19 760 13Q750 7 738 7H661V150H655V0H738Q752 0 763 7Q775 15 782 27Q789 39 789 53Q789 69 782 81Q776 94 765 101L781 150H774L759 104Q756 105 754 106L768 150H762L748 107Q747 107 742 108L755 150H749L736 108H730L743 150H736L724 108H701ZM698 150H692V39H738Q744 39 748 43Q752 47 752 53Q752 69 738 69H701V62H738Q742 62 744 60Q746 58 746 53Q746 50 744 48Q742 46 738 46H698ZM847 52Q838 61 838 75Q838 89 847 98Q856 108 868 108Q880 108 889 98Q898 89 898 75Q898 61 889 52Q880 42 868 42Q856 42 847 52ZM835 90Q833 83 833 75Q833 67 835 60Q838 53 843 47Q848 42 854 39Q861 36 868 36Q875 36 882 39Q888 42 893 47Q898 53 901 60Q903 67 903 75Q903 83 901 90Q898 97 893 103Q888 108 882 111Q875 114 868 114Q861 114 854 111Q848 108 843 103Q838 97 835 90ZM833 52Q827 63 827 75Q827 87 833 98Q838 108 848 114Q857 120 868 120Q879 120 888 114Q898 108 903 98Q909 87 909 75Q909 63 903 52Q898 42 888 36Q879 30 868 30Q857 30 848 36Q838 42 833 52ZM828 101Q822 89 822 75Q822 61 828 49Q834 38 845 31Q855 24 868 24Q881 24 891 31Q902 38 908 49Q914 61 914 75Q914 89 908 101Q902 112 891 119Q881 126 868 126Q855 126 845 119Q834 112 828 101ZM820 53Q816 63 816 75Q816 87 820 97Q824 108 831 115Q838 123 848 128Q857 132 868 132Q879 132 888 128Q898 123 905 115Q912 108 916 97Q920 87 920 75Q920 63 916 53Q912 42 905 35Q898 27 888 22Q879 18 868 18Q857 18 848 22Q838 27 831 35Q824 42 820 53ZM819 107Q811 92 811 75Q811 58 819 43Q826 29 839 20Q853 12 868 12Q883 12 897 20Q910 29 917 43Q925 58 925 75Q925 92 917 107Q910 121 897 130Q883 138 868 138Q853 138 839 130Q826 121 819 107ZM810 48Q805 61 805 75Q805 89 810 102Q815 115 824 124Q832 133 844 139Q855 144 868 144Q881 144 892 139Q904 133 912 124Q921 115 926 102Q931 89 931 75Q931 61 926 48Q921 35 912 26Q904 17 892 11Q881 6 868 6Q855 6 844 11Q832 17 824 26Q815 35 810 48ZM805 104Q800 90 800 75Q800 60 805 46Q811 32 820 22Q829 12 842 6Q854 0 868 0Q882 0 894 6Q907 12 916 22Q925 32 931 46Q936 60 936 75Q936 90 931 104Q925 118 916 128Q907 138 894 144Q882 150 868 150Q854 150 842 144Q829 138 820 128Q811 118 805 104ZM947 0H954V150H947ZM990 0H997V117H1055V124H997V130H1055V137H997V143H1055V150H990ZM976 0H983V150H976ZM961 0H969V150H961Z"/>
+    <path class="outer" transform="matrix(1 0 .3 1 -30 0)" clip-path="url(#c2)" d="M0 150V112Q7 112 10 110Q13 107 13 101V49Q13 43 10 40Q7 38 0 38V0H112V58H84Q84 51 83 48Q83 44 81 41Q80 39 78 39Q76 38 72 38H61V67H87V85H61V101Q61 106 63 109Q65 112 71 112H79V150ZM123 75Q123 56 128 42Q133 28 142 19Q151 9 164 5Q176 0 191 0Q206 0 219 5Q231 9 240 19Q249 28 254 42Q259 56 259 75Q259 94 254 108Q249 122 240 131Q231 141 219 145Q206 150 191 150Q176 150 164 145Q151 141 142 131Q133 122 128 108Q123 94 123 75ZM175 75Q175 87 176 95Q177 102 179 107Q180 112 183 114Q186 116 191 116Q195 116 199 114Q202 112 203 107Q205 102 206 95Q207 87 207 75Q207 64 206 56Q205 48 203 43Q202 38 199 36Q195 34 191 34Q186 34 183 36Q180 38 179 43Q177 48 176 56Q175 64 175 75ZM338 38Q332 38 329 40Q326 43 326 49V112H341Q344 112 346 111Q348 111 350 108Q351 105 351 101Q352 96 352 88H378V150H270V112Q277 112 279 110Q282 107 282 101V49Q282 43 279 40Q277 38 270 38V0H338ZM451 112Q455 112 459 111Q463 110 465 106Q468 102 470 95Q472 87 472 75Q472 63 470 56Q469 48 466 44Q463 40 459 39Q455 38 451 38H444V112ZM389 150V112Q395 112 398 110Q401 107 401 101V49Q401 43 398 40Q395 38 389 38V0H466Q477 0 487 4Q496 8 504 16Q512 25 516 40Q521 54 521 75Q521 96 516 110Q512 125 504 134Q496 142 486 146Q475 150 463 150ZM605 112Q609 112 611 112Q613 111 614 109Q616 107 616 103Q616 100 616 95H644V150H532V112Q539 112 542 110Q545 107 545 101V49Q545 43 542 40Q539 38 532 38V0H644V55H616Q616 50 616 47Q616 43 614 41Q613 39 611 39Q609 38 605 38H591V65H616V83H591V112ZM655 146V109Q662 109 665 107Q668 105 668 98V48Q668 41 665 39Q662 37 655 37V0H736Q747 0 755 3Q763 6 767 11Q772 16 774 24Q776 31 776 40Q776 57 770 67Q763 77 750 78V79Q756 80 761 82Q765 85 768 89Q770 93 771 99Q772 105 772 112V117Q772 120 773 121Q774 123 776 123Q778 123 779 121Q780 120 780 117V92H789V117Q789 124 787 130Q786 136 782 141Q778 145 772 148Q766 150 757 150Q748 150 742 147Q737 145 733 140Q730 136 729 130Q728 124 728 118V110Q728 102 727 97Q726 92 725 90Q723 87 721 86Q718 85 715 85H713V99Q713 105 715 107Q717 109 723 109V146ZM713 68H719Q726 68 728 64Q731 60 731 52Q731 44 728 40Q726 37 719 37H713ZM800 75Q800 56 805 42Q810 28 819 19Q828 9 841 5Q853 0 868 0Q883 0 896 5Q908 9 917 19Q926 28 931 42Q936 56 936 75Q936 94 931 108Q926 122 917 131Q908 141 896 145Q883 150 868 150Q853 150 841 145Q828 141 819 131Q810 122 805 108Q800 94 800 75ZM852 75Q852 87 853 95Q854 102 856 107Q857 112 860 114Q863 116 868 116Q872 116 876 114Q879 112 880 107Q882 102 883 95Q884 87 884 75Q884 64 883 56Q882 48 880 43Q879 38 876 36Q872 34 868 34Q863 34 860 36Q857 38 856 43Q854 48 853 56Q852 64 852 75ZM1015 38Q1009 38 1006 40Q1003 43 1003 49V112H1018Q1021 112 1023 111Q1025 111 1027 108Q1028 105 1028 101Q1029 96 1029 88H1055V150H947V112Q954 112 956 110Q959 107 959 101V49Q959 43 956 40Q954 38 947 38V0H1015Z"/>
+  </svg></h1>
+  <p id="lede">Draw something, fold it over and pass it on. The next player sees only the edge of it. Then unfold the lot.</p>
+  <div id="room"><div id="toy" role="group" aria-label="A creature drawn in three parts"></div></div>
+  <form id="start">
+    <fieldset>
+      <legend>How many drawings?</legend>
+      <div id="goals">
+        <label><input type="radio" name="goal" value="0" checked><span>We’ll say when</span></label>
+        <label><input type="radio" name="goal" value="3"><span>3</span></label>
+        <label><input type="radio" name="goal" value="4"><span>4</span></label>
+        <label><input type="radio" name="goal" value="5"><span>5</span></label>
+        <label><input type="radio" name="goal" value="6"><span>6</span></label>
+      </div>
+    </fieldset>
+    <div id="go">
+      <button type="button" id="keptBtn" hidden></button>
+      <button id="startBtn" class="big">Start drawing</button>
+    </div>
+  </form>
+  <p id="feedback">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
+</main>
+
+<main id="table" class="scene" hidden>
+  <div id="bar">
+    <h2 id="turn"></h2>
+    <button id="undoBtn" class="round" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+    <button id="redoBtn" class="round" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+    <button id="wipeBtn" class="round" aria-label="Clear your drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+  </div>
+  <div id="desk">
+    <div id="sheet">
+      <canvas id="peek" role="img" aria-label="The edge of the drawing before yours"></canvas>
+      <canvas id="page" tabindex="0" role="application" aria-label="Your drawing. Draw with a finger, a pen or a mouse. With a keyboard, the arrows move the pen, and Space puts it down and lifts it."></canvas>
+      <canvas id="strip" aria-hidden="true"></canvas>
+      <p id="hint"></p>
+      <div id="fold"><span>The next player sees this bit</span></div>
+      <div id="tip" hidden></div>
+    </div>
+  </div>
+  <div id="kit">
+    <div id="sizes" role="radiogroup" aria-label="How thick"><button id="doneBtn" class="big">Done</button></div>
+    <div id="pens" role="radiogroup" aria-label="Pens"></div>
+  </div>
+</main>
+
+<main id="pass" class="scene" hidden>
+  <div id="packet" aria-hidden="true"><svg viewBox="0 0 300 180">
+    <g id="layers"></g>
+    <path fill="#fff" d="M4 4H296V150H4Z"/>
+    <g class="shut" stroke-width="7"><path d="M66 74C80 96 116 96 130 74M170 74C184 96 220 96 234 74M72 90L62 102M98 94V108M124 90L134 102M176 90L166 102M202 94V108M228 90L238 102"/></g>
+    <g class="open" stroke-width="7"><circle cx="98" cy="78" r="34"/><circle cx="202" cy="78" r="34"/><circle cx="104" cy="84" r="12" fill="var(--ink)"/><circle cx="196" cy="84" r="12" fill="var(--ink)"/></g>
+  </svg></div>
+  <h2 id="passTitle" tabindex="-1"></h2>
+  <p id="passSays"></p>
+  <div id="choices">
+    <button id="nextBtn" class="big"></button>
+    <button id="unfoldBtn"></button>
+    <button id="backBtn"></button>
+  </div>
+</main>
+
+<main id="show" class="scene" hidden>
+  <div id="view"><div id="roll" role="button" tabindex="0"></div></div>
+  <div id="after">
+    <button id="saveBtn" class="big"></button>
+    <button id="againBtn" class="plain">Replay</button>
+    <button id="newBtn" class="plain">New picture</button>
+  </div>
+</main>
+
+<button id="homeBtn" class="round" aria-label="Back to the menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 4l8 7.5M6.5 10v10h11V10"/></svg></button>
+<p id="says" role="status"></p>
+<dialog id="ask" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <p id="askSays"></p>
+  <div><button id="scrapBtn" class="big">Throw it away</button><button id="keepBtn" class="plain">Keep it</button></div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+/*
+ * Folderol: a picture drawn by several people on one folded sheet, each seeing only the edge of the drawing before.
+ *
+ * A drawing is kept as its lines, not as a picture, in units a thousandth of the paper's width, so it can be drawn again
+ * at any size: small on the table, sharp in the saved picture.
+ *
+ *   THE GAME       what's kept, and packing it
+ *   INK            drawing lines on a canvas
+ *   THE TABLE      the paper, the pens and whoever's drawing
+ *   HANDING IT OVER
+ *   THE PICTURE    unfolding it, looking closer, saving it
+ *   THE MENU
+ */
+
+// ---- BEGIN STATE MACHINE ----
+// The same in every page that has one (tests/test_state_machines.py checks).
+// An explicit state machine, as "State machines" in AGENTS.md describes: the
+// states something can be in, and the moves it may make from each. go(to)
+// makes a listed move and nothing else. It shows the new state as el's
+// data-<name> attribute (on <html> unless el says otherwise), for CSS, tests
+// and anyone reading the page, then calls onMove(to, from, ...args). Any
+// other move, like a state the table doesn't name, is a bug: it's refused
+// with a console error, which fails the tests, and the player carries on as
+// if it had never been tried. seq counts the moves made, so a timer or a
+// reply that waited can tell whether anything moved in the meantime.
+function machine(name, moves, state, { el = document.documentElement, onMove } = {}) {
+  const known = (s) => s in moves || (console.error(`${name}: no state called ${s}`), false);
+  Object.values(moves).flat().forEach(known);
+  known(state);
+  let seq = 0;
+  if (el) el.dataset[name] = state;
+  return {
+    get state() { return state; },
+    get seq() { return seq; },
+    is: (...states) => states.filter(known).includes(state),
+    can: (to) => known(to) && moves[state].includes(to),
+    go(to, ...args) {
+      if (!moves[state].includes(to)) {
+        console.error(`${name}: no move from ${state} to ${to}`);
+        return false;
+      }
+      const from = state;
+      state = to;
+      seq += 1;
+      if (el) el.dataset[name] = to;
+      if (onMove) onMove(to, from, ...args);
+      return true;
+    },
+  };
+}
+// ---- END STATE MACHINE ----
+
+const $ = (id) => document.getElementById(id);
+const DEBUG = location.hash === '#debug';
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ------------------------------------------------------------------ *
+ *  THE GAME
+ * ------------------------------------------------------------------ */
+const W = 1000; // a drawing's width, in its own units
+const PEEK = 0.1; // how much of a drawing's height the next player sees
+const MOST = 20; // drawings in a picture, before there's no more paper
+const PENS = [
+  ['Black', '#23212b'], ['Red', '#ec3a26'], ['Orange', '#ff8b1f'], ['Yellow', '#ffcf1f'], ['Green', '#19a964'],
+  ['Blue', '#2573e4'], ['Purple', '#8f52da'], ['Pink', '#ff86b4'], ['Brown', '#9b6038'],
+];
+const RUBBER = -1; // in place of a pen's number
+const WIPE = -2; // everything before this mark is cleared
+const SIZES = [['Fine', 7, 5], ['Medium', 16, 10], ['Thick', 38, 19], ['Huge', 90, 31]]; // name, on a phone's paper, and its dot's pixels
+const KEY = 'folderol:game';
+
+// What's being drawn, or was last: { v, h, goal, stage, saved, papers }. h is a drawing's height, goal how many there'll be
+// (0: until they say), stage where to pick it up ('drawing', 'passing' or 'whole'), and papers each drawing's marks,
+// { c: which pen, w: how wide, pts: [x, y, x, y...], p: the same, packed }. bare says nothing reaches a drawing's edge.
+let game = null;
+
+// A line's points as text, the way Google's maps pack theirs: how far each is from the last, five bits to a letter.
+function pack(pts) {
+  let out = '';
+  for (let i = 0; i < pts.length; i++) {
+    const d = pts[i] - (i > 1 ? pts[i - 2] : 0);
+    let n = d < 0 ? ~(d << 1) : d << 1;
+    for (; n >= 32; n >>= 5) out += String.fromCharCode((32 | (n & 31)) + 63);
+    out += String.fromCharCode(n + 63);
+  }
+  return out;
+}
+function unpack(text) {
+  const pts = [];
+  for (let i = 0; i < text.length; ) {
+    let n = 0;
+    let shift = 0;
+    let five;
+    do {
+      five = text.charCodeAt(i++) - 63;
+      n |= (five & 31) << shift;
+      shift += 5;
+    } while (five >= 32 && i < text.length);
+    pts.push((n & 1 ? ~(n >> 1) : n >> 1) + (pts.length > 1 ? pts[pts.length - 2] : 0));
+  }
+  if (pts.length % 2 || !pts.every((v) => Math.abs(v) < 9999)) throw new Error('not a line');
+  return pts;
+}
+
+let keeping = 0;
+function keep() {
+  clearTimeout(keeping);
+  keeping = 0;
+  if (!game) return;
+  const papers = game.papers.map(({ marks, bare }) => ({ marks: marks.map(({ c, w, p }) => [c, w, p]), bare }));
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...game, papers }));
+  } catch { /* full, or not allowed: they can still play, and it's only lost with the page */ }
+}
+const keepSoon = () => (keeping ||= setTimeout(keep, 400));
+
+// What was kept, trusting none of it: anything that makes no sense makes way for a new game.
+function revive() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY));
+    if (kept?.v !== 1 || !(kept.h >= 300 && kept.h <= 3000)) return null;
+    if (!['drawing', 'passing', 'whole'].includes(kept.stage) || !(kept.goal >= 0 && kept.goal <= MOST)) return null;
+    if (!(kept.papers.length >= 1 && kept.papers.length <= MOST)) return null;
+    const papers = kept.papers.map(({ marks, bare }) => ({
+      bare: Boolean(bare),
+      marks: marks.map(([c, w, p]) => {
+        if (!(c === RUBBER || c === WIPE || PENS[c]) || !(w > 0 && w < 500)) throw new Error('not a mark');
+        return { c, w, p, pts: unpack(p) };
+      }),
+    }));
+    return { v: 1, h: kept.h, goal: kept.goal, stage: kept.stage, saved: Boolean(kept.saved), papers };
+  } catch {
+    return null;
+  }
+}
+
+const now = () => game.papers[game.papers.length - 1]; // the drawing on the table
+const isLast = () => game.papers.length >= (game.goal || MOST);
+const strip = () => Math.round(game.h * PEEK);
+
+/* ------------------------------------------------------------------ *
+ *  INK
+ * ------------------------------------------------------------------ */
+// Draw a mark, or the part of it from a point on: a curve through the middles between its points, which rounds off the
+// corners a finger's few reports a second would leave. Until it's done, the last half step waits for the next point.
+function ink(ctx, { c, w, pts }, from = 0, done = true) {
+  if (c === WIPE) {
+    ctx.clearRect(-W, -game.h, W * 3, game.h * 3);
+    return;
+  }
+  const last = pts.length / 2 - 1;
+  const middle = (i) => [(pts[2 * i] + pts[2 * i + 2]) / 2, (pts[2 * i + 1] + pts[2 * i + 3]) / 2];
+  ctx.globalCompositeOperation = c === RUBBER ? 'destination-out' : 'source-over';
+  ctx.strokeStyle = ctx.fillStyle = c === RUBBER ? '#000' : PENS[c][1];
+  ctx.lineWidth = w;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (last === 0) {
+    ctx.arc(pts[0], pts[1], w / 2, 0, 7);
+    ctx.fill();
+  } else {
+    if (from === 0) ctx.moveTo(pts[0], pts[1]);
+    else ctx.moveTo(...middle(from - 1));
+    for (let i = from; i < last; i++) ctx.quadraticCurveTo(pts[2 * i], pts[2 * i + 1], ...middle(i));
+    if (done) ctx.lineTo(pts[2 * last], pts[2 * last + 1]);
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+// What still shows of a drawing's marks: those since it was last cleared.
+const showing = (marks) => marks.slice(marks.findLastIndex((m) => m.c === WIPE) + 1);
+
+// Size a canvas for a drawing, or the part of one from `top` down, and draw it.
+function render(canvas, { marks }, width, top = 0, height = game.h) {
+  const k = width / W;
+  canvas.width = width;
+  canvas.height = Math.round(height * k);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(k, 0, 0, k, 0, -top * k);
+  for (const mark of showing(marks)) ink(ctx, mark);
+  return ctx;
+}
+// The paper under a finished drawing, a little shaded where it was folded.
+function paper(ctx, i, n) {
+  const { h } = game;
+  ctx.globalCompositeOperation = 'destination-over';
+  const crease = (y, to, dark) => {
+    const shade = ctx.createLinearGradient(0, y, 0, to);
+    shade.addColorStop(0, `rgba(40, 60, 90, ${dark})`);
+    shade.addColorStop(1, 'rgba(40, 60, 90, 0)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, Math.min(y, to), W, Math.abs(to - y));
+  };
+  if (i > 0) crease(0, h * 0.07, 0.2);
+  if (i < n - 1) crease(h, h * 0.95, 0.09);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, h);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ------------------------------------------------------------------ *
+ *  THE TABLE
+ * ------------------------------------------------------------------ */
+const page = $('page');
+const desk = $('desk');
+let pen = 0; // which of PENS, or RUBBER
+let size = 1; // which of SIZES
+let live = null; // the mark being drawn: { mark, id: whose pointer, or 'keys', drawn: points already on the paper }
+let undone = [];
+let stylus = false; // someone's drawing with a stylus, so a touch is only their hand resting
+let sheet = { left: 0, top: 0, width: 1 }; // where the paper is on the screen
+const tip = { x: W / 2, y: 200, on: false }; // the keyboard's pen
+
+const pixels = () => Math.min(devicePixelRatio || 1, 3);
+
+// The paper takes on the screen's own shape as a game starts, and keeps it however the screen turns after that.
+function shape() {
+  const h = (W * (desk.clientHeight - 14)) / (desk.clientWidth - 20) / (1 + PEEK);
+  return Math.round(Math.min(1250, Math.max(580, h)));
+}
+function lay() {
+  const tall = game.h * (1 + PEEK);
+  const width = Math.floor(Math.max(120, Math.min(desk.clientWidth - 20, ((desk.clientHeight - 14) * W) / tall)));
+  $('sheet').style.setProperty('--w', `${width}px`);
+  $('sheet').style.setProperty('--s', `${(strip() * width) / W}px`);
+  const across = Math.min(2200, Math.round(width * pixels()));
+  const before = game.papers[game.papers.length - 2];
+  $('peek').hidden = !before;
+  if (before) render($('peek'), before, across, game.h - strip(), strip());
+  render(page, now(), across);
+  const r = page.getBoundingClientRect();
+  sheet = { left: r.left, top: r.top, width: r.width };
+  showTip();
+}
+
+// Is there nothing on the bottom edge for the next player to go on? A small copy is enough to tell.
+const probe = document.createElement('canvas');
+probe.width = 200;
+probe.height = 24;
+const probing = probe.getContext('2d', { willReadFrequently: true });
+function bareEdge() {
+  const from = Math.round(page.height * (1 - PEEK));
+  probing.clearRect(0, 0, 200, 24);
+  probing.drawImage(page, 0, from, page.width, page.height - from, 0, 0, 200, 24);
+  const { data } = probing.getImageData(0, 0, 200, 24);
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 60) return false;
+  return true;
+}
+
+// Everything around the paper that follows from what's on it.
+function marked() {
+  const { marks } = now();
+  const some = showing(marks).length > 0;
+  $('hint').hidden = some || Boolean(live);
+  $('undoBtn').disabled = !marks.length;
+  $('redoBtn').disabled = !undone.length;
+  $('wipeBtn').disabled = !some;
+  $('doneBtn').disabled = !some;
+  now().bare = bareEdge();
+  $('fold').classList.toggle('inked', !now().bare);
+}
+
+function touchDown(x, y, id) {
+  const wide = (pen === RUBBER ? SIZES[size][1] * 1.4 + 8 : SIZES[size][1]) * Math.min(1, game.h / 1150); // finer on wide paper, which shows larger
+  live = { mark: { c: pen, w: Math.max(3, Math.round(wide)), pts: [x, y] }, id, drawn: 0 };
+  ink(page.getContext('2d'), live.mark);
+  $('hint').hidden = true;
+}
+function moveTo(x, y) {
+  const { mark } = live;
+  const { pts } = mark;
+  const n = pts.length;
+  if (Math.hypot(x - pts[n - 2], y - pts[n - 1]) < 3) return;
+  pts.push(x, y);
+  ink(page.getContext('2d'), mark, live.drawn, false);
+  live.drawn = pts.length / 2 - 1;
+}
+function lift() {
+  if (!live) return;
+  const { mark, drawn } = live;
+  live = null;
+  const { pts, w } = mark;
+  ink(page.getContext('2d'), mark, drawn);
+  const reaches = pts.some((x, i) => i % 2 === 0 && x > -w && x < W + w && pts[i + 1] > -w && pts[i + 1] < game.h + w);
+  if (reaches) add(mark);
+  else marked();
+}
+function add(mark) {
+  mark.p = pack(mark.pts);
+  now().marks.push(mark);
+  undone = [];
+  marked();
+  keepSoon();
+}
+function undo() {
+  lift();
+  if (!now().marks.length) return;
+  undone.push(now().marks.pop());
+  redraw();
+}
+function redo() {
+  lift();
+  if (!undone.length) return;
+  now().marks.push(undone.pop());
+  redraw();
+}
+function redraw() {
+  render(page, now(), page.width);
+  marked();
+  keepSoon();
+}
+function wipe() {
+  lift();
+  if (!showing(now().marks).length) return;
+  add({ c: WIPE, w: 1, pts: [0, 0] });
+  render(page, now(), page.width);
+  marked();
+}
+
+const within = (v, a, b) => Math.round(Math.min(b, Math.max(a, v)));
+const onPaper = (e) => [
+  within(((e.clientX - sheet.left) * W) / sheet.width, -400, W + 400),
+  within(((e.clientY - sheet.top) * W) / sheet.width, -400, game.h + 400),
+];
+desk.addEventListener('pointerdown', (e) => {
+  if (!Screen.is('drawing') || e.button !== 0) return;
+  if (e.pointerType === 'pen') stylus = true;
+  if (stylus && e.pointerType === 'touch') return;
+  if (live && live.id !== 'keys') return; // one hand at a time
+  lift();
+  tip.on = false;
+  showTip();
+  const r = page.getBoundingClientRect();
+  sheet = { left: r.left, top: r.top, width: r.width };
+  desk.setPointerCapture(e.pointerId);
+  touchDown(...onPaper(e), e.pointerId);
+});
+desk.addEventListener('pointermove', (e) => {
+  if (!live || live.id !== e.pointerId) return;
+  const steps = e.getCoalescedEvents?.() ?? [];
+  for (const step of steps.length ? steps : [e]) moveTo(...onPaper(step));
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  desk.addEventListener(type, (e) => live?.id === e.pointerId && lift());
+}
+
+// The keyboard's pen: arrows move it, Space puts it down and lifts it.
+function showTip() {
+  $('tip').hidden = !tip.on;
+  if (!tip.on) return;
+  const k = sheet.width / W;
+  $('tip').style.transform = `translate(${tip.x * k}px, ${tip.y * k + page.offsetTop}px)`;
+  $('tip').classList.toggle('down', Boolean(live));
+}
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+page.addEventListener('keydown', (e) => {
+  if (!Screen.is('drawing') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const way = ARROWS[e.key];
+  if (way) {
+    const far = e.shiftKey ? 60 : 16;
+    tip.x = within(tip.x + way[0] * far, 0, W);
+    tip.y = within(tip.y + way[1] * far, 0, game.h);
+    if (live?.id === 'keys') moveTo(tip.x, tip.y);
+  } else if (e.key === ' ' || e.key === 'Enter') {
+    if (e.repeat) return;
+    if (live) lift();
+    else touchDown(tip.x, tip.y, 'keys');
+  } else return;
+  e.preventDefault();
+  tip.on = true;
+  showTip();
+});
+page.addEventListener('blur', () => {
+  if (live?.id === 'keys') lift();
+  tip.on = false;
+  showTip();
+});
+addEventListener('keydown', (e) => {
+  if (!Screen.is('drawing') || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (e.ctrlKey || e.metaKey) {
+    if (key === 'z') (e.shiftKey ? redo : undo)();
+    else if (key === 'y') redo();
+    else return;
+    e.preventDefault();
+  } else if (PENS[key - 1]) pick('pen', key - 1);
+  else if (key === 'e') pick('pen', RUBBER);
+  else if (key === '[') pick('size', Math.max(0, size - 1));
+  else if (key === ']') pick('size', Math.min(SIZES.length - 1, size + 1));
+});
+
+// The pens and sizes are radio buttons, and what's picked is what's checked.
+function pick(name, value) {
+  document.querySelector(`input[name="${name}"][value="${value}"]`).checked = true;
+  if (name === 'pen') pen = value;
+  else size = value;
+  $('tip').style.setProperty('--c', pen === RUBBER ? '#fff' : PENS[pen][1]);
+}
+$('pens').innerHTML = [...PENS, ['Eraser', '']].map(([name, colour], i) => `<label style="--c: ${colour}">
+  <input type="radio" name="pen" value="${colour ? i : RUBBER}" aria-label="${name}">
+  <svg viewBox="0 0 40 140" preserveAspectRatio="xMidYMin meet" aria-hidden="true"><use href="#${colour ? 'pen' : 'rubber'}"/></svg></label>`).join('');
+$('doneBtn').insertAdjacentHTML('beforebegin', SIZES.map(([name, , dot], i) => `<label>
+  <input type="radio" name="size" value="${i}" aria-label="${name}"><i style="--d: ${dot}px"></i></label>`).join(''));
+$('kit').addEventListener('change', (e) => {
+  lift();
+  pick(e.target.name, Number(e.target.value));
+});
+
+function sitDown() {
+  const n = game.papers.length;
+  undone = [];
+  stylus = false;
+  tip.on = false;
+  Object.assign(tip, { x: W / 2, y: Math.round(game.h / 4) });
+  $('turn').textContent = game.goal ? `Drawing ${n} of ${game.goal}` : `Drawing ${n}`;
+  $('hint').textContent = n === 1 ? 'Draw anything you like. Take a line or two right off the bottom.'
+    : isLast() ? 'The last one! Carry on from the edge above and finish it off.'
+    : 'Carry on from the edge above. Take a line or two right off the bottom.';
+  $('fold').hidden = isLast();
+  lay();
+  marked();
+  page.focus({ preventScroll: true });
+}
+// Someone new at the table, who starts with the usual pen.
+function newHands() {
+  pick('pen', 0);
+  pick('size', 1);
+  Screen.go('drawing');
+}
+function begin(goal) {
+  game = { v: 1, h: 0, goal, stage: 'drawing', saved: false, papers: [{ marks: [], bare: true }] };
+  newHands();
+}
+
+/* ------------------------------------------------------------------ *
+ *  HANDING IT OVER
+ * ------------------------------------------------------------------ */
+const FOLDING = 420; // ms
+let pace = 1; // tests hurry things along
+
+// Fold the drawing back behind its own edge, which rises to where the last one's was, then close it up.
+function foldOver() {
+  lift();
+  if (!Screen.is('drawing') || !showing(now().marks).length) return;
+  render($('strip'), now(), page.width, game.h - strip(), strip());
+  Screen.go('folding');
+  const at = Screen.seq;
+  const took = still.matches ? 0 : FOLDING * pace;
+  if (took) {
+    const how = { duration: took, easing: 'cubic-bezier(.5, 0, .3, 1)', fill: 'forwards' };
+    const up = page.offsetHeight - $('strip').offsetHeight;
+    // The page's own strip is cut off, so what's left of it shrinks to nothing as the strip rises.
+    const folds = [
+      page.animate([{ transform: 'none' }, { transform: 'scaleY(0)' }], how),
+      $('strip').animate([{ transform: 'none' }, { transform: `translateY(${-up}px)` }], how),
+    ];
+    setTimeout(() => folds.forEach((it) => it.cancel()), took + 60);
+  }
+  setTimeout(() => Screen.seq === at && Screen.go('passing'), took);
+}
+
+function handOver() {
+  const n = game.papers.length;
+  const done = isLast();
+  const { bare } = now();
+  $('packet').classList.toggle('up', done);
+  $('passTitle').textContent = done ? 'All folded up' : 'Pass it on';
+  $('passSays').textContent = done ? 'Get everybody round, then see what you’ve made.'
+    : bare ? `There’s nothing on the bottom edge of drawing ${n}, so the next player won’t have a line to go on.`
+    : `Drawing ${n + 1} is somebody else’s. All they’ll see is the bottom edge of yours.`;
+  $('nextBtn').textContent = `Start drawing ${n + 1}`;
+  $('nextBtn').hidden = done;
+  $('unfoldBtn').textContent = done ? 'Unfold it' : 'That’s everyone. Unfold it';
+  $('unfoldBtn').className = done ? 'big' : 'plain';
+  $('unfoldBtn').hidden = n < 2;
+  $('backBtn').textContent = bare && !done ? `Add a line to drawing ${n}` : `Go back to drawing ${n}`;
+  // One more fold to the packet for each drawing in it.
+  $('layers').innerHTML = Array.from({ length: Math.min(n, 8) }, (_, i) =>
+    `<path fill="${i % 2 ? '#fff' : '#d3dce5'}" d="M${4 + (i % 2) * 5} ${150 + i * 6}H${296 - (i % 2) * 5}V${159 + i * 6}H${4 + (i % 2) * 5}Z"/>`).reverse().join('');
+  if (!still.matches) {
+    $('packet').animate([{ transform: 'translateY(-34px) scale(1.12)' }, { transform: 'translateY(5px)', offset: 0.7 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' });
+  }
+  $('passTitle').focus({ preventScroll: true });
+}
+$('doneBtn').addEventListener('click', foldOver);
+$('nextBtn').addEventListener('click', () => {
+  if (!Screen.is('passing') || isLast()) return;
+  game.papers.push({ marks: [], bare: true });
+  newHands();
+});
+$('backBtn').addEventListener('click', () => Screen.is('passing') && Screen.go('drawing'));
+$('unfoldBtn').addEventListener('click', () => Screen.is('passing') && Screen.go('unfolding'));
+$('undoBtn').addEventListener('click', undo);
+$('redoBtn').addEventListener('click', redo);
+$('wipeBtn').addEventListener('click', wipe);
+
+/* ------------------------------------------------------------------ *
+ *  THE PICTURE
+ * ------------------------------------------------------------------ */
+const OPENS = 620; // ms a fold takes to open
+const RESTS = 1050; // and how long everyone gets to look at it
+const view = $('view');
+const roll = $('roll');
+let folds = []; // a canvas for each drawing
+let close = false; // looking closer, once it's all unfolded
+let picture = null; // the whole thing as a file, being made
+
+// How big the picture is: a drawing at a time while it unfolds or looking closer, else all of it.
+function sizeRoll() {
+  const n = folds.length;
+  const tall = game.h / W;
+  const [wide, high] = [view.clientWidth - 24, view.clientHeight - 24];
+  const one = Math.min(wide, high / tall);
+  const apiece = Screen.is('unfolding') || close;
+  const width = Math.floor(apiece ? one : Math.min(wide, Math.max(110, high / tall / n)));
+  const shown = width * tall * (Screen.is('unfolding') ? 1 : n);
+  roll.style.width = `${width}px`;
+  roll.style.marginBlock = `${Math.max(12, (view.clientHeight - shown) / 2)}px`;
+  roll.classList.toggle('close', close);
+  return width;
+}
+function hang() {
+  close = false;
+  const n = game.papers.length;
+  const wide = Math.min(1400, Math.round(Math.min(view.clientWidth, ((view.clientHeight || 1) * W) / game.h) * pixels()));
+  folds = game.papers.map((it, i) => {
+    const canvas = document.createElement('canvas');
+    paper(render(canvas, it, Math.max(300, wide)), i, n);
+    return canvas;
+  });
+  roll.replaceChildren(...folds, Object.assign(document.createElement('div'), { id: 'shade' }), Object.assign(document.createElement('div'), { id: 'rest' }));
+  sizeRoll();
+}
+function takeDown() {
+  for (const canvas of folds) canvas.width = 0; // phones are slow to give a canvas's memory back otherwise
+  folds = [];
+  picture = null;
+  roll.replaceChildren();
+}
+
+// Open the folds from the top, one at a time, keeping the newest in the middle of the screen.
+function unfold() {
+  hang();
+  const at = Screen.seq;
+  const n = folds.length;
+  const each = OPENS + RESTS;
+  let t = -300;
+  let last = 0;
+  const frame = (ms) => {
+    if (Screen.seq !== at) return;
+    t += Math.min(50, last ? ms - last : 0) / pace; // never far at once, so a hidden tab misses nothing
+    last = ms;
+    if (t >= n * each) {
+      Screen.go('whole');
+      return;
+    }
+    const i = Math.max(0, Math.floor(t / each));
+    const along = still.matches ? Number(t >= 0) : Math.min(1, Math.max(0, (t - i * each) / OPENS));
+    const open = 1 - (1 - along) ** 3;
+    const high = roll.offsetHeight / n;
+    folds.forEach((canvas, k) => {
+      const to = k < i ? 'none' : `scaleY(${k > i ? 0 : open.toFixed(4)})`;
+      if (canvas.style.transform !== to) canvas.style.transform = to;
+    });
+    $('shade').style.cssText = `height: ${high}px; opacity: ${((1 - open) * 0.4).toFixed(3)}; transform: translateY(${high * i}px) scaleY(${open.toFixed(4)})`;
+    $('rest').style.transform = `translateY(${high * (i + open)}px)`;
+    $('rest').hidden = i === n - 1 && open === 1;
+    view.scrollTop = high * (still.matches ? i : Math.max(0, i - 1 + open));
+    requestAnimationFrame(frame);
+  };
+  folds.forEach((canvas) => { canvas.style.transform = 'scaleY(0)'; });
+  view.scrollTop = 0;
+  requestAnimationFrame(frame);
+}
+
+// Change the picture's size with it seeming to grow or shrink from where it was. `spot` is what to keep in the middle, as
+// how far down it.
+function resize(to, spot = 0.5) {
+  const from = roll.getBoundingClientRect();
+  close = to;
+  sizeRoll();
+  view.scrollTop = roll.offsetTop - view.offsetTop + roll.offsetHeight * spot - view.clientHeight / 2;
+  if (still.matches) return;
+  const r = roll.getBoundingClientRect();
+  roll.animate(
+    [{ transform: `translate(${from.left - r.left}px, ${from.top - r.top}px) scale(${from.width / r.width})` }, { transform: 'none' }],
+    { duration: 560 * pace, easing: 'cubic-bezier(.4, 0, .15, 1)' },
+  );
+}
+
+function seeItAll(from) {
+  const n = game.papers.length;
+  if (from === 'unfolding') {
+    folds.forEach((canvas) => { canvas.style.transform = ''; });
+    resize(false);
+  } else hang();
+  roll.setAttribute('aria-label', `The whole picture, in ${n} drawings. Press to look closer, or at all of it.`);
+  $('says').textContent = `Unfolded: one picture in ${n} drawings.`;
+  $('saveBtn').textContent = game.saved ? 'Save again' : 'Save';
+  // Made once the picture has come to rest, and before it's asked for: phones only offer to save straight after a tap.
+  const at = Screen.seq;
+  picture = new Promise((rested) => setTimeout(rested, 600 * pace)).then(() => (Screen.seq === at ? develop() : null));
+  $('saveBtn').focus({ preventScroll: true });
+}
+
+// The whole picture as a file, as sharp as a phone's largest canvas allows.
+function develop() {
+  const n = game.papers.length;
+  const tall = game.h * n;
+  const k = Math.min(1.6, Math.sqrt(16e6 / (W * tall)), 16000 / tall);
+  const width = Math.round(W * k);
+  const high = Math.round(game.h * k);
+  const whole = document.createElement('canvas');
+  whole.width = width;
+  whole.height = high * n;
+  const ctx = whole.getContext('2d');
+  const one = document.createElement('canvas');
+  game.papers.forEach((it, i) => {
+    paper(render(one, it, width), i, n);
+    ctx.drawImage(one, 0, high * i);
+  });
+  return new Promise((done) => whole.toBlob(done, 'image/png'));
+}
+async function save() {
+  if (!Screen.is('whole')) return;
+  const at = Screen.seq;
+  const blob = await picture;
+  if (Screen.seq !== at) return;
+  if (!blob) {
+    $('says').textContent = $('saveBtn').textContent = 'It can’t be saved';
+    return;
+  }
+  const d = new Date();
+  const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((v) => String(v).padStart(2, '0')).join('-');
+  const file = new File([blob], `folderol-${day}.png`, { type: 'image/png' });
+  let handed = false;
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      handed = true;
+    } catch (e) {
+      if (e.name === 'AbortError') return; // they changed their mind
+    }
+  }
+  if (!handed) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+  if (Screen.seq !== at) return;
+  game.saved = true;
+  keep();
+  $('saveBtn').textContent = 'Save again';
+}
+$('saveBtn').addEventListener('click', save);
+$('againBtn').addEventListener('click', () => Screen.is('whole') && Screen.go('unfolding'));
+$('newBtn').addEventListener('click', () => Screen.is('whole') && Screen.go('menu'));
+view.addEventListener('click', (e) => {
+  if (Screen.is('unfolding')) Screen.go('whole'); // seen enough
+  else if (Screen.is('whole') && roll.contains(e.target)) {
+    const r = roll.getBoundingClientRect();
+    resize(!close, (e.clientY - r.top) / r.height);
+  }
+});
+roll.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  if (Screen.is('unfolding')) Screen.go('whole');
+  else if (Screen.is('whole')) resize(!close, close ? 0.5 : 0);
+});
+
+/* ------------------------------------------------------------------ *
+ *  THE MENU
+ * ------------------------------------------------------------------ */
+// A creature to put together: press a part for another, and one changes by itself now and then.
+const PARTS = [
+  ['h', 'Head', ['a toucan', 'a robot', 'a cat']],
+  ['b', 'Body', ['a jumper and an ice cream', 'an octopus', 'a waistcoat and wings']],
+  ['l', 'Legs', ['roller skates', 'a mermaid’s tail', 'a unicycle']],
+];
+const toy = [0, 1, 2];
+$('toy').innerHTML = PARTS.map(() => '<button type="button"><svg viewBox="0 0 600 300" aria-hidden="true"><use/></svg></button>').join('');
+const flaps = [...$('toy').children];
+function dress(i) {
+  const [letter, part, kinds] = PARTS[i];
+  flaps[i].querySelector('use').setAttribute('href', `#${letter}${toy[i]}`);
+  flaps[i].setAttribute('aria-label', `${part}: ${kinds[toy[i]]}. Press for another.`);
+}
+function flip(i, by = 1) {
+  toy[i] = (toy[i] + by) % 3;
+  if (still.matches) {
+    dress(i);
+    return;
+  }
+  const el = flaps[i].firstChild;
+  el.animate([{ transform: 'none' }, { transform: 'scaleY(0)' }], { duration: 130, easing: 'ease-in' }).onfinish = () => {
+    dress(i);
+    el.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 190, easing: 'ease-out' });
+  };
+}
+flaps.forEach((el, i) => {
+  dress(i);
+  el.addEventListener('click', () => flip(i));
+});
+let turnOf = 0;
+setInterval(() => {
+  if (!Screen.is('menu') || document.hidden || still.matches || $('ask').open || DEBUG) return;
+  flip(turnOf, 1 + Math.floor(Math.random() * 2));
+  turnOf = (turnOf + 1) % 3;
+}, 2600);
+
+const goal = () => Number(document.querySelector('input[name="goal"]:checked').value);
+function openMenu() {
+  const unfinished = game && game.stage !== 'whole';
+  const n = game?.papers.length;
+  $('keptBtn').hidden = !game;
+  $('keptBtn').className = unfinished ? 'big' : 'plain';
+  $('startBtn').className = unfinished ? 'plain' : 'big';
+  $('startBtn').textContent = unfinished ? 'Start a new one' : 'Start drawing';
+  if (game) $('keptBtn').textContent = unfinished ? `Carry on to drawing ${n + 1}` : 'Last picture';
+  if (unfinished && game.stage === 'drawing') $('keptBtn').textContent = `Carry on, drawing ${n}`;
+}
+$('start').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!Screen.is('menu')) return;
+  if (!game || (game.stage === 'whole' && game.saved)) {
+    begin(goal());
+    return;
+  }
+  const n = game.papers.length;
+  const whole = game.stage === 'whole';
+  $('askTitle').textContent = whole ? 'Throw away the last picture?' : 'Throw away the one you’ve started?';
+  $('askSays').textContent = whole ? 'It hasn’t been saved.' : n === 1 ? 'It has one drawing in it.' : `It has ${n} drawings in it.`;
+  $('ask').showModal();
+});
+$('keepBtn').addEventListener('click', () => $('ask').close());
+$('scrapBtn').addEventListener('click', () => {
+  $('ask').close();
+  if (Screen.is('menu')) begin(goal());
+});
+$('keptBtn').addEventListener('click', () => {
+  if (Screen.is('menu') && game) Screen.go(game.stage);
+});
+$('goals').addEventListener('change', () => {
+  try { localStorage.setItem('folderol:goal', goal()); } catch { /* it'll ask again */ }
+});
+$('homeBtn').addEventListener('click', () => {
+  if (!Screen.is('drawing', 'passing')) return;
+  lift();
+  Screen.go('menu');
+});
+
+const SCENES = { menu: 'menu', drawing: 'table', folding: 'table', passing: 'pass', unfolding: 'show', whole: 'show' };
+const Screen = machine('screen', {
+  menu: ['drawing', 'passing', 'whole'],
+  drawing: ['folding', 'menu'],
+  folding: ['passing'],
+  passing: ['drawing', 'unfolding', 'menu'],
+  unfolding: ['whole'],
+  whole: ['unfolding', 'menu'],
+}, 'menu', {
+  onMove(to, from) {
+    for (const id of new Set(Object.values(SCENES))) $(id).hidden = id !== SCENES[to];
+    $('homeBtn').hidden = !['drawing', 'passing'].includes(to);
+    if (SCENES[from] === 'show' && SCENES[to] !== 'show') takeDown();
+    if (to === 'menu') openMenu();
+    if (to === 'drawing') {
+      game.h ||= shape();
+      game.stage = 'drawing';
+      sitDown();
+    }
+    if (to === 'passing') {
+      game.stage = 'passing';
+      handOver();
+    }
+    if (to === 'unfolding') {
+      game.stage = 'whole';
+      unfold();
+    }
+    if (to === 'whole') seeItAll(from);
+    keep();
+  },
+});
+
+addEventListener('resize', () => {
+  if (Screen.is('drawing')) {
+    lift();
+    lay();
+  } else if (Screen.is('unfolding', 'whole')) sizeRoll();
+});
+addEventListener('pagehide', keep);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (Screen.is('drawing')) lift();
+  keep();
+});
+
+try {
+  const usual = document.querySelector(`input[name="goal"][value="${Number(localStorage.getItem('folderol:goal'))}"]`);
+  if (usual) usual.checked = true;
+} catch { /* no storage: the usual start */ }
+pick('pen', 0);
+pick('size', 1);
+game = revive();
+openMenu();
+
+if (DEBUG) {
+  window.__folderol = {
+    state: () => ({
+      screen: Screen.state,
+      close,
+      game: game && { ...game, papers: game.papers.map(({ marks, bare }) => ({ bare, marks: marks.map(({ c, w, pts }) => ({ c, w, points: pts.length / 2 })) })) },
+    }),
+    // the colour at a place on a canvas, as how far across and down it: 'page', 'peek' or a fold's number
+    at(what, x, y) {
+      const canvas = typeof what === 'number' ? folds[what] : $(what);
+      return [...canvas.getContext('2d').getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data];
+    },
+    pace(by) { pace = by; },
+    pack,
+    unpack,
+  };
+}
+})();
+</script>
+</body>
+</html>

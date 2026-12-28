@@ -486,7 +486,7 @@ def test_the_controls_fit_and_leave_the_nest_in_view(page: Page, site_url, size)
     start(page, site_url)
     page.evaluate("Promise.all(document.getAnimations().map((a) => a.finished))")
     page.evaluate("__underfoot.look({})")
-    for b in page.locator("#hands button, #events button, #switches button").all():
+    for b in page.locator("#hands button, #events button, #switches button:visible, #be").all():
         box = b.bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= width
         assert box["y"] >= 0 and box["y"] + box["height"] <= height
@@ -497,6 +497,539 @@ def test_the_controls_fit_and_leave_the_nest_in_view(page: Page, site_url, size)
     door, queen = ground(page, -2, -1.5), face(page, 1.5, -9.9)
     for at in (door, queen):
         assert page.evaluate("({ x, y }) => document.elementFromPoint(x, y)?.id", at) == "view"
+
+
+# ---- being an ant ----
+
+
+def be(page: Page, mode: str) -> dict:
+    """Become an ant in this mode, once the view has got there."""
+    page.evaluate("mode => __underfoot.be(mode)", mode)
+    you = step(page, 1.5)["you"]
+    assert you["mode"] == mode and you["inside"] == 1
+    return you
+
+
+def follow(page: Page, true: str, most: float) -> dict:
+    """Play as whoever goes where she's pointed and presses the button when it has something to do, until this is true."""
+    return page.evaluate(
+        """([test, most]) => {
+          const is = new Function('s', `return ${test}`);
+          let s = __underfoot.state();
+          for (let t = 0; t < most && !is(s); t += 2) {
+            s = __underfoot.follow(2);
+            if (s.being === 'gone') document.querySelector('#another').click(); // she died, so on with another
+          }
+          if (!is(s)) throw new Error(`not in ${most} seconds: ${test} ${JSON.stringify(s)}`);
+          return s;
+        }""",
+        [true, most],
+    )
+
+
+def test_an_ant_is_chosen_and_left_again(page: Page, site_url, errors):
+    page.set_viewport_size(PHONE)
+    start(page, site_url)
+    page.click("#be")
+    expect(html(page)).to_have_attribute("data-you", "choosing")
+    expect(page.locator("#modes button")).to_have_count(5)
+    expect(page.locator("#modes button").first).to_be_focused()
+    page.click("#notNow")
+    expect(html(page)).to_have_attribute("data-you", "out")
+    expect(page.locator("#be")).to_be_focused()
+
+    page.click("#be")
+    page.click("#modes [data-mode=nurse]")
+    expect(html(page)).to_have_attribute("data-you", "walking")
+    you = step(page, 1.5)["you"]
+    assert you["mode"] == "nurse" and you["inside"] == 1
+    expect(page.locator("#youMode")).to_have_text("Nurse")
+    expect(page.locator("#youSay")).not_to_be_empty()
+    expect(page.locator("#choose")).to_be_hidden()
+    expect(page.locator("#name")).to_be_hidden()
+    expect(page.locator("#panel")).not_to_be_in_viewport()
+
+    page.click("#leave")
+    expect(html(page)).to_have_attribute("data-you", "out")
+    expect(page.locator("#being")).to_be_hidden()
+    expect(page.locator("#card")).to_be_visible()  # it's still followed, from outside
+    assert state(page)["you"] is None
+    assert state(page)["eye"]["ant"] == you["id"]
+    assert errors == []
+
+
+def test_the_ant_being_followed_glows(page: Page, site_url, errors):
+    start(page, site_url)
+    page.focus("#view")
+    page.keyboard.press("Space")
+    step(page, 1)
+
+    def gold() -> float:
+        """How much more red than blue there is, on her and close round her."""
+        return page.evaluate(
+            """() => {
+              const u = __underfoot;
+              const { x, y } = u.where(window.followed);
+              let sum = 0;
+              for (let dx = -12; dx <= 12; dx += 6) for (let dy = -12; dy <= 12; dy += 6) {
+                const [r, , b] = u.colour(x + dx, y + dy);
+                sum += r - b;
+              }
+              return sum / 25;
+            }"""
+        )
+
+    page.evaluate("id => { window.followed = id; }", state(page)["eye"]["ant"])
+    glowing = gold()
+    page.keyboard.press("Escape")
+    assert state(page)["eye"]["ant"] is None
+    assert glowing > gold() + 8
+    assert errors == []
+
+
+def test_the_ant_being_followed_can_be_the_one(page: Page, site_url):
+    start(page, site_url)
+    expect(page.locator("#be")).to_have_text("Be an ant")
+    page.focus("#view")
+    page.keyboard.press("Space")
+    expect(page.locator("#be")).to_have_text("Be this ant")
+    followed = state(page)["eye"]["ant"]
+    page.click("#be")
+    expect(html(page)).to_have_attribute("data-you", "walking")
+    assert state(page)["you"]["id"] == followed
+
+
+def test_each_mode_is_the_right_kind_of_ant(page: Page, site_url, errors):
+    start(page, site_url)
+    kinds = {a["id"]: a for a in ants(page)}
+    ids = {}
+    for mode in ("forager", "digger", "nurse", "guard", "queen"):
+        you = be(page, mode)
+        ant = kinds[you["id"]]
+        assert ant["queen"] == (mode == "queen") and ant["major"] == (mode == "guard")
+        assert not ant["side"]
+        ids[mode] = you["id"]
+        expect(page.locator(f"#roles [data-mode={mode}]")).to_have_attribute("aria-pressed", "true")
+    # any worker can do any worker's job, so changing between those keeps the same ant
+    assert be(page, "digger")["id"] == be(page, "nurse")["id"] == be(page, "forager")["id"]
+    assert ids["forager"] == ids["digger"] == ids["nurse"]
+    assert errors == []
+
+
+@pytest.mark.parametrize(
+    ("mode", "done", "most"),
+    [
+        ("forager", "s.did.forager >= 2", 240),
+        ("digger", "s.did.digger >= 2", 240),
+        ("nurse", "s.did.nurse >= 2", 240),
+        ("queen", "s.did.queen >= 2", 120),
+    ],
+)
+def test_following_the_trail_gets_each_job_done(page: Page, site_url, errors, mode, done, most):
+    start(page, site_url)
+    be(page, mode)
+    follow(page, done, most)
+    page.evaluate("__underfoot.step(0)")
+    expect(page.locator("#youDid")).not_to_be_empty()
+    assert errors == []
+
+
+@pytest.mark.parametrize("event", ["raid", "spider", "ladybug"])
+def test_a_guard_sees_trouble_off(page: Page, site_url, errors, event):
+    start(page, site_url)
+    page.click(f"#events [data-event={event}]")
+    be(page, "guard")
+    page.evaluate(
+        """([event, most]) => {
+          let s = __underfoot.state();
+          for (let t = 0; t < most && !s.did.guard; t++) {
+            s = __underfoot.follow(1, s.ladybug === 'away' ? ['Say hello', 'Climb up'] : ['Say hello']);
+            if (s.being === 'gone') document.querySelector('#another').click();
+            // the others may see to one before she gets there
+            if (s.raid === 'none' && s.spider === 'away' && s.ladybug === 'away')
+              document.querySelector(`#events [data-event=${event}]`).click();
+          }
+          if (!s.did.guard) throw new Error(JSON.stringify(s));
+        }""",
+        [event, 240],
+    )
+    assert errors == []
+
+
+def test_a_grub_is_hauled_home_with_help(page: Page, site_url, errors):
+    start(page, site_url)
+    page.evaluate("__underfoot.hands.put('grub', 0, -5)")
+    be(page, "forager")
+    page.evaluate(
+        """most => {
+          let s = __underfoot.state();
+          const there = () => s.food.find((f) => f.kind === 'grub' && !f.cut);
+          for (let t = 0; t < most && there(); t++) s = s.you.task === 'haul' ? __underfoot.step(1) : __underfoot.follow(1);
+          if (there()) throw new Error(JSON.stringify(s));
+        }""",
+        200,
+    )
+    assert errors == []
+
+
+def test_digging_where_you_like_opens_the_nest(page: Page, site_url):
+    start(page, site_url)
+    be(page, "digger")
+    had = state(page)
+    # down in the larder, up against its floor
+    larder = next(c for c in had["chambers"] if c["kind"] == "larder")
+    now = page.evaluate(
+        """({ x, y }) => {
+          const { ant } = __underfoot.you;
+          Object.assign(ant, { place: 'nest', x, y, a: -Math.PI / 2, carry: null });
+          __underfoot.you.go = 1;
+          let s = __underfoot.step(2);
+          __underfoot.you.go = 0;
+          if (s.you.act !== 'Dig') throw new Error(JSON.stringify(s.you));
+          __underfoot.you.press();
+          return __underfoot.step(1.2);
+        }""",
+        larder,
+    )
+    assert now["you"]["carry"] == "soil"
+    assert now["open"] > had["open"]
+
+
+def test_the_trail_never_leaves_her_stuck(page: Page, site_url, errors):
+    """From all over a nest that's grown: out with a load of soil, and to somewhere to dig without one."""
+    start(page, site_url)
+    step(page, 420)  # a new nest has hardly any corners
+    be(page, "digger")
+    tried, stuck = page.evaluate(
+        """() => {
+          const u = __underfoot;
+          const { you } = u;
+          const all = ['Say hello', 'Climb up', 'Dig', 'Eat', 'Pick it up', 'Tip it out'];
+          const spots = [];
+          for (let x = -14; x < 14; x += 0.6) for (let y = -17; y < -2; y += 0.6) if (u.room(x, y) > 0.26) spots.push([x, y]);
+          const stuck = [];
+          let tried = 0;
+          for (const [x, y] of spots.filter((_, i) => i % Math.ceil(spots.length / 40) === 0)) {
+            for (const carry of [{ kind: 'soil', colour: '#80573a', r: 0.15 }, null]) {
+              const { ant } = you;
+              Object.assign(ant, { place: 'nest', x, y, a: x * 7, v: 0, hp: ant.whole, crop: 1, carry });
+              let there = false;
+              for (let t = 0; t < 48 && !there; t += 4) {
+                const s = u.follow(4, all);
+                there = carry ? s.you.place === 'top' : s.you.act === 'Dig' || !you.plan.to || !!you.plan.to.at;
+              }
+              tried++;
+              if (!there) stuck.push([carry ? 'out' : 'in', x, y, ant.x, ant.y, you.plan.say]);
+            }
+          }
+          return [tried, stuck];
+        }"""
+    )
+    assert tried > 40
+    assert stuck == []
+    assert errors == []
+
+
+def test_the_trail_leads_right_up_to_what_shes_after(page: Page, site_url, errors):
+    """A step or two from a larva it led off to one side, and she went round and round."""
+    start(page, site_url)
+    step(page, 120)
+    be(page, "nurse")
+    tried, astray = page.evaluate(
+        """() => {
+          const { you } = __underfoot;
+          const { ant } = you;
+          const astray = [];
+          let tried = 0;
+          const nursery = __underfoot.state().chambers.find((c) => c.kind === 'nursery');
+          const at = [nursery.x, nursery.y];
+          for (let k = 0; k < 24; k++) {
+            const turn = (k / 24) * Math.PI * 2;
+            const [x, y] = [at[0] + 1.2 * Math.cos(turn), at[1] + 1.2 * Math.sin(turn)];
+            if (__underfoot.room(x, y) < 0.3) continue;
+            Object.assign(ant, { place: 'nest', x, y, a: turn + Math.PI });
+            you.plan = { say: '', to: { way: you.plan.to?.way ?? null, at }, act: null };
+            tried++;
+            const [first] = you.path(4);
+            if (Math.hypot(first[0] - at[0], first[1] - at[1]) > 1) astray.push([x, y, ...first]);
+          }
+          return [tried, astray];
+        }"""
+    )
+    assert tried > 5
+    assert astray == []
+    assert errors == []
+
+
+def test_the_keyboard_walks_turns_acts_and_leaves(page: Page, site_url, errors):
+    start(page, site_url)
+    page.click("#be")
+    page.click("#modes [data-mode=queen]")
+    was = step(page, 1.5)["you"]
+    page.keyboard.down("d")
+    turned = step(page, 0.4)["you"]
+    page.keyboard.up("d")
+    assert turned["at"][2] < was["at"][2] - 0.5  # to the right, which is clockwise on the cut face
+    page.keyboard.down("ArrowUp")
+    walked = step(page, 0.7)["you"]
+    page.keyboard.up("ArrowUp")
+    assert math.dist(walked["at"][:2], turned["at"][:2]) > 0.1
+    brood = step(page, 0.5)["did"]["queen"]
+    page.keyboard.press("Space")
+    assert step(page, 2.2)["did"]["queen"] == brood + 1
+    page.keyboard.press("1")
+    assert step(page, 0.1)["you"]["mode"] == "forager"
+    page.keyboard.press("Escape")
+    expect(html(page)).to_have_attribute("data-you", "out")
+    assert errors == []
+
+
+def test_the_stick_walks_and_a_drag_turns(browser, site_url):
+    context = browser.new_context(viewport=PHONE, has_touch=True, is_mobile=True, service_workers="block")
+    page = context.new_page()
+    start(page, site_url)
+    page.locator("#be").tap()
+    page.locator("#modes [data-mode=forager]").tap()
+    was = step(page, 1.5)["you"]
+    touch = context.new_cdp_session(page)
+    stick = page.locator("#stick").bounding_box()
+    x, y = stick["x"] + stick["width"] / 2, stick["y"] + stick["height"] / 2
+
+    def fingers(kind: str, *points: tuple[float, float, int]) -> None:
+        touch.send(
+            "Input.dispatchTouchEvent",
+            {"type": kind, "touchPoints": [{"x": px, "y": py, "id": i} for px, py, i in points]},
+        )
+
+    fingers("touchStart", (x, y, 1))
+    fingers("touchMove", (x, y - 50, 1))
+    walked = step(page, 0.6)["you"]
+    assert walked["at"][:2] != was["at"][:2] or walked["place"] != was["place"]
+    # another finger looks round while the first goes on walking
+    fingers("touchStart", (x, y - 50, 1), (200, 330, 2))
+    fingers("touchMove", (x, y - 50, 1), (260, 330, 2))
+    fingers("touchMove", (x, y - 50, 1), (300, 330, 2))
+    expect(html(page)).to_have_attribute("data-hand", "looking")
+    assert page.evaluate("__underfoot.you.go") > 0.9
+    fingers("touchEnd")
+    assert page.evaluate("[__underfoot.you.go, __underfoot.you.turn]") == [0, 0]
+    expect(html(page)).to_have_attribute("data-hand", "idle")
+    context.close()
+
+
+def test_riding_along_she_gets_on_with_it(page: Page, site_url, errors):
+    start(page, site_url)
+    you = be(page, "forager")
+    page.click("#ride")
+    expect(html(page)).to_have_attribute("data-you", "riding")
+    expect(page.locator("#ride")).to_have_attribute("aria-pressed", "true")
+    rode = step(page, 20)
+    assert rode["you"]["id"] == you["id"] and not rode["you"]["led"]
+    assert rode["you"]["at"] != you["at"], "she never moved"
+    page.keyboard.down("w")  # taking the legs back
+    expect(html(page)).to_have_attribute("data-you", "walking")
+    page.keyboard.up("w")
+    assert state(page)["you"]["led"]
+    assert errors == []
+
+
+def test_the_view_through_her_eyes_is_steady(page: Page, site_url, errors):
+    """She twitches as she finds her way, and the ground is all bumps. The view mustn't."""
+    start(page, site_url)
+    step(page, 60)
+    be(page, "digger")
+
+    def shake(frames: list[dict]) -> tuple[float, float]:
+        """How far the view is from its own quarter-second average, in degrees, and the most it turns in one frame."""
+        off, most = [], 0.0
+        for i in range(7, len(frames) - 7):
+            near = frames[i - 7 : i + 8]
+            if any(f["tipping"] or f["place"] != near[0]["place"] for f in near):
+                continue  # through a doorway the whole view tips over
+            mean = [sum(f["ahead"][d] for f in near) / 15 for d in range(3)]
+            off.append(math.dist(frames[i]["ahead"], mean) ** 2)
+            most = max(most, math.dist(frames[i]["ahead"], frames[i - 1]["ahead"]))
+        assert len(off) > 100
+        return math.degrees((sum(off) / len(off)) ** 0.5), math.degrees(most)
+
+    page.evaluate("__underfoot.you.go = 1")
+    walking, _ = shake(page.evaluate("__underfoot.glide(5)"))
+    assert walking < 0.4
+    page.evaluate("__underfoot.you.go = 0")
+    page.click("#ride")
+    page.evaluate("__underfoot.glide(1) && 0")
+    riding, most = shake(page.evaluate("__underfoot.glide(20)"))
+    assert riding < 1.5  # it was over 4
+    assert most < 4  # and 7
+    assert errors == []
+
+
+# What's drawn where her load is, at nine points of it. It used to sink into whatever soil was in front of her.
+IN_HER_JAWS = """load => {
+  const u = __underfoot;
+  u.you.ant.carry = load;
+  u.step(0.5);
+  const { x, y } = u.state().you.holds ?? { x: innerWidth / 2, y: innerHeight * 0.63 };
+  const seen = [];
+  for (const dx of [-24, 0, 24]) for (const dy of [-24, 0, 24]) seen.push(u.colour(x + dx, y + dy));
+  return seen;
+}"""
+
+
+@pytest.mark.parametrize("place", ["top", "nest"])
+def test_what_she_carries_is_clear_of_the_ground(page: Page, site_url, errors, place):
+    page.set_viewport_size(PHONE)
+    start(page, site_url)
+    step(page, 5)
+    be(page, "digger")
+    if place == "top":
+        page.evaluate("__underfoot.you.ant.hop('top', -9, -6, -2)")
+    step(page, 1)
+    seen = page.evaluate(IN_HER_JAWS, {"kind": "food", "colour": "#d8232f"})
+    red = [r > 2.2 * g for r, g, _ in seen]
+    assert sum(red) >= 7, f"there's something in front of the strawberry: {seen}"  # there's a glint on it, too
+    assert errors == []
+
+
+def test_her_jaws_close_on_what_she_carries(page: Page, site_url, errors):
+    start(page, site_url)
+    be(page, "forager")
+
+    def gape(load: dict | None) -> float:
+        page.evaluate("load => { __underfoot.you.ant.carry = load; }", load)
+        frames = [f["gape"] for f in page.evaluate("__underfoot.glide(2)")][60:]
+        assert max(frames) - min(frames) < 0.01, "they don't hold still on it"
+        return frames[-1]
+
+    seed, crumb, soil = (
+        gape(load)
+        for load in (
+            {"kind": "food", "colour": "#b98a4c"},
+            {"kind": "food", "colour": "#d99a4e"},
+            {"kind": "soil", "colour": "#80573a", "r": 0.18},
+        )
+    )
+    assert 0 < seed < crumb < soil < 0.4  # as wide as it is, and no wider
+    assert errors == []
+
+
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+def test_her_jaws_open_and_shut_by_themselves(page: Page, site_url, errors, motion):
+    page.emulate_media(reduced_motion=motion)
+    start(page, site_url)
+    be(page, "forager")
+    page.evaluate("__underfoot.you.ant.meet = 99")  # nobody stops her for a word, or a bite to eat
+    frames = [f["gape"] for f in page.evaluate("__underfoot.glide(12)")][60:]
+    wide = max(frames) - min(frames)
+    if motion == "reduce":
+        assert wide < 0.01
+    else:
+        assert wide > 0.15
+        page.click("#ride")
+        frames = [f["gape"] for f in page.evaluate("__underfoot.glide(12)")]
+        assert max(frames) - min(frames) > 0.15
+    assert errors == []
+
+
+def test_dying_says_how_and_offers_another(page: Page, site_url, errors):
+    start(page, site_url)
+    first = be(page, "forager")
+    page.evaluate("Object.assign(__underfoot.you.ant, { crop: 0, hp: 0 })")
+    step(page, 0.5)
+    expect(html(page)).to_have_attribute("data-you", "gone")
+    expect(page.locator("#goneText")).to_have_text("You ran out of food")
+    expect(page.locator("#being")).to_be_hidden()
+    page.click("#another")
+    expect(html(page)).to_have_attribute("data-you", "walking")
+    assert state(page)["you"]["id"] != first["id"]
+    page.evaluate("__underfoot.you.ant.hp = 0")
+    step(page, 0.5)
+    page.keyboard.press("Escape")
+    expect(html(page)).to_have_attribute("data-you", "out")
+    expect(page.locator("#panel")).to_be_in_viewport()
+    assert errors == []
+
+
+def test_what_she_carries_isnt_lost_when_shes_left(page: Page, site_url, errors):
+    start(page, site_url)
+    be(page, "nurse")
+    follow(page, "s.you.carry === 'brood' || s.you.carry === 'meal'", 200)
+    had = state(page)
+    page.click("#leave")
+    after = step(page, 60)
+    carrier = next((a for a in ants(page) if a["id"] == had["you"]["id"]), None)
+    assert carrier is None or carrier["task"] != "self", "nobody's telling her what to do"
+    assert after["brood"] > 0
+    assert errors == []
+
+
+@pytest.mark.parametrize(
+    "size", [(375, 600), (375, 740), (667, 340), (820, 1180), (1000, 600), (1280, 800)], ids=lambda s: f"{s[0]}x{s[1]}"
+)
+def test_an_ants_controls_fit_without_overlapping(page: Page, site_url, size):
+    width, height = size
+    page.set_viewport_size({"width": width, "height": height})
+    start(page, site_url)
+    page.click("#be")
+    box = page.locator("#choose").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= width and box["y"] >= 0 and box["y"] + box["height"] <= height
+    page.click("#modes [data-mode=guard]")
+    step(page, 1.5)
+    page.evaluate("Promise.all(document.getAnimations().map((a) => a.finished))")
+    parts = {}
+    for name in ("#badge", "#you", "#stick", "#act", "#ride", "#roles", "#legend", "#switches"):
+        box = page.locator(name).bounding_box()
+        if box is None:
+            assert name == "#legend"  # only where there's a keyboard's worth of room
+            continue
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width, name
+        assert box["y"] >= 0 and box["y"] + box["height"] <= height, name
+        parts[name] = box
+    for a, one in parts.items():
+        for b, two in parts.items():
+            apart = (
+                one["x"] + one["width"] <= two["x"]
+                or two["x"] + two["width"] <= one["x"]
+                or one["y"] + one["height"] <= two["y"]
+                or two["y"] + two["height"] <= one["y"]
+            )
+            assert a == b or apart, f"{a} is over {b}"
+    for b in page.locator("#roles button, #act, #ride, #leave").all():
+        box = b.bounding_box()
+        assert min(box["width"], box["height"]) >= 44
+    for b in page.locator("#roles span").all():
+        assert b.evaluate("e => e.scrollWidth <= e.parentElement.clientWidth"), "the name doesn't fit"
+
+
+def test_an_ants_view_is_drawn_in_every_place(page: Page, site_url, errors):
+    start(page, site_url)
+    be(page, "forager")
+    page.evaluate(
+        """() => {
+          const { ant } = __underfoot.you;
+          ant.hop('top', 0, -4, -Math.PI / 2);
+        }"""
+    )
+    top = step(page, 1)["you"]
+    assert top["place"] == "top" and not top["lid"]
+    sky = page.evaluate("__underfoot.colour(innerWidth / 2, innerHeight * 0.12)")
+    assert sky[2] > 90, f"no sky: {sky}"
+    page.evaluate("__underfoot.you.ant.hop('stem', 0.4, 1, Math.PI / 2)")
+    assert step(page, 1)["you"]["place"] == "stem"
+    be(page, "queen")
+    assert step(page, 0.5)["you"]["lid"], "the galleries have no roof"
+    dark = page.evaluate("__underfoot.colour(innerWidth / 2, innerHeight * 0.12)")
+    assert sum(dark) < sum(sky) * 0.6, f"it's as bright as day down there: {dark}"
+    assert errors == []
+
+
+def test_being_an_ant_writes_only_what_changed(page: Page, site_url):
+    page.set_viewport_size(PHONE)
+    start(page, site_url, at="")
+    page.click("#be")
+    page.click("#modes [data-mode=forager]")
+    page.keyboard.down("w")
+    assert repeated_no_op_writes(page) == {}
 
 
 def test_without_webgl_2_a_card_says_so_and_takes_the_feedback_link(page: Page, site_url, errors):
@@ -511,6 +1044,134 @@ def test_without_webgl_2_a_card_says_so_and_takes_the_feedback_link(page: Page, 
     expect(page.locator("#oops")).to_contain_text("WebGL 2")
     expect(page.locator("#oops [data-feedback]")).to_be_visible()
     expect(page.locator("#panel")).to_be_hidden()
+    assert errors == []
+
+
+def test_ants_keep_out_of_one_another(page: Page, site_url, errors):
+    """They step aside or climb over. Going straight through, about two in three were inside somebody else at any time."""
+    start(page, site_url)
+    inside, seen = page.evaluate(
+        """() => {
+          const u = __underfoot;
+          u.step(300); // until there are enough of them to get in each other's way
+          // the round parts of an ant: how far along her, how high and how big, for one that's 1 long
+          const PARTS = [[0.335, 0.17, 0.105], [0.08, 0.17, 0.065], [-0.25, 0.175, 0.12], [-0.41, 0.175, 0.11]];
+          let [inside, seen] = [0, 0];
+          for (let n = 0; n < 40; n++) {
+            u.step(1);
+            const all = u.ants().filter((a) => !a.queen);
+            const parts = all.map((a) => PARTS.map(([x, y, r]) => [...a.p.map((p, d) => p + (a.f[d] * x + a.u[d] * y) * a.size), r * a.size]));
+            const clash = (a, b) => a.some((p) => b.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.75 * (p[3] + q[3])));
+            for (const [i, a] of parts.entries()) if (parts.some((b, j) => i !== j && clash(a, b))) inside++;
+            seen += all.length;
+          }
+          return [inside, seen];
+        }"""
+    )
+    assert seen > 40 * 50
+    assert inside / seen < 0.12
+    assert errors == []
+
+
+def test_a_slow_screen_still_gets_a_picture_into_the_replay(page: Page, site_url, errors):
+    """One is due every two seconds. Counted in game time, which slow frames hold back, that came to ten or more."""
+    page.add_init_script(
+        "const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => setTimeout(() => raf(f), 500)"
+    )
+    page.goto(f"{site_url}/underfoot")
+    expect(html(page)).to_have_attribute("data-screen", "playing", timeout=30_000)
+    page.wait_for_timeout(1_000)
+    pictures = page.evaluate(
+        """async () => {
+          let pictures = 0;
+          const canvas = { snapshot: async () => void pictures++ };
+          window.Sentry = { getReplay: () => ({ getRecordingMode: () => 'session' }), getClient: () => ({ getIntegrationByName: () => canvas }) };
+          await new Promise((done) => setTimeout(done, 5000));
+          return pictures;
+        }"""
+    )
+    assert 2 <= pictures <= 4
+    assert errors == []
+
+
+def test_nobody_gets_in_her_eyes(page: Page, site_url, errors):
+    """The view is from above her head, where one climbing past would fill it."""
+    start(page, site_url)
+    step(page, 300)
+    close, seen = page.evaluate(
+        """() => {
+          const u = __underfoot;
+          const PARTS = [[0.335, 0.17, 0.105], [0.08, 0.17, 0.065], [-0.25, 0.175, 0.12], [-0.41, 0.175, 0.11]];
+          const LOAD = [0.55, 0.17, 0.09];
+          let [close, seen] = [0, 0];
+          for (let k = 0; k < 12; k++) {
+            u.be(['forager', 'digger', 'nurse'][k % 3]);
+            document.querySelector('#ride').click();
+            for (let n = 0; n < 60; n++) {
+              u.step(0.2);
+              const all = u.ants();
+              const you = all.find((a) => a.id === u.you.ant.id);
+              if (!you || you.task === 'haul' || you.task === 'mob') continue; // the view's from further back
+              const eye = you.p.map((p, d) => p + (you.u[d] * 0.46 + you.f[d] * 0.1) * you.size);
+              const by = (a, [x, y, r]) => Math.hypot(...eye.map((e, d) => a.p[d] + (a.f[d] * x + a.u[d] * y) * a.size - e)) - r * a.size;
+              seen++;
+              if (all.some((a) => a !== you && (a.carry ? [...PARTS, LOAD] : PARTS).some((part) => by(a, part) < 0.1))) close++;
+            }
+            document.querySelector('#leave').click();
+          }
+          return [close, seen];
+        }"""
+    )
+    assert seen > 300
+    assert close / seen < 0.03
+    assert errors == []
+
+
+def test_nobody_sets_off_to_nowhere(page: Page, site_url, errors):
+    """One who'd never been out before, sent to help with food that was gone by the time she came, vanished."""
+    start(page, site_url)
+    tried, gone = page.evaluate(
+        """() => {
+          const u = __underfoot;
+          const gone = [];
+          const them = u.ants().filter((a) => !a.queen && !a.major && !a.side).map((a) => a.id);
+          for (const id of them) {
+            u.be('nurse', id);
+            document.querySelector('#ride').click();
+            const { ant } = u.you;
+            Object.assign(ant, { place: 'top', x: 9, y: -9, carry: null, food: null });
+            ant.do('search');
+            u.step(0.5);
+            if (!Number.isFinite(ant.x + ant.y + ant.a)) gone.push(id);
+            document.querySelector('#leave').click();
+          }
+          return [them.length, gone];
+        }"""
+    )
+    assert tried > 10
+    assert gone == []
+    assert errors == []
+
+
+def test_moving_the_scene_on_leaves_nothing_waiting_to_be_drawn(page: Page, site_url, errors):
+    """Tests that moved it on hundreds of times left the graphics so far behind that the next page couldn't start."""
+    start(page, site_url)
+    drawn, behind = page.evaluate(
+        """async () => {
+          const gl = document.querySelector('#view').getContext('webgl2');
+          const { drawElementsInstanced } = gl;
+          let drawn = 0;
+          gl.drawElementsInstanced = function (...of) { drawn++; return drawElementsInstanced.apply(this, of); };
+          __underfoot.step(0);
+          await 0;
+          const once = drawn;
+          for (let i = 0; i < 200; i++) __underfoot.step(0);
+          await 0;
+          return [once, drawn - once];
+        }"""
+    )
+    assert drawn > 0
+    assert behind == drawn  # one picture, not two hundred
     assert errors == []
 
 
