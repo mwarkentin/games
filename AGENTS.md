@@ -266,6 +266,16 @@ The machines each page keeps:
 | | `session` (what the page plays through) | none, joining, solo, room |
 | | `conn` (a room's WebSocket) | off, connecting, open, retrying |
 | | `spoils` (the show for a war won) | none, haul, report, lite, leaving |
+| `underfoot.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
+| | `hand` (what the fingers on the scene are doing) | idle, looking, using (a tool that's dragged), pinching |
+| | `tool` (what a tap does) | look, crumb, berry, grub, stone, water, dig, wipe |
+| | `tab` (the page of controls that's up, on a phone) | tools, colony |
+| | `card` (the ant being followed) | shut, following, gone (it died) |
+| | `sound` | off, waiting, playing |
+| | `rain` | dry, raining |
+| | `raid` (the red ants) | none, marching, fleeing |
+| | `spider` | away, coming, hunting, pouncing, eating, leaving |
+| | `ladybug` | away, arriving, grazing, leaving |
 | `wacky-balloon-guys.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
 | | `hand` (what the fingers on the scene are doing) | idle, pulling, looking, pinching |
 | | `tab` (the page of controls that's up, on a phone) | weather, sky, guys |
@@ -1242,6 +1252,43 @@ And the names of the tools: Map centre, Last find, the Effects and Music
 sliders. A survey that can't take more people here is "crowded", and a
 period still running is "so far", never "live". Never show internal words
 like sector, Atlas, claim or pass.
+
+## Underfoot
+
+`underfoot.html` is a simulation with no score: an ant colony in a block of
+earth with its front cut away, drawn with WebGL 2 and no library.
+
+- **Nobody's in charge.** Each ant goes by what's around her: the scent on the
+  ground (`Top.trail`, `Top.alarm`), the smell of the queen, the brood and the
+  digging in the nest (`Nest`), and whoever she bumps into. What she's doing is
+  `a.task`, a function of that name in `DO`; what she tends to do is `a.job`,
+  which `Colony.sort()` shares out by what's needed. So a new thing to do is a
+  new task, never an order given to the whole colony.
+- **Two places.** In the nest an ant is at `x`, `y` on the cut face, and up top
+  at `x`, `z`, kept in her `y`. The nest is a grid of squares, dug or not, and
+  its rooms and galleries are planned (`Nest.extend`) before anyone digs them.
+- **A step is a thirtieth of a second** (`STEP`), whatever the frame rate, and
+  the picture is drawn between the last two. Speed is more steps a frame, up to
+  `MOST_STEPS`.
+- **It has to hold up by itself.** Someone may leave it running for an hour, so
+  after changing a rule watch 20 minutes of it at eight times: the colony should
+  grow to a couple of hundred and stay fed, with nobody stuck in a wall, and
+  still be there after a raid, a spider and a downpour.
+- **The colony is kept** in `localStorage` (`underfoot:colony`), every ten
+  seconds and as the tab goes. `kept()` packs it and `revive()` reads it, trusting
+  nothing: what makes no sense makes way for a new colony. People have colonies
+  in it, so a change to the format has to go on reading the old one (`v`).
+- **Without graphics hardware** (`Render.soft`: a virtual machine, or the tests'
+  browser) the picture is small and goes without the lens's blur. Don't
+  judge how it looks by a test's screenshot.
+- **`#debug`** holds the scene still, with the same luck every time.
+  `__underfoot.step(seconds)` moves it on by that much at once, however slow the
+  machine, and `roll()` lets it run by itself. `state()` and `ants()` say how
+  things stand, `ground()`, `face()` and `where()` where they are on the screen,
+  `hands` does what the tools do, and `look()` points the view.
+- **Tests ask for what every colony does** (food is fetched, rain is sheltered
+  from), with time to spare, never for what one ant does: any change to the
+  rules changes everybody's life from then on.
 
 ## Wacky Balloon Guys
 
