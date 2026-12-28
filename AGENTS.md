@@ -276,6 +276,7 @@ The machines each page keeps:
 | | `raid` (the red ants) | none, marching, fleeing |
 | | `spider` | away, coming, hunting, pouncing, eating, leaving |
 | | `ladybug` | away, arriving, grazing, leaving |
+| | `you` (being one of the ants) | out, choosing, walking (the player has the legs), riding (she does as she likes), gone (she died) |
 | `wacky-balloon-guys.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
 | | `hand` (what the fingers on the scene are doing) | idle, pulling, looking, pinching |
 | | `tab` (the page of controls that's up, on a phone) | weather, sky, guys |
@@ -1273,6 +1274,24 @@ earth with its front cut away, drawn with WebGL 2 and no library.
   after changing a rule watch 20 minutes of it at eight times: the colony should
   grow to a couple of hundred and stay fed, with nobody stuck in a wall, and
   still be there after a raid, a spider and a downpour.
+- **The player can be an ant** (`You`, and the page's side of it, `Being` and
+  `Sight`). While they are, `You.step()` takes the place of `DO` for that one
+  ant (`You.has(a)`), and everything else treats her as it treats the rest: she
+  gets hungry, bitten and drowned, but never dies of old age. Riding along, she's
+  back on `DO` with the view still behind her eyes.
+  - **What to do next** is a plan, `{ say, to, act }`: a line for the player, which
+    way that is (`way`, a field the ants use themselves, or `at`, a place), and
+    what the button does. `trouble()` comes first, then whatever's in her jaws
+    (`CARRYING`), then the mode's own (`JOB`), and `aside()` fills in the button
+    when none of them needs it. A new thing to do goes in one of those.
+  - **Never leave a plan that can't be followed.** The dial and the yellow drops
+    come from `You.path()`, and `__underfoot.follow(seconds)` plays by nothing
+    else, so a mode it can't finish is one a player can't.
+  - **The nest has no roof** from outside, since it's cut open. From an ant's eyes
+    the cut face is drawn twice, the second time bulging out as a lid (`uLid`),
+    and light falls off with distance (`uSelf`).
+  - **Leaving** hands whatever she's carrying back to her own rules (`release`), so
+    an egg isn't lost.
 - **The colony is kept** in `localStorage` (`underfoot:colony`), every ten
   seconds and as the tab goes. `kept()` packs it and `revive()` reads it, trusting
   nothing: what makes no sense makes way for a new colony. People have colonies
@@ -1284,7 +1303,9 @@ earth with its front cut away, drawn with WebGL 2 and no library.
   `__underfoot.step(seconds)` moves it on by that much at once, however slow the
   machine, and `roll()` lets it run by itself. `state()` and `ants()` say how
   things stand, `ground()`, `face()` and `where()` where they are on the screen,
-  `hands` does what the tools do, and `look()` points the view.
+  `hands` does what the tools do, and `look()` points the view. `be(mode)`
+  becomes an ant, `follow(seconds)` plays her as she's told to, and `you` is what
+  steers her.
 - **Tests ask for what every colony does** (food is fetched, rain is sheltered
   from), with time to spare, never for what one ant does: any change to the
   rules changes everybody's life from then on.

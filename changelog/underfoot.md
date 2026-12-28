@@ -1,5 +1,12 @@
 ## 2026-12-28
 
+- Be an ant. Press "Be an ant", or tap one and press "Be this ant", and see
+  the nest through her eyes, with the roofs back on its tunnels. Choose what
+  you are, and change your mind whenever you like: a forager finding food and
+  laying a trail for others to follow, a digger opening tunnels wherever you
+  please, a nurse fetching eggs and feeding larvae, a guard fighting off red
+  ants, spiders and ladybugs, or the queen. Yellow drops of scent show the way
+  to what needs doing, and Ride along lets her get on with it while you watch.
 - Underfoot is here: a block of earth in 3D, cut open so you can see the ant
   colony living in it. Nobody tells the ants what to do. They find food, lay
   trails, dig new rooms, feed their young and look after their queen, each

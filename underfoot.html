@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="A living ant colony in 3D, cut open so you can watch them dig, forage and raise their young, and feed them, flood them or set a spider on them.">
+<meta name="description" content="A living ant colony in 3D, cut open so you can watch them dig, forage and raise their young, feed them, flood them, or become one of them.">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#a8c3a0">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f2a1a">
 <meta name="games:replay-canvas" content="manual">
@@ -77,6 +77,7 @@ html:not([data-tool="look"]) #view { cursor: crosshair; }
 #name { padding: 7px 14px 8px; border-radius: 14px; background: var(--panel); }
 #name h1 { font: 400 22px/1.1 var(--sign); color: var(--mark); }
 #count { font-size: 14px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 128px; }
+#be { display: block; height: 44px; margin-top: 8px; padding: 0 17px 1px; border-radius: 22px; background: var(--mark); color: var(--on-mark); font-weight: 700; font-size: 15px; pointer-events: auto; }
 #switches { display: flex; gap: 8px; pointer-events: auto; }
 #switches button { width: 46px; height: 46px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; font-weight: 700; font-size: 17px; }
 #switches button[aria-pressed="true"] { background: var(--mark); color: var(--on-mark); }
@@ -95,7 +96,51 @@ html:not([data-tool="look"]) #view { cursor: crosshair; }
 #oops { left: 16px; right: 16px; top: 26%; max-width: 460px; margin: 0 auto; padding: 22px 18px 18px; border-radius: 16px; text-align: center; }
 #oopsText { margin-bottom: 14px; font-weight: 600; font-size: 17px; }
 #again { height: 46px; margin-bottom: 14px; padding: 0 22px; border-radius: 12px; background: var(--mark); color: var(--on-mark); font-weight: 700; }
-html[data-screen="failed"] :is(#view, #switches, #count, #hint, #card, #panel) { display: none; }
+html[data-screen="failed"] :is(#view, #switches, #count, #be, #hint, #card, #panel, #being, #choose, #gone) { display: none; }
+
+/* Being an ant: the controls make way, and her own go along the top and the bottom. */
+html:is([data-you="walking"], [data-you="riding"], [data-you="gone"]) :is(#corner, #paceBtn) { visibility: hidden; }
+html:is([data-you="walking"], [data-you="riding"], [data-you="gone"]) #paceBtn, html:not([data-you="walking"], [data-you="riding"]) #leave { display: none; }
+html:is([data-you="walking"], [data-you="riding"], [data-you="gone"]) #panel { transform: translateY(105%); }
+html:is([data-you="walking"], [data-you="riding"]) #view { cursor: move; outline: 0; }
+#badge, #you, #stick, #act, #ride, #roles, #legend { position: fixed; z-index: 2; }
+#badge, #you { background: var(--panel); border-radius: 14px; }
+#badge { top: calc(var(--top) + 10px); left: calc(var(--left) + 12px); min-width: 132px; height: 46px; padding: 0 14px 1px; display: grid; align-content: center; }
+#youMode { font: 400 19px/1.15 var(--sign); color: var(--mark); }
+#youDid { font-weight: 600; font-size: 13.5px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+#you { top: calc(var(--top) + 64px); left: calc(var(--left) + 12px); right: calc(var(--right) + 12px); max-width: 420px; padding: 8px 14px 9px 9px; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 5px 10px; align-items: center; }
+#dial { position: relative; width: 42px; height: 42px; border-radius: 50%; background: var(--trough); }
+#needle { position: absolute; inset: 6px; width: 30px; height: 30px; color: var(--mark); transition: transform .16s linear; }
+#dial.there #needle { visibility: hidden; }
+#dial.there::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--mark); }
+#youSay { height: 40px; display: grid; align-content: center; font-weight: 600; font-size: 15px; line-height: 20px; overflow: hidden; text-wrap: balance; }
+#shape { grid-column: 1 / -1; padding-left: 5px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 8px; align-items: center; font-weight: 600; font-size: 13px; line-height: 1.1; color: var(--dim); }
+#shape dd:first-of-type { margin-right: 8px; }
+#shape i { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--mark) var(--at, 100%), var(--trough) var(--at, 100%)); }
+#roles { left: calc(var(--left) + 10px); right: calc(var(--right) + 10px); bottom: calc(var(--bottom) + 10px); max-width: 460px; margin: 0 auto; padding: 5px; border-radius: 17px; background: var(--panel); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+#roles button { height: 52px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-weight: 600; font-size: 13px; line-height: 1; }
+#roles svg { width: 25px; height: 25px; }
+#roles button[aria-pressed="true"] { background: var(--mark); color: var(--on-mark); }
+#stick { left: calc(var(--left) + 16px); bottom: calc(var(--bottom) + 90px); width: 128px; height: 128px; border-radius: 50%; background: color-mix(in srgb, var(--panel) 62%, transparent); box-shadow: inset 0 0 0 3px var(--rule); touch-action: none; cursor: grab; }
+#knob { position: absolute; inset: 34px; border-radius: 50%; background: var(--key); }
+#act { right: calc(var(--right) + 18px); bottom: calc(var(--bottom) + 98px); width: 108px; height: 108px; border-radius: 50%; background: conic-gradient(var(--mark) var(--at, 0%), var(--trough) 0); touch-action: none; }
+#actName { position: absolute; inset: 8px; display: grid; place-items: center; padding: 0 9px; border-radius: 50%; background: var(--key); color: var(--on-key); font-weight: 700; font-size: 17px; line-height: 1.12; text-align: center; }
+#act:active #actName { inset: 10px; }
+#act[aria-disabled="true"] #actName { background: color-mix(in srgb, var(--panel) 62%, transparent); }
+#ride { right: calc(var(--right) + 18px); bottom: calc(var(--bottom) + 216px); width: 108px; height: 44px; border-radius: 22px; background: var(--panel); font-weight: 700; font-size: 14.5px; }
+#ride[aria-pressed="true"] { background: var(--mark); color: var(--on-mark); }
+#legend { display: none; }
+html:is([data-you="walking"], [data-you="riding"]) #hint { top: calc(var(--top) + 152px); bottom: auto; }
+/* what to be, and what became of you */
+#choose, #gone { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 20px 20px 0 0; padding: 18px calc(var(--right) + 14px) calc(var(--bottom) + 14px) calc(var(--left) + 14px); max-height: calc(100% - var(--top) - 12px); overflow-y: auto; }
+#choose h2, #gone h2 { font: 400 25px/1.15 var(--sign); color: var(--mark); }
+#choose > p, #gone > p { margin: 3px 0 12px; font-weight: 600; }
+#modes { display: grid; gap: 7px; margin-bottom: 9px; }
+#modes button { min-height: 57px; padding: 7px 14px; border-radius: 13px; background: var(--key); color: var(--on-key); display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 13px; align-items: center; text-align: left; font-size: 15px; line-height: 1.25; }
+#modes b { display: block; font-size: 17px; }
+#modes svg { width: 32px; height: 32px; }
+.quiet { width: 100%; height: 44px; border-radius: 12px; font-weight: 700; box-shadow: inset 0 0 0 2px var(--rule); }
+#another { height: 48px; margin-bottom: 8px; background: var(--mark); color: var(--on-mark); font-size: 16px; }
 
 /* the controls */
 #panel { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; padding-bottom: calc(var(--bottom) + 2px); border-radius: 20px 20px 0 0; background: var(--panel); transition: transform .32s cubic-bezier(.3, .8, .3, 1); }
@@ -175,6 +220,19 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
   #hint { bottom: 22px; left: calc(50% - 163px); }
   #card { bottom: 14px; left: 14px; right: 340px; margin: 0; }
   #card:not([hidden]) ~ #hint { bottom: 104px; }
+  html:is([data-you="walking"], [data-you="riding"], [data-you="gone"]) #panel { transform: translateX(340px); }
+  html:is([data-you="walking"], [data-you="riding"], [data-you="gone"]) #top { right: 14px; }
+  #badge { top: 14px; left: 14px; }
+  #you { top: 68px; left: 14px; right: auto; width: 380px; }
+  #choose, #gone { right: 340px; bottom: auto; top: 50%; width: 420px; margin: 0 auto; padding: 22px 20px 20px; border-radius: 20px; transform: translateY(-50%); }
+  #gone { right: 0; }
+  #legend { display: block; left: 14px; bottom: 164px; padding: 8px 14px; border-radius: 12px; background: var(--panel); font-weight: 600; font-size: 14px; line-height: 1.45; }
+  #legend kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 5px; background: var(--trough); font: inherit; text-align: center; }
+  #stick { bottom: 22px; }
+  #act { bottom: 22px; }
+  #ride { bottom: 140px; }
+  #roles { bottom: 14px; }
+  html:is([data-you="walking"], [data-you="riding"]) #hint { left: 50%; top: auto; bottom: 96px; }
 }
 /* a phone on its side: the sheet stands up along the right */
 @media (max-height: 559px) and (min-width: 560px) {
@@ -190,6 +248,18 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
   #hint { left: calc((100% - min(330px, 46vw)) / 2); bottom: 12px; }
   #card { right: calc(min(330px, 46vw) + 12px); bottom: 10px; }
   #card:not([hidden]) ~ #hint { bottom: 94px; }
+  html:is([data-you="walking"], [data-you="riding"], [data-you="gone"]) #panel { transform: translateX(105%); }
+  html:is([data-you="walking"], [data-you="riding"], [data-you="gone"]) #top { right: calc(var(--right) + 12px); }
+  #you { top: calc(var(--top) + 10px); left: calc(var(--left) + 152px); right: calc(var(--right) + 182px); margin: 0 auto; }
+  #stick { bottom: calc(var(--bottom) + 14px); }
+  #act { bottom: calc(var(--bottom) + 14px); }
+  #ride { bottom: calc(var(--bottom) + 130px); }
+  #roles { left: calc(var(--left) + 156px); right: calc(var(--right) + 138px); }
+  html:is([data-you="walking"], [data-you="riding"]) #hint { left: 50%; top: auto; bottom: calc(var(--bottom) + 82px); max-width: calc(100% - 320px); }
+  #modes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  #modes button { min-height: 52px; padding: 5px 12px; font-size: 14px; }
+  #choose, #gone { left: 50%; right: auto; width: min(690px, calc(100% - 24px)); padding-top: 12px; transform: translateX(-50%); }
+  #choose > p { margin-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -200,14 +270,18 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 <canvas id="view" tabindex="0" aria-label="A block of earth in 3D, cut open to show an ant nest. Drag to look around, pinch or scroll to zoom, and tap an ant to follow it. With a keyboard: arrows, plus and minus, and space to follow the next ant or use the tool in hand."></canvas>
 
 <div id="top">
-  <div id="name">
-    <h1>Underfoot</h1>
-    <p id="count"></p>
+  <div id="corner">
+    <div id="name">
+      <h1>Underfoot</h1>
+      <p id="count"></p>
+    </div>
+    <button id="be">Be an ant</button>
   </div>
   <div id="switches">
     <button id="smellBtn" aria-pressed="false" aria-label="Show scents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c2.7-2.6 5.3 2.6 8 0s5.3-2.6 8 0M4 9c2.7-2.6 5.3 2.6 8 0s5.3-2.6 8 0"/><circle class="ink" cx="5" cy="20" r="1.3"/><circle class="ink" cx="12" cy="20.5" r="1.3"/><circle class="ink" cx="19" cy="20" r="1.3"/></svg></button>
     <button id="paceBtn" aria-label="Speed">1×</button>
     <button id="soundBtn" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button id="leave" aria-label="Stop being an ant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 </div>
 
@@ -226,6 +300,36 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
   <p id="oopsText"></p>
   <button id="again" hidden>Try again</button>
 </div>
+
+<div id="being" hidden>
+  <div id="badge">
+    <p id="youMode"></p>
+    <p id="youDid"></p>
+  </div>
+  <section id="you" aria-label="What to do next">
+    <div id="dial" aria-hidden="true"><svg id="needle" viewBox="0 0 24 24"><path class="ink" d="M12 2.5l7 17.5-7-3.800L5 20z"/></svg></div>
+    <p id="youSay" aria-live="polite"></p>
+    <dl id="shape"><dt>Health</dt><dd><i id="health"></i></dd><dt>Food</dt><dd><i id="fed"></i></dd></dl>
+  </section>
+  <div id="stick" aria-hidden="true"><i id="knob"></i></div>
+  <button id="act" aria-disabled="true"><span id="actName"></span></button>
+  <button id="ride" aria-pressed="false">Ride along</button>
+  <p id="legend"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk, <kbd>Space</kbd> do it<br><kbd>1</kbd> to <kbd>5</kbd> change, <kbd>R</kbd> ride along, <kbd>Esc</kbd> leave</p>
+  <div id="roles" role="group" aria-label="What to be"></div>
+</div>
+
+<section id="choose" role="dialog" aria-labelledby="chooseName" hidden>
+  <h2 id="chooseName">Be an ant</h2>
+  <p>What will you do down there?</p>
+  <div id="modes"></div>
+  <button id="notNow" class="quiet">Not now</button>
+</section>
+<section id="gone" role="alertdialog" aria-labelledby="goneText" aria-describedby="goneMore" hidden>
+  <h2 id="goneText"></h2>
+  <p id="goneMore"></p>
+  <button id="another" class="plain">Be another ant</button>
+  <button id="enough" class="quiet">Back to watching</button>
+</section>
 
 <section id="panel" aria-label="Controls">
   <button id="fold" aria-expanded="true" aria-controls="panel" aria-label="Show the controls"></button>
@@ -338,6 +442,7 @@ function mulberry(a) {
 // Every choice the colony makes. The same each time in #debug, so a test sees the same ants do the same things.
 const rnd = mulberry(DEBUG ? 11 : (Math.random() * 2 ** 32) >>> 0);
 const between = (lo, hi) => lo + (hi - lo) * rnd();
+const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 const oneOf = (list) => list[Math.floor(rnd() * list.length)];
 // The angle from a towards b, by no more than most.
 const turned = (a, b, most) => a + clamp(((((b - a + Math.PI) % TAU) + TAU) % TAU) - Math.PI, -most, most);
@@ -680,13 +785,14 @@ const Nest = {
     return points;
   },
 
-  // One mouthful out of the wall.
-  bite(x, y) {
+  // One mouthful out of the wall: of what's planned, or, for a player digging where they like, of any soil.
+  bite(x, y, anywhere = false) {
     let n = 0;
-    for (let dy = -0.4; dy <= 0.4; dy += NC) {
-      for (let dx = -0.4; dx <= 0.4; dx += NC) {
+    const r = anywhere ? 0.6 : 0.4;
+    for (let dy = -r; dy <= r; dy += NC) {
+      for (let dx = -r; dx <= r; dx += NC) {
         const c = nestCell(x + dx, y + dy);
-        if (c < 0 || !this.plan[c] || Math.hypot(dx, dy) > 0.42) continue;
+        if (c < 0 || Math.hypot(dx, dy) > r + 0.02 || !(this.plan[c] || (anywhere && this.soft(c)))) continue;
         const work = this.works.find((w) => w.id === this.plan[c]);
         if (work) {
           work.left--;
@@ -699,6 +805,12 @@ const Nest = {
     }
     if (n) this.changed = true;
     return n;
+  },
+  // Whether a square is soil that may go: not dug yet, nor a stone, nor so near the edge that the nest would fall open.
+  soft(c) {
+    const [i, j] = [c % NX, Math.floor(c / NX)];
+    const [x, y] = [cellX(c), cellY(c)];
+    return !this.dug[c] && i > 3 && i < NX - 4 && j < NY - 4 && y < Top.at(x, -0.2) - 1.2 && !BURIED.some((s) => Math.hypot(s.x - x, s.y - y) < s.r + 0.05);
   },
 
   // Measures the nest again after some digging: how deep every square goes, and the ways through it.
@@ -809,14 +921,13 @@ const Nest = {
     this.moving = most > 0.004;
     return true;
   },
-  // How deep the soil has been dug at a point on the face.
-  deep(x, y) {
+  // How deep the soil has been dug at a point on the face, or, of `clear`, how far it is to the nearest wall.
+  deep(x, y, from = this.depth) {
     const u = clamp((x + WIDE / 2) / NC - 0.5, 0, NX - 1.001);
     const v = clamp((NTOP - y) / NC - 0.5, 0, NY - 1.001);
     const [i, j] = [u | 0, v | 0];
     const c = j * NX + i;
-    const { depth } = this;
-    return mix(mix(depth[c], depth[c + 1], u - i), mix(depth[c + NX], depth[c + NX + 1], u - i), v - j);
+    return mix(mix(from[c], from[c + 1], u - i), mix(from[c + NX], from[c + NX + 1], u - i), v - j);
   },
   clearAt(x, y) {
     const c = nestCell(x, y);
@@ -1390,7 +1501,7 @@ class Ant {
     this.task = 'idle';
     this.t = 0;
     this.crop = between(0.5, 1); // what it has eaten
-    this.hp = side ? 1.35 : major ? 3.2 : 1.25;
+    this.hp = this.whole = side ? 1.35 : major ? 3.2 : 1.25;
     this.bite = side ? 0.85 : major ? 2.1 : 0.8;
     this.carry = null;
     this.alive = true;
@@ -1539,7 +1650,10 @@ function walkTop(a, dt, to, speed) {
   if (a.y > -0.6) to = turned(to, -Math.PI / 2, 1);
   a.v += (speed * a.pace * (1 - 0.25 * Sky.wet) - a.v) * Math.min(1, dt * 7);
   a.a = turned(a.a, to, dt * (5.5 + 2.5 / (a.v + 0.25)));
-  let [x, z] = [a.x + Math.cos(a.a) * a.v * dt, a.y + Math.sin(a.a) * a.v * dt];
+  treadTop(a, dt, a.x + Math.cos(a.a) * a.v * dt, a.y + Math.sin(a.a) * a.v * dt);
+}
+// To somewhere on the ground, or as near as what's in the way allows.
+function treadTop(a, dt, x, z) {
   for (const b of Top.blocks) {
     const d = Math.hypot(x - b.x, z - b.z) || 1;
     const over = b.r + 0.24 - d;
@@ -1770,6 +1884,7 @@ const DO = {
   },
   fetch(a, dt) {
     if (!indoors(a, dt)) return;
+    if (a.goal.by !== a) return think(a); // somebody else is seeing to it
     a.from2 ??= oneOf(Nest.of('larder'));
     if (!toChamber(a, a.from2, dt)) return;
     a.from2 = null;
@@ -1782,8 +1897,8 @@ const DO = {
   },
   feed(a, dt) {
     const b = a.goal;
-    if (b.gone || b.held) {
-      if (!b.gone) b.by = null;
+    if (b.gone || b.held || b.by !== a) {
+      if (b.by === a) b.by = null;
       a.carry = { kind: 'food', colour: a.carry.colour };
       return think(a);
     }
@@ -1974,16 +2089,7 @@ const DO = {
       a.food = null;
       return a.do('home');
     }
-    const r = reach(f) * (0.95 + 0.5 * Math.abs(Math.cos(a.slot)));
-    const turn = f.a + a.slot;
-    const [x, z] = [f.x + Math.cos(turn) * r, f.z + Math.sin(turn) * r];
-    a.v = Math.min(3, Math.hypot(x - a.x, z - a.y) / dt);
-    tread(a, mix(a.x, x, 0.3), mix(a.y, z, 0.3));
-    a.gait = 0.25 + Math.min(0.75, f.v);
-    a.phase += dt * f.v * 1.2;
-    a.a = turned(a.a, Math.atan2(f.z - a.y, f.x - a.x), dt * 6);
-    a.jaw = 1;
-    if (f.v > 0.15) Top.lay('trail', a.x, a.y, dt * 0.05);
+    grip(a, f, dt);
   },
   home(a, dt) {
     const loaded = a.carry?.kind === 'food' || a.calling;
@@ -2030,7 +2136,7 @@ const DO = {
       a.a = turned(a.a, Math.PI / 2, dt * 4);
       if (a.goal === Ladybug) {
         a.jaw = 1;
-        Ladybug.bother += dt;
+        Ladybug.bother += dt * (You.led && You.mode === 'guard' ? 0.15 : 1); // leaving some of it to the player
         return;
       }
       if (a.t < 1.8) return;
@@ -2099,7 +2205,7 @@ const DO = {
     }
     // jaws locked, going round and round
     b.foe ??= a;
-    if (b.task !== 'fight') {
+    if (b.task !== 'fight' && !You.has(b)) {
       letGo(b);
       b.foe = a;
       b.do('fight');
@@ -2128,17 +2234,7 @@ const DO = {
       Spider.mob = Spider.mob.filter((b) => b !== a);
       return a.do('home');
     }
-    const turn = Spider.a + a.slot;
-    const r = 0.75 + 0.35 * Math.abs(Math.sin(a.slot * 3));
-    const [x, z] = [Spider.x + Math.cos(turn) * r, Spider.z + Math.sin(turn) * r];
-    a.x = mix(a.x, x, 0.35);
-    a.y = mix(a.y, z, 0.35);
-    a.lift = mix(a.lift ?? 0, 0.55 + Spider.hop, 0.3);
-    a.a = turned(a.a, turn + Math.PI + 0.3 * Math.sin(time * 9 + a.seed), dt * 9);
-    a.gait = 0.7;
-    a.phase += dt * 3;
-    a.jaw = 1;
-    Top.lay('alarm', a.x, a.y, dt * 1.6);
+    cling(a, dt);
     Spider.hp -= a.bite * dt * 0.5;
   },
 
@@ -2197,9 +2293,37 @@ const DO = {
     Colony.lay(a, dt);
   },
 };
-// A forager who's found something good gets a few that are resting to come and help.
+// Holding on to something that takes a crew, at her own place round it.
+function grip(a, f, dt) {
+  const r = reach(f) * (0.95 + 0.5 * Math.abs(Math.cos(a.slot)));
+  const turn = f.a + a.slot;
+  const [x, z] = [f.x + Math.cos(turn) * r, f.z + Math.sin(turn) * r];
+  a.v = Math.min(3, Math.hypot(x - a.x, z - a.y) / dt);
+  tread(a, mix(a.x, x, 0.3), mix(a.y, z, 0.3));
+  a.gait = 0.25 + Math.min(0.75, f.v);
+  a.phase += dt * f.v * 1.2;
+  a.a = turned(a.a, Math.atan2(f.z - a.y, f.x - a.x), dt * 6);
+  a.jaw = 1;
+  if (f.v > 0.15) Top.lay('trail', a.x, a.y, dt * 0.05);
+}
+// And on to the spider's back.
+function cling(a, dt) {
+  const turn = Spider.a + a.slot;
+  const r = 0.75 + 0.35 * Math.abs(Math.sin(a.slot * 3));
+  const [x, z] = [Spider.x + Math.cos(turn) * r, Spider.z + Math.sin(turn) * r];
+  a.x = mix(a.x, x, 0.35);
+  a.y = mix(a.y, z, 0.35);
+  a.lift = mix(a.lift ?? 0, 0.55 + Spider.hop, 0.3);
+  a.a = turned(a.a, turn + Math.PI + 0.3 * Math.sin(time * 9 + a.seed), dt * 9);
+  a.gait = 0.7;
+  a.phase += dt * 3;
+  a.jaw = 1;
+  Top.lay('alarm', a.x, a.y, dt * 1.6);
+}
+// A forager who's found something good gets a few that are resting to come and help. Returns how many did.
 function rouse(a, n) {
-  if (!(a.known?.amount > n) || Sky.wet > 0.2) return;
+  let came = 0;
+  if (!(a.known?.amount > n) || Sky.wet > 0.2) return came;
   for (const b of Colony.ants) {
     if (b.side || b.queen || b.major || b.task !== 'idle' || b.place !== 'nest') continue;
     // straight there, whatever her job was
@@ -2209,14 +2333,15 @@ function rouse(a, n) {
     b.known = b.food = a.known;
     b.stamina = 70;
     b.do('toFood');
-    if (--n <= 0) return;
+    if (++came >= n) break;
   }
+  return came;
 }
 const goInFast = (a, dt) => (a.place === 'top' ? goIn(a, dt, 3) : indoors(a, dt));
 function pickUp(a, dt, wet) {
   const b = a.goal;
   if (!indoors(a, dt)) return;
-  if (!b || b.gone) return think(a);
+  if (!b || b.gone || b.by !== a) return think(a);
   const near = Math.hypot(b.x - a.x, b.y - a.y) < 1.2;
   if (!near && b.stray && b.ch && Nest.within(b.ch, b.x, b.y) > 1.2) {
     // left in a gallery somewhere: she casts about for it
@@ -2327,8 +2452,9 @@ function jostle(a, dt) {
   Crowd.near(a.place, a.x, a.y, 0.62, (b, d) => {
     if (b === a) return false;
     const [dx, dy] = d > 0.01 ? [(a.x - b.x) / d, (a.y - b.y) / d] : [Math.cos(a.seed), Math.sin(a.seed)];
-    if (d < 0.46 && a.task !== 'fight') {
-      const [x, y] = [a.x + dx * (0.46 - d) * dt * 2.6, a.y + dy * (0.46 - d) * dt * 2.6];
+    if (d < 0.46 && a.task !== 'fight' && !You.has(a)) {
+      const off = (0.46 - d) * dt * (You.has(b) ? 7 : 2.6); // they make way for the player
+      const [x, y] = [a.x + dx * off, a.y + dy * off];
       if (a.place === 'top' || Nest.clearAt(x, y) > 0.15) [a.x, a.y] = [x, y];
     }
     if (a.side === b.side && a.meet <= 0 && b.meet <= 0 && !a.queen && !b.queen && !BUSY.has(b.task) && !BUSY.has(a.task)) {
@@ -2402,7 +2528,7 @@ const Colony = {
   },
   // How many are needed at each job, and a few moved from where there are too many.
   sort() {
-    const hands = this.ants.filter((a) => !a.side && !a.queen && !a.major);
+    const hands = this.ants.filter((a) => !a.side && !a.queen && !a.major && a !== You.ant);
     const n = hands.length;
     const { want, count } = this;
     const hungry = this.store.length < n * 0.3;
@@ -2412,7 +2538,7 @@ const Colony = {
     const forager = this.store.length < this.room() ? Math.round(n * (hungry ? 0.56 : 0.4) * fair) : 0;
     Object.assign(want, { nurse, digger, forager, guard: 0, rest: Math.max(0, n - nurse - digger - forager) });
     for (const j of JOBS) count[j] = 0;
-    for (const a of this.ants) if (!a.side && !a.queen) count[a.job]++;
+    for (const a of this.ants) if (!a.side && !a.queen && a !== You.ant) count[a.job]++;
     const guards = count.guard;
     for (let moves = 0; moves < 8; moves++) {
       const lacking = ['nurse', 'digger', 'forager', 'rest'].reduce((x, j) => (want[j] - count[j] > want[x] - count[x] ? j : x), 'nurse');
@@ -2428,6 +2554,7 @@ const Colony = {
       if (pick.task === 'idle') pick.t = Math.min(pick.t, 1);
     }
     count.guard = guards;
+    if (You.ant && !You.ant.queen) count[You.ant.job]++; // the player's own ant does as the player likes
   },
   // New chambers as they're needed.
   plan() {
@@ -2505,9 +2632,11 @@ function stepWorld() {
       a.sharing -= dt;
       a.jaw = 1;
     }
-    notice(a, dt);
+    const led = You.has(a);
+    if (!led) notice(a, dt);
     if (!a.alive) continue;
-    if (a.pause > 0) {
+    if (led) You.step(a, dt);
+    else if (a.pause > 0) {
       a.pause -= dt;
       a.v = 0;
       a.gait *= 0.8;
@@ -2519,7 +2648,7 @@ function stepWorld() {
     }
     // old age, hunger and drowning
     if (!a.queen && !a.side) {
-      if (a.age > a.life && a.place !== 'stem' && !a.carry) kill(a);
+      if (a.age > a.life && a.place !== 'stem' && !a.carry && a !== You.ant) kill(a);
       if (a.crop <= 0) a.hp -= dt / 60;
       if (a.place === 'nest' && Pool.any && Pool.at(a.x, a.y) > 0.75) a.hp -= dt / 30;
       if (a.hp <= 0) kill(a);
@@ -2589,12 +2718,12 @@ const Raid = {
   get on() {
     return !this.state.is('none');
   },
-  start() {
+  start(scouts = 0) {
     if (!this.state.is('none')) return false;
     this.state.go('marching');
     Object.assign(this, { gap: 0, sent: 0, took: 0, home: 0, fallen: 0, killed: 0 });
-    this.coming = Math.round(clamp(8 + Colony.size * 0.11, 12, 34));
-    News.say('Red ants are pouring out of their nest, and coming this way.');
+    this.coming = scouts || Math.round(clamp(8 + Colony.size * 0.11, 12, 34));
+    News.say(scouts ? 'A few red ants are coming this way, to see what’s in the larder.' : 'Red ants are pouring out of their nest, and coming this way.');
     return true;
   },
   step(dt) {
@@ -3069,6 +3198,716 @@ function revive(k) {
 }
 
 /* ------------------------------------------------------------------ *
+ *  BEING AN ANT
+ *  The player can become one of them, walk her about and see what she'd
+ *  see. The colony goes on round her by its own rules, and they hold for
+ *  her too, all but old age. The mode picked is her job: JOB says what's
+ *  to be done next, which way that is, and what the button would do.
+ * ------------------------------------------------------------------ */
+const MODES = ['forager', 'digger', 'nurse', 'guard', 'queen'];
+const NARROW = 0.24; // how near a wall she can get
+const You = {
+  ant: null,
+  led: false, // the player's walking her, rather than riding along while she gets on with it
+  mode: 'forager',
+  go: 0, // the stick, each way from -1 to 1
+  turn: 0,
+  goal: null, // the egg, larva or food she's after, so it doesn't change with every step
+  plan: { say: '', to: null, act: null },
+  busy: null, // what the button set her doing, and how far she is through it
+  look: 0,
+  hopped: 0,
+  sore: 0, // seconds until she starts to heal
+  quiet: 0, // how long a guard has had nothing to do
+  beat: 0,
+  did: { forager: 0, digger: 0, nurse: 0, guard: 0, queen: 0 },
+
+  has: (a) => You.led && a === You.ant,
+  // The ant to be for a mode: the one she is already, if that's the right kind, or one that's near where it's done.
+  cast(mode, now = this.ant) {
+    const right = (a) => a?.alive && !a.side && a.queen === (mode === 'queen') && (mode === 'queen' || a.major === (mode === 'guard'));
+    if (right(now)) return now;
+    const ours = Colony.ants.filter((a) => a.alive && !a.side);
+    const able = ours.filter(right);
+    const [nursery] = Nest.of('nursery');
+    const way = mode === 'nurse' ? nursery.way : mode === 'digger' && Nest.edge.length ? Nest.dig : Nest.out;
+    const worse = (a) => {
+      const far = a.place === 'nest' ? way.dist[nestCell(a.x, a.y)] : 900;
+      return Math.min(far, 5000) + (a.task === 'idle' ? 0 : 300) + (a.carry ? 900 : 0) + (a.age > 700 || a.age < 60 ? 500 : 0) + (a.hp < a.whole ? 500 : 0);
+    };
+    return (able.length ? able : ours.filter((a) => !a.queen)).reduce((x, a) => (!x || worse(a) < worse(x) ? a : x), null);
+  },
+  // Steps into an ant. What she has in her jaws, she keeps.
+  take(a, mode) {
+    if (this.ant && this.ant !== a) this.release();
+    const { goal, food } = a;
+    const holds = ['brood', 'meal'].includes(a.carry?.kind);
+    if (goal?.by === a && !holds) goal.by = null;
+    if (food?.crew) food.crew = food.crew.filter((b) => b !== a);
+    a.goal = a.food = a.foe = a.spot = a.from2 = null;
+    a.settled = false;
+    a.pause = 0;
+    a.since ??= 0;
+    a.swing = 0;
+    a.task = 'self';
+    if (!a.queen) a.job = mode;
+    Object.assign(this, { ant: a, mode, led: true, go: 0, turn: 0, goal: holds ? goal : null, busy: null, look: 0, hopped: 0, quiet: 0, sore: 0 });
+    this.consider();
+  },
+  // Lets her go back to deciding for herself: for good, or while the player rides along.
+  release(riding = false) {
+    const a = this.ant;
+    const { goal } = this;
+    Object.assign(this, { led: false, go: 0, turn: 0, goal: null, busy: null });
+    if (!riding) this.ant = null;
+    if (!a?.alive) return;
+    if (a.food?.crew) a.food.crew = a.food.crew.filter((b) => b !== a);
+    if (!riding && a.job === 'guard' && !a.major) a.job = 'rest';
+    const holds = a.carry?.kind;
+    if (goal && !goal.gone && (holds === 'brood' || holds === 'meal')) {
+      think(a);
+      a.goal = goal;
+      a.do(holds === 'brood' ? 'settle' : 'feed');
+      return;
+    }
+    if (goal?.by === a) goal.by = null;
+    if (holds === 'meal') a.carry = { kind: 'food', colour: a.carry.colour };
+    think(a);
+  },
+
+  // One step of the world for her, in place of deciding for herself.
+  step(a, dt) {
+    if (a.task !== 'mob' && a.task !== 'haul') a.task = 'self';
+    if (a.pause > 0) {
+      a.pause -= dt; // somebody's saying hello, which needn't stop the player
+      a.feel = 1;
+    }
+    a.feel = Math.max(a.feel, 0.3);
+    this.hopped -= dt;
+    this.sore = a.hp < this.was ? 4 : this.sore - dt;
+    if (this.sore <= 0) a.hp = Math.min(a.whole, a.hp + a.whole * dt * 0.08);
+    this.was = a.hp;
+    const { busy } = this;
+    if (a.task === 'mob') this.hang(a, dt);
+    else if (a.task === 'haul') this.heave(a, dt);
+    else if (busy) {
+      a.v *= Math.exp(-dt * 9);
+      a.gait *= 0.9;
+    } else this.walk(a, dt);
+    if (busy) {
+      busy.t += dt;
+      busy.each?.(a, dt);
+      if (busy.t >= busy.takes) {
+        this.busy = null;
+        busy.run(a);
+        this.look = 0;
+      }
+    }
+    if (a.place === 'top' && (a.carry?.kind === 'food' || a.calling)) {
+      // the trail that others follow
+      a.since += dt;
+      Top.lay('trail', a.x, a.y, dt * 0.95 * Math.exp(-a.since / 22));
+    }
+    if (a.place === 'nest' && a.calling) {
+      a.calling = false;
+      const n = rouse(a, 12);
+      hint(n ? `${many(n, 'ant')} heard, and ${n === 1 ? 'is' : 'are'} off to the grub. Go and help them.` : 'Nobody’s free to help just now.');
+    }
+    this.watch(dt);
+    this.look -= dt;
+    if (this.look <= 0 || a.place !== this.place) this.consider();
+  },
+  walk(a, dt) {
+    const { go, turn } = this;
+    const speed = (go > 0 ? go * (a.queen ? 0.9 : 2.7) : go * 1.1) * (a.place === 'nest' && Pool.at(a.x, a.y) > 0.4 ? 0.45 : 1);
+    a.v += (speed - a.v) * Math.min(1, dt * 9);
+    if (Math.abs(a.v) < 0.01) a.v = 0;
+    a.a += (a.place === 'nest' ? -1 : 1) * turn * 2.5 * dt; // which way is right depends on which side of the soil she's seen from
+    const [mx, my] = [Math.cos(a.a) * a.v * dt, Math.sin(a.a) * a.v * dt];
+    if (a.place === 'nest') this.walkIn(a, mx, my, dt);
+    else if (a.place === 'top') this.walkOut(a, mx, my, dt);
+    else {
+      a.x = Math.min(0.97, a.x + my / Stem.long);
+      a.y += mx / Math.max(0.12, Stem.thick(a.x));
+      a.phase += Math.hypot(mx, my) / (0.46 * a.size);
+      if (a.x < 0.05) {
+        const { out } = Stem.skin(0.06, a.y);
+        const away = Math.atan2(out[2], out[0]);
+        a.hop('top', PLANT.x + Math.cos(away) * 0.6, PLANT.z + Math.sin(away) * 0.6, away);
+        this.hopped = 0.6;
+      }
+    }
+    a.gait += (Math.min(1, Math.abs(a.v) * 0.8 + Math.abs(turn) * 0.35) - a.gait) * 0.3;
+    a.phase += Math.abs(turn) * (1 - Math.min(1, Math.abs(a.v))) * dt * 1.1;
+  },
+  walkIn(a, mx, my, dt) {
+    const gap = (x, y) => Nest.deep(x, y, Nest.clear);
+    const now = gap(a.x, a.y);
+    const e = 0.15;
+    let [gx, gy] = [gap(a.x + e, a.y) - gap(a.x - e, a.y), gap(a.x, a.y + e) - gap(a.x, a.y - e)];
+    const g = Math.hypot(gx, gy);
+    [gx, gy] = g > 0.01 ? [gx / g, gy / g] : [0, 0];
+    // along a wall rather than into it, and gently away from it
+    if (now < 0.42) {
+      const into = Math.min(0, mx * gx + my * gy) * smooth(0.42, NARROW, now);
+      const off = (0.42 - now) * 1.6 * dt;
+      mx += gx * (off - into);
+      my += gy * (off - into);
+    }
+    let [x, y] = [a.x + mx, a.y + my];
+    const least = Math.min(NARROW, now - 0.0005);
+    if (gap(x, y) < least) {
+      if (gap(x, a.y) >= least) y = a.y;
+      else if (gap(a.x, y) >= least) x = a.x;
+      else [x, y] = [a.x, a.y];
+    }
+    if (a.queen) {
+      // she keeps to her chamber
+      const [ch] = Nest.of('royal');
+      const far = Nest.within(ch, x, y);
+      if (far > 0.9 && far > Nest.within(ch, a.x, a.y)) [x, y] = [a.x, a.y];
+    }
+    // up and out into the open
+    const brim = Top.at(a.x, DOOR_Z) - 0.14;
+    if (y > brim && Nest.doors.some((d) => d.open && Math.abs(d.x - x) < 0.9)) {
+      if (Math.sin(a.a) > 0 && this.hopped <= 0) {
+        a.hop('top', x, DOOR_Z - 0.25, -clamp(Math.PI / 2 + turned(0, a.a - Math.PI / 2, 0.9), 0, Math.PI));
+        this.hopped = 0.7;
+        a.since = 0;
+        return;
+      }
+      y = Math.min(y, brim);
+    }
+    this.put(a, x, y);
+  },
+  walkOut(a, mx, my, dt) {
+    if (this.hopped <= 0 && a.v > 0) {
+      for (const d of Nest.doors) {
+        const [dx, dz] = [d.x - a.x, DOOR_Z - a.y];
+        const far = Math.hypot(dx, dz);
+        if (!d.open || far > 0.7 || Math.cos(a.a) * dx + Math.sin(a.a) * dz < 0) continue;
+        a.hop('nest', clamp(a.x, d.x - 0.3, d.x + 0.3), Top.at(d.x, DOOR_Z) - 0.16, -clamp(Math.PI / 2 + turned(0, a.a - Math.PI / 2, 0.7), 0, Math.PI));
+        this.hopped = 0.7;
+        return;
+      }
+    }
+    let [x, z] = [a.x + mx, a.y + my];
+    for (const f of Top.food) {
+      const r = reach(f) * 0.95 + 0.28;
+      const d = Math.hypot(x - f.x, z - f.z) || 1;
+      if (f.up > 0 || f.kind === 'seed' || d > r) continue;
+      x = f.x + ((x - f.x) / d) * r;
+      z = f.z + ((z - f.z) / d) * r;
+    }
+    const { phase, gait } = a;
+    treadTop(a, dt, x, z);
+    Object.assign(a, { phase, gait });
+    a.phase += Math.hypot(mx, my) / (0.46 * a.size);
+  },
+  put(a, x, y) {
+    a.phase += Math.hypot(x - a.x, y - a.y) / (0.46 * a.size);
+    a.x = x;
+    a.y = y;
+  },
+  // On the spider's back. Pulling away lets go.
+  hang(a, dt) {
+    if (!Spider.threat) {
+      a.task = 'self';
+      count('guard');
+      return;
+    }
+    if (this.go < -0.5) {
+      a.task = 'self';
+      this.hopped = 0.8;
+      return;
+    }
+    cling(a, dt);
+  },
+  // Carrying a grub with the others.
+  heave(a, dt) {
+    const f = a.food;
+    if (!f || f.amount <= 0 || f.cut || this.go < -0.5) {
+      if (f?.cut) count('forager');
+      this.drop(a);
+      return;
+    }
+    grip(a, f, dt);
+  },
+  drop(a) {
+    if (a.food?.crew) a.food.crew = a.food.crew.filter((b) => b !== a);
+    a.food = null;
+    a.task = 'self';
+    this.hopped = 0.4;
+  },
+  // The button.
+  press() {
+    const { act } = this.plan;
+    if (!this.led || this.busy || !act) return false;
+    this.busy = { ...act, t: 0 };
+    return true;
+  },
+  // A guard with nothing to do is soon found something, unless the player has switched surprises off.
+  watch(dt) {
+    if (this.mode !== 'guard' || Raid.on || Spider.threat || !Ladybug.state.is('away')) this.quiet = 0;
+    else this.quiet += dt;
+    if (this.quiet < 40 || !S.surprises || Sky.wet > 0.2) return;
+    this.quiet = 0;
+    oneOf([() => Raid.start(5), () => Raid.start(5), () => Ladybug.come(), () => Spider.come()])();
+  },
+  consider() {
+    const a = this.ant;
+    this.look = 0.1;
+    this.place = a.place;
+    if (this.goal && (this.goal.gone || this.goal.amount <= 0)) this.goal = null;
+    const plan = trouble(a) ?? (a.carry ? CARRYING[a.carry.kind](a) : null) ?? JOB[this.mode](a);
+    plan.act ??= aside(a);
+    this.plan = plan;
+  },
+  // A few places ahead of her on the way to where she's going, for the trail she's shown.
+  path(n = 12, stride = 0.42) {
+    const a = this.ant;
+    const { to } = this.plan;
+    const path = [];
+    if (!to) return path;
+    let [x, y] = [a.x, a.y];
+    for (let i = 0; i < n; i++) {
+      if (a.place === 'stem') {
+        const d = to.at[0] - x;
+        if (Math.abs(d) < 0.02) break;
+        x += Math.sign(d) * Math.min(Math.abs(d), stride / Stem.long);
+        y = mix(y, to.at[1] ?? y, 0.3);
+      } else {
+        const nest = a.place === 'nest';
+        const [dx, dy] = to.at ? [to.at[0] - x, to.at[1] - y] : [0, 0];
+        const d = to.at ? Math.hypot(dx, dy) : FAR;
+        if (d < stride * 0.8) break;
+        const c = nest ? nestCell(x, y) : topCell(x, y);
+        const { way } = to;
+        const signed = way && c >= 0 && way.dist[c] < FAR && (way.dx[c] || way.dy[c]);
+        if (signed && !(to.at && d < 1.4)) {
+          x += way.dx[c] * stride;
+          y += (nest ? -way.dy[c] : way.dy[c]) * stride;
+        } else if (to.at) {
+          x += (dx / d) * stride;
+          y += (dy / d) * stride;
+        } else break;
+        if (!nest) {
+          for (const b of Top.blocks) {
+            const off = Math.hypot(x - b.x, y - b.z) || 1;
+            if (off < b.r + 0.35) [x, y] = [b.x + ((x - b.x) / off) * (b.r + 0.35), b.z + ((y - b.z) / off) * (b.r + 0.35)];
+          }
+        }
+      }
+      path.push([x, y]);
+    }
+    return path;
+  },
+  // Which way that is from where she's facing: 0 is straight ahead, and more is to the right. null: she's there.
+  bearing() {
+    const a = this.ant;
+    const path = this.path(4);
+    if (!path.length) return null;
+    const [x, y] = path.at(-1);
+    const to = a.place === 'stem' ? Math.atan2(x - a.x, 0) : Math.atan2(y - a.y, x - a.x);
+    return (a.place === 'nest' ? -1 : 1) * turned(0, to - a.a, Math.PI);
+  },
+};
+
+/* ---- the ways to places, from wherever she is ---- */
+const downwards = { at: [0] };
+const outward = (a) => (a.place === 'stem' ? downwards : a.place === 'nest' ? { way: Nest.out } : null);
+// Close to a door, that's right through it.
+const inward = (a) => (a.place === 'stem' ? downwards : a.place === 'top' ? { way: Top.home, at: [Top.nearestDoor(a.x).x, DOOR_Z + 0.6] } : null);
+const toPlace = (a, x, z) => outward(a) ?? { at: [x, z] };
+const toRoom = (a, ch, at = [ch.x, ch.y]) => inward(a) ?? { way: ch.way, at };
+const nearestRoom = (a, kind) => {
+  const c = a.place === 'nest' ? nestCell(a.x, a.y) : -1;
+  const far = (ch) => (c < 0 ? 0 : ch.way.dist[c]);
+  return Nest.of(kind).reduce((x, ch) => (!x || far(ch) < far(x) ? ch : x), null);
+};
+const inRoom = (a, ch) => a.place === 'nest' && Nest.within(ch, a.x, a.y) < 0.96;
+const apartFrom = (a, x, y) => Math.hypot(x - a.x, y - a.y);
+// Whether something's in front of her, near enough to touch.
+const before = (a, x, y, far, wide = 1.2) => apartFrom(a, x, y) < far && Math.abs(turned(0, Math.atan2(y - a.y, x - a.x) - a.a, Math.PI)) < wide;
+const dust = (a, dt) => {
+  a.jaw = a.nod = 1;
+  if (rnd() < dt * 9) Bits.add([a.x + Math.cos(a.a) * 0.6, a.y + Math.sin(a.a) * 0.6, -Nest.deep(a.x, a.y) + 0.4], [between(-0.7, 0.7), between(-0.7, 0.7), between(0.3, 1)], 0.04, soilAt(a.y), 0.7);
+};
+const chew = (a) => (a.jaw = a.nod = 1);
+const stroke = (a) => (a.feel = 1);
+const count = (what, n = 1) => {
+  You.did[what] += n;
+  Sound.did('done');
+};
+
+// Things that won't wait, whatever she's meant to be doing.
+function trouble(a) {
+  if (a.task === 'mob') return { say: 'You’re on its back! Bite, and pull back to let go', to: null, act: { name: 'Bite', takes: 0.2, each: chew, run: biteSpider } };
+  if (a.task === 'haul') {
+    const n = a.food.crew.length;
+    return { say: n < 4 ? `It takes four to shift it, and there ${n === 1 ? 'is one' : `are ${n}`} of you` : `Heave! ${n} of you are carrying it home`, to: null, act: { name: 'Let go', takes: 0.1, run: () => You.drop(a) } };
+  }
+  const guard = You.mode === 'guard';
+  if (Raid.on && !a.queen) {
+    let foe = null;
+    Crowd.near(a.place, a.x, a.y, guard ? 6 : 2.4, (b, d) => {
+      if (b.side && (!foe || d < foe.d)) foe = { b, d };
+    });
+    if (foe) {
+      const { b, d } = foe;
+      const act = d < 1.15 ? { name: 'Bite', takes: 0.22, each: chew, run: () => biteFoe(a, b) } : null;
+      return { say: guard ? (act ? 'Bite it, and keep biting' : 'A red ant! Get after it') : 'A red ant! Bite back, or run for it', to: guard ? { at: [b.x, b.y] } : null, act };
+    }
+  }
+  if (guard) return null;
+  if (a.place === 'top' && Spider.threat && Math.hypot(Spider.x - a.x, Spider.z - a.y) < (Spider.prey === a ? 14 : 5)) {
+    return { say: Spider.prey === a ? 'The spider’s after you! Get underground' : 'A spider! Get underground', to: inward(a) };
+  }
+  if (a.place === 'nest' && Pool.at(a.x, a.y) > 0.5 && !a.queen && You.mode !== 'nurse') return { say: 'Water! Get to higher ground', to: { way: Nest.out } };
+  return null;
+}
+function biteFoe(a, b) {
+  if (!b.alive || b.place !== a.place || apartFrom(a, b.x, b.y) > 1.5) return;
+  if (b.task !== 'fight') {
+    letGo(b);
+    b.foe = a;
+    b.do('fight');
+  }
+  Sound.did('bite');
+  if (a.place === 'top') Top.lay('alarm', a.x, a.y, 0.4);
+  Bits.puff(...V3.add(b.pose.p, b.pose.u, 0.2), 4, 1.2, '#852815');
+  b.hp -= a.bite * between(0.2, 0.34);
+  if (b.hp > 0) return;
+  Raid.fallen++;
+  kill(b);
+  count('guard');
+}
+function biteSpider(a) {
+  if (!Spider.threat || a.task !== 'mob') return;
+  Sound.did('bite');
+  Spider.hp -= a.bite * 0.55;
+  Bits.puff(...V3.add(a.pose.p, a.pose.f, 0.5), 3, 1, '#6a5240');
+}
+
+// What to do with whatever's in her jaws.
+const CARRYING = {
+  food(a) {
+    const ch = nearestRoom(a, 'larder');
+    const act = inRoom(a, ch) ? { name: 'Store it', takes: 0.35, run: stow } : null;
+    const say = act ? 'Put it down with the rest' : a.place === 'nest' ? 'Take it down to the larder' : 'Take it home. The trail you leave shows others the way';
+    return { say, to: toRoom(a, ch), act };
+  },
+  soil(a) {
+    if (a.place !== 'top') return { say: 'Carry the soil up and out', to: outward(a) };
+    const door = Top.nearestDoor(a.x);
+    const far = apartFrom(a, door.x, DOOR_Z);
+    return far > 1.4
+      ? { say: 'Tip it out round the door, to keep the rain from running in', to: null, act: { name: 'Tip it out', takes: 0.4, run: tipOut } }
+      : { say: 'A little further from the door', to: { at: [door.x + (a.x - door.x) * 2, DOOR_Z - 2.6] } };
+  },
+  brood(a) {
+    const b = You.goal;
+    if (!b || !b.held) {
+      a.carry = null;
+      return null;
+    }
+    const act = inRoom(a, b.ch) ? { name: 'Put it down', takes: 0.4, run: bedDown } : null;
+    return { say: act ? 'Put it down with the others' : b.ch.kind === 'nursery' ? 'Carry it to the nursery' : 'Carry it somewhere dry', to: toRoom(a, b.ch), act };
+  },
+  meal(a) {
+    if (!(You.goal?.stage === 1 && You.goal.fed < MEALS && !You.goal.held)) aim(a, hungry(a));
+    const b = You.goal;
+    if (!b) {
+      a.carry = { kind: 'food', colour: a.carry.colour };
+      return CARRYING.food(a);
+    }
+    const near = a.place === 'nest' && apartFrom(a, b.x, b.y) < 0.85;
+    return { say: near ? 'Feed the larva' : 'Take it to a hungry larva', to: toRoom(a, b.ch, [b.x, b.y]), act: near ? { name: 'Feed it', takes: 0.9, each: chew, run: feedLarva } : null };
+  },
+  body(a) {
+    const near = a.place === 'top' && apartFrom(a, MIDDEN.x, MIDDEN.z) < 1.6;
+    return { say: near ? 'Lay it down here' : 'Take it out to the heap, away from the nest', to: near ? null : toPlace(a, MIDDEN.x, MIDDEN.z), act: near ? { name: 'Lay it down', takes: 0.4, run: layDown } : null };
+  },
+};
+function stow(a) {
+  if (Colony.store.length < Colony.room()) Colony.store.push(a.carry.colour);
+  Colony.gathered++;
+  a.carry = null;
+  a.crop = 1;
+  a.trips++;
+  if (You.mode === 'forager') count('forager');
+  const n = a.known ? rouse(a, 3) : 0;
+  if (n) hint(`${many(n, 'ant')} set off along your trail.`);
+}
+function tipOut(a) {
+  Top.tip(a.x + Math.cos(a.a) * 0.5, a.y + Math.sin(a.a) * 0.5, a.carry.colour);
+  a.carry = null;
+  a.trips++;
+  count('digger');
+}
+function bedDown(a) {
+  const b = You.goal;
+  const [x, y] = [a.x + Math.cos(a.a) * 0.4, a.y + Math.sin(a.a) * 0.4];
+  Object.assign(b, { ...(Nest.clearAt(x, y) > 0.2 ? { x, y } : { x: a.x, y: a.y }), held: false, by: null, stray: false });
+  You.goal = a.carry = null;
+  a.trips++;
+  count('nurse');
+}
+function feedLarva(a) {
+  const b = You.goal;
+  if (!b || b.gone) return;
+  b.fed++;
+  b.hungry = 0;
+  b.by = null;
+  You.goal = a.carry = null;
+  count('nurse');
+}
+function layDown(a) {
+  Object.assign(a.carry.body, { x: a.x, y: a.y, place: 'top', held: false, buried: true, a: rnd() * TAU });
+  a.carry = null;
+}
+// Settles on something to see to, so that nobody else does.
+function aim(a, b) {
+  if (You.goal?.by === a) You.goal.by = null;
+  You.goal = b ?? null;
+  if (b) b.by = a;
+}
+// The nearest of the brood that something's true of. One another nurse is on her way to will do, for want of any.
+function brood(a, is) {
+  const could = Brood.all.filter((b) => !b.held && !b.gone && is(b));
+  const free = could.filter((b) => !b.by || b.by === a);
+  return (free.length ? free : could).reduce((x, b) => (!x || apartFrom(a, b.x, b.y) < apartFrom(a, x.x, x.y) ? b : x), null);
+}
+const hungry = (a) => brood(a, (b) => b.stage === 1 && b.fed < MEALS && b.t > 6 + b.fed * 14);
+
+const JOB = {
+  forager(a) {
+    if (a.calling) return { say: 'Too heavy for one. Run home and fetch some help', to: inward(a) };
+    if (a.place === 'nest') return { say: 'Go up and out to find some food', to: outward(a) };
+    if (a.place === 'stem') return milking(a);
+    const gap = (f) => apartFrom(a, f.x, f.z) - reach(f);
+    const f = Top.food.reduce((x, o) => (o.up <= 0 && !(o.fall > 0) && gap(o) < 0.62 && (!x || gap(o) < gap(x)) ? o : x), null);
+    if (f && before(a, f.x, f.z, 9, 1.3)) {
+      if (f.cut) return { say: `Cut a piece off ${FOOD[f.kind].what}`, to: null, act: { name: 'Bite', takes: 0.9, each: chew, run: () => slice(a, f) } };
+      return f.called || f.crew.length > 2
+        ? { say: 'It takes at least four to shift this', to: null, act: { name: 'Grab hold', takes: 0.2, run: () => hold(a, f) } }
+        : { say: 'A grub. See how heavy it is', to: null, act: { name: 'Tug it', takes: 0.7, each: chew, run: () => tug(a, f) } };
+    }
+    if (!Top.food.includes(You.goal)) You.goal = Top.food.reduce((x, o) => (o.up <= 0 && (!x || gap(o) < gap(x)) ? o : x), null);
+    if (You.goal) return { say: `You can smell something${gap(You.goal) < FOOD[You.goal.kind].smell ? `: it’s ${FOOD[You.goal.kind].what}` : ' over there'}`, to: { at: [You.goal.x, You.goal.z] } };
+    if (Aphids.ready().length) return { say: 'No food about. The aphids on that plant have honeydew', to: toPlace(a, PLANT.x, PLANT.z), act: climbing(a) };
+    return { say: 'Nothing about yet. Have a look round', to: null };
+  },
+  digger(a) {
+    if (a.place !== 'nest') return { say: 'Go down into the nest to dig', to: inward(a) };
+    let bit = null;
+    for (let s = 0.2; s < 0.8 && !bit; s += 0.1) {
+      const [x, y] = [a.x + Math.cos(a.a) * s, a.y + Math.sin(a.a) * s];
+      if (!Nest.isDug(x, y)) bit = [a.x + Math.cos(a.a) * (s + 0.2), a.y + Math.sin(a.a) * (s + 0.2)];
+    }
+    const c = bit ? nestCell(...bit) : -1;
+    const act = c >= 0 && (Nest.plan[c] || Nest.soft(c)) ? { name: 'Dig', takes: 0.8, each: dust, run: () => mouthful(a, ...bit) } : null;
+    const { edge, dig } = Nest;
+    if (!edge.length) return { say: act ? 'Dig, and make a tunnel of your own' : bit ? 'That won’t give. Try another wall' : 'Walk up to any wall and dig where you like', to: null, act };
+    const near = dig.dist[nestCell(a.x, a.y)] < 40 ? edge.reduce((x, e) => (apartFrom(a, cellX(e), cellY(e)) < apartFrom(a, cellX(x), cellY(x)) ? e : x)) : null;
+    return { say: near ? 'This is where they’re digging. Dig in' : act ? 'Dig here, or go and help with the new tunnel' : 'Help with the new tunnel, or dig any wall you like', to: { way: dig, at: near === null ? undefined : [cellX(near), cellY(near)] }, act };
+  },
+  nurse(a) {
+    const home = nearestRoom(a, 'nursery');
+    if (a.place !== 'nest') return { say: 'Go in to the nursery', to: inward(a) };
+    const lost = (b) => b.slot < 0 || b.stray;
+    const wet = (b) => b.soaked > 0;
+    const g = You.goal;
+    if (!(g?.by === a && !g.held && (lost(g) || wet(g) || (g.stage === 1 && g.fed < MEALS)))) {
+      const egg = brood(a, lost);
+      const larva = Colony.store.length ? hungry(a) : null;
+      aim(a, brood(a, wet) ?? (egg && larva && egg.by && egg.by !== a ? larva : (egg ?? larva)));
+    }
+    const b = You.goal;
+    if (b && (lost(b) || wet(b))) {
+      const near = apartFrom(a, b.x, b.y) < 0.85;
+      const act = near ? { name: 'Pick it up', takes: 0.35, each: chew, run: () => pickUpOne(a, b) } : null;
+      return { say: wet(b) ? 'The young are getting wet! Move them somewhere dry' : b.stray ? 'One of the young has been left lying about' : 'The queen has laid an egg. Fetch it', to: toRoom(a, b.ch, [b.x, b.y]), act };
+    }
+    if (b) {
+      const ch = nearestRoom(a, 'larder');
+      return { say: 'A larva is hungry. Get it something from the larder', to: toRoom(a, ch), act: inRoom(a, ch) ? { name: 'Take some', takes: 0.3, run: () => serve(a) } : null };
+    }
+    const young = brood(a, (o) => apartFrom(a, o.x, o.y) < 0.9);
+    return { say: young ? 'All fed. Lick them clean, and they’ll grow faster' : 'All’s well. Look in on the nursery', to: toRoom(a, home), act: young ? { name: 'Lick it', takes: 0.9, each: chew, run: () => lick(young) } : null };
+  },
+  guard(a) {
+    if (Spider.threat && !Spider.state.is('leaving')) {
+      const near = a.place === 'top' && Math.hypot(Spider.x - a.x, Spider.z - a.y) < 2.4;
+      return { say: near ? 'Jump on its back!' : 'A spider! Go and see it off', to: toPlace(a, Spider.x, Spider.z), act: near ? { name: 'Jump on', takes: 0.1, run: jumpOn } : null };
+    }
+    if (Raid.on) {
+      const foe = Colony.ants.reduce((x, b) => (b.side && b.place === 'top' && (!x || apartFrom(a, b.x, b.y) < apartFrom(a, x.x, x.y)) ? b : x), null);
+      if (a.place === 'nest') return { say: 'Red ants are coming! Meet them at the door', to: outward(a) };
+      return { say: 'Red ants are coming! Keep them out', to: foe ? toPlace(a, foe.x, foe.y) : inward(a) };
+    }
+    if (Ladybug.state.is('grazing', 'arriving')) return seeOff(a);
+    if (a.place !== 'top') return { say: a.place === 'stem' ? 'All quiet up here. Climb down and keep watch' : 'All quiet in here. Go up and keep watch', to: outward(a) };
+    const door = Top.nearestDoor(a.x);
+    const round = (((You.beat % 5) + 0.5) / 5) * Math.PI;
+    const at = [clamp(door.x + Math.cos(round) * 5.5, -16, 16), DOOR_Z - 0.8 - Math.sin(round) * 5];
+    if (apartFrom(a, ...at) < 0.9) You.beat++;
+    return { say: S.surprises ? 'All quiet. Walk the rounds and keep watch' : 'All quiet. Switch Surprises on for some trouble', to: { at } };
+  },
+  queen(a) {
+    const full = Colony.size + Brood.all.length >= MOST_ANTS || Brood.all.length >= Nest.of('nursery').length * CRIBS + 8;
+    if (!Colony.store.length) return { say: 'The larder’s empty, so there’s nothing to make eggs from', to: null };
+    if (full) return { say: 'The nurseries are full. Give the nurses a moment', to: null };
+    return { say: 'Lay eggs. The nurses will take them away', to: null, act: { name: 'Lay an egg', takes: 1.8, run: layEgg } };
+  },
+};
+function slice(a, f) {
+  if (f.amount <= 0) return;
+  f.amount--;
+  f.found = true;
+  if (f.kind !== 'seed') a.known = f;
+  if (f.amount <= 0 && f.kind !== 'seed') News.say(`They carried off the last of ${FOOD[f.kind].what}.`);
+  a.carry = { kind: 'food', colour: oneOf(FOOD[f.kind].colours) };
+  a.since = 0;
+  Sound.did('bite');
+}
+function tug(a, f) {
+  f.called = f.found = true;
+  a.known = f;
+  a.calling = true;
+  a.since = 0;
+  f.wriggle += 1;
+}
+function hold(a, f) {
+  if (f.cut || f.amount <= 0) return;
+  a.slot = Math.atan2(a.y - f.z, a.x - f.x) - f.a;
+  a.food = f;
+  f.crew.push(a);
+  a.task = 'haul';
+}
+const climbing = (a) => (a.place === 'top' && apartFrom(a, PLANT.x, PLANT.z) < 1 ? { name: 'Climb up', takes: 0.1, run: climbUp } : null);
+function climbUp(a) {
+  const [dx, dz] = [a.x - PLANT.x, a.y - PLANT.z];
+  let [th, best] = [0, -Infinity];
+  for (let k = 0; k < 16; k++) {
+    const { out } = Stem.skin(0.07, (k / 16) * TAU);
+    const s = out[0] * dx + out[2] * dz;
+    if (s > best) [th, best] = [(k / 16) * TAU, s];
+  }
+  a.hop('stem', 0.08, th, Math.PI / 2);
+  You.hopped = 0.6;
+}
+// Up the plant, where the aphids are.
+function milking(a) {
+  const near = (p) => Math.abs(p.s - a.x) * Stem.long;
+  const one = Aphids.ready().reduce((x, p) => (!x || near(p) < near(x) ? p : x), null);
+  if (!one) return { say: 'They’ve no honeydew to give yet. Climb down, or wait', to: downwards };
+  const act = near(one) < 0.6 ? { name: 'Stroke it', takes: 1.5, each: stroke, run: () => milk(a, one) } : null;
+  return { say: act ? 'Stroke it with your feelers and it’ll give you honeydew' : 'Climb up to the aphids', to: { at: [one.s, one.th] }, act };
+}
+function milk(a, p) {
+  if (p.alive < 1) return;
+  p.full = 0;
+  a.carry = { kind: 'food', colour: oneOf(DEW), dew: true };
+  a.since = 0;
+}
+function seeOff(a) {
+  const say = 'A ladybug is eating the aphids. Climb up and see it off';
+  if (a.place !== 'stem') return { say, to: toPlace(a, PLANT.x, PLANT.z), act: climbing(a) };
+  const near = Ladybug.state.is('grazing') && Math.abs(Ladybug.s - a.x) * Stem.long < 1.4;
+  return { say: near ? 'Nip it until it goes' : say, to: { at: [Ladybug.s, Ladybug.th] }, act: near ? { name: 'Nip it', takes: 0.25, each: chew, run: nip } : null };
+}
+function nip() {
+  if (!Ladybug.state.is('grazing')) return;
+  Sound.did('bite');
+  Ladybug.bother += 1.1;
+  if (Ladybug.bother < 4.2) return;
+  Ladybug.bother = 5.1; // the last straw
+  count('guard');
+}
+function mouthful(a, x, y) {
+  if (!Nest.bite(x, y, true)) return;
+  Colony.dug++;
+  Sound.scratch();
+  a.carry = { kind: 'soil', colour: soilAt(y), r: between(0.13, 0.18) };
+  // somewhere the colony can start a gallery of its own from, later on
+  if (Nest.nodes.every(([nx, ny]) => Math.hypot(nx - x, ny - y) > 1.6)) Nest.nodes.push([x, y]);
+}
+function pickUpOne(a, b) {
+  if (b.gone || b.held) return;
+  const crib = Brood.crib(b.soaked > 0 || Pool.amount > 3);
+  if (!crib) {
+    hint('There’s nowhere dry to take it.');
+    return;
+  }
+  Object.assign(b, crib, { held: true, by: a });
+  You.goal = b;
+  a.carry = { kind: 'brood', stage: b.stage, seed: b.seed };
+}
+function serve(a) {
+  if (Colony.store.length) a.carry = { kind: 'meal', colour: Colony.store.pop() };
+}
+function lick(b) {
+  const { lasts } = STAGES[b.stage];
+  if (!b.gone) b.t = Math.max(b.t, Math.min(b.t + 4, lasts * 0.9));
+  count('nurse');
+}
+function jumpOn(a) {
+  if (!Spider.threat || Spider.mob.includes(a)) return;
+  a.slot = Math.atan2(a.y - Spider.z, a.x - Spider.x) - Spider.a;
+  Spider.mob.push(a);
+  a.task = 'mob';
+}
+function layEgg(a) {
+  const [x, y] = [a.x - Math.cos(a.a) * 0.95, a.y - Math.sin(a.a) * 0.95];
+  Brood.lay(...(Nest.clearAt(x, y) > 0.2 ? [x, y] : [a.x, a.y]));
+  count('queen');
+}
+
+// What else there is to do right here, when her job has nothing.
+function aside(a) {
+  if (a.place === 'nest' && !a.carry && a.crop < 0.6 && Colony.store.length) {
+    const ch = nearestRoom(a, 'larder');
+    if (inRoom(a, ch)) return { name: 'Eat', takes: 0.9, each: chew, run: eatUp };
+  }
+  if (!a.carry && !a.queen) {
+    const body = Top.bodies.find((b) => !b.held && !b.buried && b.t > 2 && b.place === a.place && before(a, b.x, b.y, 1));
+    if (body) return { name: 'Pick it up', takes: 0.4, each: chew, run: () => takeAway(a, body) };
+  }
+  let other = null;
+  Crowd.near(a.place, a.x, a.y, 1.15, (b) => {
+    if (b === a || b.side || BUSY.has(b.task) || !before(a, b.x, b.y, 1.15, 0.8)) return false;
+    other = b;
+    return true;
+  });
+  if (other) return { name: 'Say hello', takes: 0.5, each: stroke, run: () => greet(a, other) };
+  return a.carry || a.queen ? null : climbing(a);
+}
+function eatUp(a) {
+  if (!Colony.store.length) return;
+  Colony.store.pop();
+  a.crop = 1;
+}
+function takeAway(a, body) {
+  if (body.held) return;
+  body.held = true;
+  a.carry = { kind: 'body', body };
+}
+function greet(a, b) {
+  if (!b.alive) return;
+  b.pause = 1.2;
+  b.meet = 9;
+  a.feel = 1;
+  Sound.did('hello');
+  if (a.crop < 0.7 && b.crop > a.crop + 0.15) {
+    a.crop = b.crop = (a.crop + b.crop) / 2;
+    b.sharing = 1.2;
+    Colony.shared++;
+    hint('It shares a drop of food with you.');
+  } else hint(b.queen ? 'The queen touches your feelers with hers.' : `A ${b.job === 'rest' ? 'resting worker' : b.job}. You smell like family.`);
+}
+
+/* ------------------------------------------------------------------ *
  *  WEBGL HELPERS
  * ------------------------------------------------------------------ */
 const M4 = {
@@ -3101,9 +3940,9 @@ const M4 = {
     o[15] = 1;
     return o;
   },
-  look(e, c) {
+  look(e, c, up = [0, 1, 0]) {
     const z = V3.norm(V3.sub(e, c));
-    const x = V3.norm(V3.cross([0, 1, 0], z));
+    const x = V3.norm(V3.cross(up, z));
     const y = V3.cross(z, x);
     return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -V3.dot(x, e), -V3.dot(y, e), -V3.dot(z, e), 1]);
   },
@@ -3297,7 +4136,7 @@ float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
 `;
 // Light: the sun with its shadows, the sky, and a lamp of its own for the nest, so it can be seen into at any hour.
 G.light = `
-uniform sampler2DShadow uShadow;
+uniform sampler2DShadow uShadow;uniform float uSelf;
 out vec4 oC;
 const vec3 LAMP=vec3(-.27,.46,.846);
 float shade(vec3 P,vec3 N){
@@ -3314,7 +4153,7 @@ float shade(vec3 P,vec3 N){
 }
 vec3 lit(vec3 P,vec3 N,vec3 alb,float gloss,float ao,float inside,float soft){
  vec3 V=normalize(uEye-P);
- float sh=shade(P,N),nl=dot(N,uSun);
+ float sh=shade(P,N)*(1.-uSelf*min(1.,inside*1.9)),nl=dot(N,uSun);
  float d=mix(max(nl,0.),smoothstep(-.7,1.,nl)*.85,soft);
  float lamp=max(0.,dot(N,LAMP));
  vec3 amb=mix(mix(uGndC,uSkyC,N.y*.5+.5),uNestC*(.42+.58*mix(lamp,.8,soft*.6)),inside);
@@ -3327,6 +4166,8 @@ vec3 lit(vec3 P,vec3 N,vec3 alb,float gloss,float ao,float inside,float soft){
   vec3 env=mix(mix(uGndC,uSkyC*1.2,smoothstep(-.3,.5,R.y)),uNestC*.5*smoothstep(-.4,.9,dot(R,LAMP)),inside);
   c+=uSunC*h*sh*max(nl,0.)*(.05+f)*gloss+uNestC*l*(.06+f)*gloss*inside+env*f*gloss*gloss*ao;
  }
+ // down a tunnel, an ant makes out what's near and not much further
+ if(uSelf>0.){vec3 q=uEye-P;c*=mix(1.,.10+1.25/(1.+dot(q,q)*.085),uSelf*min(1.,inside*1.9));}
  return c;
 }
 // Far off is kept beside the colour, for the lens.
@@ -3353,11 +4194,12 @@ vec3 soil(vec2 q,float y,out float bump,out float gloss){
  return k;
 }
 `;
+// uLid: the other half of every gallery and chamber, a low roof over it, which is only there for an ant that's in one.
 G.faceV = `
-layout(location=0) in vec3 aP;out vec3 vP;
-void main(){vP=aP;if(aP.z==0.&&abs(aP.x)<17.99)vP.z=-textureLod(uNest,nuv(aP.xy),0.).r;gl_Position=uVP*vec4(vP,1.);}`;
+layout(location=0) in vec3 aP;uniform float uLid;out vec3 vP;
+void main(){vP=aP;if(aP.z==0.&&abs(aP.x)<17.99)vP.z=textureLod(uNest,nuv(aP.xy),0.).r*(uLid>0.?uLid:-1.);gl_Position=uVP*vec4(vP,1.);}`;
 G.faceF = `
-in vec3 vP;uniform float uSide,uSmellOn;uniform sampler2D uSmell;
+in vec3 vP;uniform float uSide,uSmellOn,uLid;uniform sampler2D uSmell;
 void main(){
  vec3 P=vP,N=vec3(uSide,0,0);float d=0.,ao=1.,inside=.55;vec2 q=P.zy;
  vec2 uv=nuv(P.xy);
@@ -3367,6 +4209,8 @@ void main(){
   float dx=textureLod(uNest,uv+vec2(e.x,0),0.).r-textureLod(uNest,uv-vec2(e.x,0),0.).r;
   float dy=textureLod(uNest,uv-vec2(0,e.y),0.).r-textureLod(uNest,uv+vec2(0,e.y),0.).r;
   N=normalize(vec3(dx,dy,.4));
+  if(uLid>0.)N=normalize(vec3(vec2(dx,dy)*uLid,-.4));
+  inside=mix(.55,.12,uSelf*smoothstep(1.8,.2,high(vec2(P.x,-.1))-P.y)); // daylight, by the door
  }
  if(P.y>high(vec2(clamp(P.x,-17.98,17.98),P.z)))discard;
  float bump,gl;vec3 c=soil(q,P.y,bump,gl);
@@ -3652,16 +4496,16 @@ void main(){vec2 q=vP.xz;float b=floor(q.y/6.5);vec2 u=vec2(q.x*.012+hash(b)*3.,
 
 /* ---- the lens ---- */
 G.blurF = `
-in vec2 vU;uniform sampler2D uFrom;uniform vec2 uStep;uniform float uFocus,uDeep;out vec4 oC;
-float weight(float z){return .12+clamp(abs(z-uFocus)/max(z,.01)*uDeep,0.,1.);}
+in vec2 vU;uniform sampler2D uFrom;uniform vec2 uStep;uniform float uFocus,uDeep,uNear;out vec4 oC;
+float weight(float z){return .12+clamp(max(z-uFocus,(uFocus-z)*uNear)/max(z,.01)*uDeep,0.,1.);}
 void main(){vec4 s=vec4(0.);float t=0.;
  for(int i=0;i<12;i++){float a=float(i)*2.39996,r=sqrt(float(i)+.5)/3.46;vec4 c=texture(uFrom,vU+vec2(cos(a),sin(a))*r*uStep);float w=weight(c.a);c.rgb=min(c.rgb,vec3(9.));s+=c*w;t+=w;}
  oC=s/t;}`;
 G.finalF = `
-in vec2 vU;uniform sampler2D uSharp,uSoft,uSofter;uniform float uFocus,uDeep,uGlow;out vec4 oC;
+in vec2 vU;uniform sampler2D uSharp,uSoft,uSofter;uniform float uFocus,uDeep,uNear,uGlow;out vec4 oC;
 void main(){
  vec4 a=texture(uSharp,vU),b=texture(uSoft,vU),d=texture(uSofter,vU);
- float z=min(a.a,mix(a.a,b.a,.6));float k=clamp(abs(z-uFocus)/max(z,.01)*uDeep-.05,0.,1.);
+ float z=min(a.a,mix(a.a,b.a,.6));float k=clamp(max(z-uFocus,(uFocus-z)*uNear)/max(z,.01)*uDeep-.05,0.,1.);
  vec3 c=mix(mix(a.rgb,b.rgb,smoothstep(.0,.42,k)),d.rgb,smoothstep(.35,1.,k));
  c+=max(d.rgb-1.05,0.)*uGlow;
  vec2 v=vU-.5;c*=1.-dot(v,v)*.52;
@@ -4037,7 +4881,9 @@ function grain() {
 /* ------------------------------------------------------------------ *
  *  THE LIGHT, AND THE EYE
  * ------------------------------------------------------------------ */
-const Cam = { fov: 0.46, eye: [0, 0, 60], at: [0, -6, -4], far: 60, shift: [0, 0], VP: null };
+// inside: how far into an ant's own eyes the view has gone, from 0 to 1. lid: whether galleries have their roofs on.
+const Cam = { fov: 0.46, eye: [0, 0, 60], at: [0, -6, -4], far: 60, shift: [0, 0], VP: null, inside: 0, lid: false };
+const LID = 0.5; // how high a gallery's roof is, next to how deep it is
 const Light = {
   sun: [0, 1, 0],
   update() {
@@ -4198,8 +5044,11 @@ const Stage = {
       const colour = a.side ? INK.rival : a.queen ? INK.queen : a.major ? INK.dark : a.age < 60 ? V3.mix(INK.young, INK.worker, smooth(10, 60, a.age)) : INK.worker;
       const size = a.age < 1.5 && !a.queen && !a.side ? a.size * (0.4 + 0.4 * a.age) : a.size;
       const cross = a.task === 'fight' || a.task === 'mob' || a.task === 'rally' ? 0.6 : 0;
-      this.ant(p, size, f, u, a.phase % 1, clamp01(a.gait), colour, inside, a.major ? 1.32 : a.queen ? 0.86 : 1, a.queen ? 1.62 : 0.9 + 0.16 * Math.min(1, a.crop), a.jaw, a.feel, 0, cross, a.seed, a.nod);
-      if (a.carry) this.load(a.carry, p, f, u, size, inside);
+      const own = a === You.ant && Cam.inside > 0.55 && Sight.back < 0.2; // no head in the way of her eyes, and the feelers are drawn apart
+      if (own) this.own(a, colour, inside);
+      else if (Cam.inside > 0.9 && Sight.back < 0.2) this.aside(a, p);
+      this.ant(p, size, f, u, a.phase % 1, clamp01(a.gait), colour, inside, own ? 0.001 : a.major ? 1.32 : a.queen ? 0.86 : 1, a.queen ? 1.62 : 0.9 + 0.16 * Math.min(1, a.crop), a.jaw, a.feel, 0, cross, a.seed, a.nod);
+      if (a.carry) this.load(a.carry, own ? this.held(size, f, u) : p, f, u, size, inside);
       else if (a.sharing > 0) this.blob(0, ...[0, 1, 2].map((d) => p[d] + f[d] * size * 0.6 + u[d] * size * 0.17), 0.05, 0.05, 0.05, light3('#ffd070'), { gloss: 0.9, inside, glow: 1 });
     }
     for (const b of Top.bodies) {
@@ -4212,9 +5061,60 @@ const Stage = {
     this.nest();
     this.top();
     this.visitors(k);
+    if (Cam.inside > 0.9 && You.led) this.lead();
     for (const b of Bits.all) {
       const r = b.r * Math.min(1, b.t * 4);
       this.blob(b.wet ? 0 : 1, ...b.p, r, r, r, light3(b.colour), { gloss: b.wet ? 0.95 : 0.1, rough: b.wet ? 0 : 0.2, inside: b.p[2] > -2 && b.p[1] < -0.8 ? 1 : 0 });
+    }
+  },
+  // An ant that would go right through the player's eyes is drawn squeezing by to one side.
+  aside(a, p) {
+    const d = V3.sub(p, Cam.eye);
+    const far = Math.hypot(...d);
+    const room = (a.side ? 0.34 : 0.62) * smooth(1.5, 0.7, far);
+    const across = V3.dot(d, Cam.right);
+    if (room <= 0) a.passes = 0;
+    else a.passes ||= across < 0 ? -1 : 1; // the same side until it's past
+    const need = room - across * a.passes;
+    if (room > 0 && need > 0) for (let i = 0; i < 3; i++) p[i] += Cam.right[i] * a.passes * need;
+  },
+  // Where she'd have to be standing for what she carries to be low in front of her eyes, and out of the way.
+  held(size, f, u) {
+    const { eye, ahead, up } = Cam;
+    return [0, 1, 2].map((d) => eye[d] + ahead[d] * 0.92 - up[d] * 0.5 - f[d] * size * 0.66 - u[d] * size * 0.17);
+  },
+  // What an ant sees of herself: her feelers, and her jaws when they're busy.
+  own(a, colour, inside) {
+    const { eye, ahead, right, up } = Cam;
+    const at = (f, r, h) => [0, 1, 2].map((d) => eye[d] + (ahead[d] * f + right[d] * r + up[d] * h) * a.size);
+    const pale = colour.map((v) => v * 1.5 + 0.012);
+    for (const s of [1, -1]) {
+      const [w1, w2] = [Math.sin(time * (3 + a.feel * 9) + s * 1.3 + a.seed), Math.cos(time * (2.3 + a.feel * 8) + s * 2 + a.seed)];
+      const [base, elbow] = [at(0.16, s * 0.1, -0.21), at(0.36, s * (0.2 + 0.012 * w1), -0.1 + 0.012 * w2)];
+      const mid = at(0.52, s * (0.19 + 0.03 * w1), -0.15 + 0.02 * w2);
+      const tip = at(0.7, s * (0.15 + 0.06 * w1 * (0.4 + a.feel)), -0.24 + 0.035 * w2 - 0.03 * a.feel);
+      this.limb(base, 0.011 * a.size, elbow, 0.0085 * a.size, pale, 0.6, inside);
+      this.limb(elbow, 0.0085 * a.size, mid, 0.0095 * a.size, pale, 0.6, inside);
+      this.limb(mid, 0.0095 * a.size, tip, 0.0075 * a.size, pale, 0.5, inside);
+      if (a.jaw || a.carry) {
+        const open = a.jaw ? 0.03 + 0.03 * Math.sin(time * 15) : 0.05;
+        const joint = at(0.36, s * (0.085 + open), -0.27);
+        this.limb(at(0.2, s * 0.07, -0.25), 0.03 * a.size, joint, 0.024 * a.size, colour, 0.8, inside);
+        this.limb(joint, 0.024 * a.size, at(0.48, s * open * 0.7, -0.275), 0.006 * a.size, colour, 0.8, inside);
+      }
+    }
+  },
+  // The way to go next, as drops of scent laid along it.
+  lead() {
+    const { place } = You.ant;
+    const run = still.matches ? 0 : (time * 1.6) % 1;
+    const path = You.path(15);
+    const colour = light3('#ffcf5a').map((v) => v * 3.2);
+    for (let i = 1; i < path.length - 1; i++) {
+      const [x, y] = [mix(path[i][0], path[i + 1][0], run), mix(path[i][1], path[i + 1][1], run)];
+      const p = place === 'nest' ? [x, y, 0.05 - Nest.deep(x, y)] : place === 'top' ? [x, Top.at(x, y) + 0.05, y] : V3.add(Stem.skin(x, y).p, Stem.skin(x, y).out, 0.05);
+      const r = 0.038 * Math.sin(Math.PI * clamp01((i + run) / (path.length - 0.5))) ** 0.5;
+      this.blob(0, ...p, r, r, r, colour, { glow: 1, inside: place === 'nest' ? 1 : 0 });
     }
   },
   nest() {
@@ -4584,6 +5484,7 @@ const Render = {
     if (u.uWet) gl.uniform1f(u.uWet, Sky.soaked);
     if (u.uSoaked) gl.uniform1f(u.uSoaked, Sky.soaked);
     if (u.uNight) gl.uniform1f(u.uNight, L.night);
+    if (u.uSelf) gl.uniform1f(u.uSelf, Cam.lid ? smooth(0.6, 1, Cam.inside) : 0);
     if (u.uSway) gl.uniform1f(u.uSway, this.sway);
     if (u.uSmellOn) gl.uniform1f(u.uSmellOn, this.smell);
     if (u.uTheirs) gl.uniform2f(u.uTheirs, RIVALS.x, RIVALS.z);
@@ -4607,6 +5508,11 @@ const Render = {
     this.still.draw();
     const face = go('face');
     if (face.uSide) gl.uniform1f(face.uSide, 0);
+    if (Cam.lid) {
+      gl.uniform1f(face.uLid, LID);
+      this.face.draw();
+    }
+    gl.uniform1f(face.uLid, 0);
     this.face.draw();
     for (const [side, mesh] of this.sides) {
       if (face.uSide) gl.uniform1f(face.uSide, side);
@@ -4725,8 +5631,9 @@ const Render = {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.sceneF);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.sharpF);
     gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    const focus = Cam.far / 120;
-    const deep = this.soft ? 0 : 0.75 + 1.1 * smooth(45, 10, Cam.far);
+    const focus = mix(Cam.far, 7, Cam.inside) / 120;
+    const deep = this.soft ? 0 : mix(0.75 + 1.1 * smooth(45, 10, Cam.far), 0.55, Cam.inside);
+    const near = 1 - Cam.inside; // an ant's own feelers are as sharp as what they touch
     if (!this.soft) {
       const size = H / 700;
       for (const [from, to, radius] of [
@@ -4739,6 +5646,7 @@ const Render = {
         gl.uniform2f(u.uStep, radius / W, radius / H);
         gl.uniform1f(u.uFocus, focus);
         gl.uniform1f(u.uDeep, deep);
+        gl.uniform1f(u.uNear, near);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
     }
@@ -4749,6 +5657,7 @@ const Render = {
     const u = this.screen(this.P.final);
     gl.uniform1f(u.uFocus, focus);
     gl.uniform1f(u.uDeep, deep);
+    gl.uniform1f(u.uNear, near);
     gl.uniform1f(u.uGlow, this.soft ? 0 : 0.5);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   },
@@ -4777,6 +5686,7 @@ const Screen = machine(
       if (to === 'playing') run();
       else {
         handsOff();
+        letUp();
         if (to === 'paused') keep();
       }
       Sound.follow();
@@ -4817,6 +5727,7 @@ const Card = machine('card', { shut: ['following'], following: ['gone', 'shut'],
   onMove(to) {
     setHidden($('card'), to === 'shut');
     if (to !== 'following') Eye.ant = null;
+    showBe();
   },
 });
 
@@ -4904,7 +5815,6 @@ const clock = (hour) => {
   const minutes = Math.floor((hour * 60) / 10) * 10;
   return `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, '0')}`;
 };
-const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 const JOB_NAMES = { forager: 'Foraging', digger: 'Digging', nurse: 'Nursing', guard: 'Guarding', rest: 'Resting' };
 function showTabs() {
   for (const t of TABS) setAttr($(`${t}Tab`), 'aria-selected', String(Tab.is(t)));
@@ -4924,11 +5834,15 @@ function changed() {
   show();
   save();
 }
+// The way in to being an ant: whichever suits, or the one being followed.
+const mine = () => (Eye.ant?.alive && !Eye.ant.side ? Eye.ant : null);
+const showBe = () => setText($('be'), mine() ? 'Be this ant' : 'Be an ant');
 const age = (s) => (s < 90 ? 'Just hatched' : `${many(Math.round(s / 60), 'minute')} old`);
 const ROLES = { forager: 'Forager', digger: 'Digger', nurse: 'Nurse', guard: 'Guard', rest: 'Worker' };
 function showCard() {
   const { ant } = Eye;
   if (!ant) return;
+  showBe();
   if (!ant.alive) {
     Card.go('gone');
     setText($('doing'), ant.side ? 'Gone' : 'It has died');
@@ -4944,6 +5858,7 @@ function showNews() {
   const [newest] = News.log;
   setText($('news'), newest?.text ?? (Sky.light > 0.5 ? 'The colony is busy. Try dropping them something to eat.' : 'Night. Most of the colony is resting.'));
   if (newest === logged) return;
+  if (logged && amInside()) hint(newest.text, 5000); // the panel it'd be read on is out of the way
   logged = newest;
   $('log').replaceChildren(
     ...News.log.slice(0, 8).map(({ text, day, hour }) => {
@@ -4998,6 +5913,7 @@ const Eye = {
   wide: false,
 };
 const NEAREST = 5;
+const FAR_FOV = 0.46; // a long lens, from outside
 function frameView(dt) {
   const [W, H] = [innerWidth, innerHeight];
   const box = $('panel').getBoundingClientRect();
@@ -5008,15 +5924,16 @@ function frameView(dt) {
     $('hint').parentElement.style.setProperty('--panel-top', `${top}px`);
   }
   const ease = Eye.now && !still.matches ? 1 - Math.exp(-dt * 9) : 1;
-  Eye.below = mix(Eye.below, wide ? 0 : top, ease);
-  Eye.beside = mix(Eye.beside, wide ? W - box.left + 6 : 0, ease);
+  Eye.below = mix(Eye.below, wide ? 0 : Math.max(40, top), ease);
+  Eye.beside = mix(Eye.beside, wide ? Math.max(0, W - box.left + 6) : 0, ease);
   const free = [Math.max(120, W - Eye.beside), Math.max(120, H - Eye.below - 40)];
-  const seen = 2 * Math.tan(Cam.fov / 2);
+  const seen = 2 * Math.tan(FAR_FOV / 2);
   const across = free[0] > free[1] ? 43 : 19;
   Eye.fit = Math.max(((free[0] > free[1] ? 32 : 25) * H) / (seen * free[1]), (across * H) / (seen * free[0]));
   if (!Eye.now && free[0] <= free[1]) Eye.at = [-1.6, -5.6, -4];
-  if (Eye.ant) {
-    const { p } = Eye.ant.pose;
+  const who = Eye.ant ?? (amInside() ? You.ant : null);
+  if (who) {
+    const { p } = who.pose;
     for (let d = 0; d < 3; d++) Eye.at[d] = p[d];
   }
   Eye.az = clamp(Eye.az + Eye.spin * dt, -1.3, 1.3);
@@ -5039,15 +5956,26 @@ function frameView(dt) {
   Cam.eye[1] = Math.max(Cam.eye[1], -20.6);
   // never from inside the ground
   if (Cam.eye[2] < 0.5 && Math.abs(Cam.eye[0]) < 19) Cam.eye[1] = Math.max(Cam.eye[1], Top.at(Cam.eye[0], Cam.eye[2]) + 0.8);
-  Cam.shift = [-Eye.beside / W, (Eye.below - 40) / H];
-  const tall = Math.tan(Cam.fov / 2);
   const look = M4.look(Cam.eye, at);
-  Cam.ahead = [-look[2], -look[6], -look[10]];
-  Cam.right = [look[0], look[4], look[8]];
-  Cam.up = [look[1], look[5], look[9]];
+  aimCam({
+    eye: Cam.eye,
+    ahead: [-look[2], -look[6], -look[10]],
+    up: UPRIGHT,
+    fov: FAR_FOV,
+    near: Math.max(0.6, far * 0.12),
+    far: far + 170,
+    shift: [-Eye.beside / W, (Eye.below - 40) / H],
+  });
+}
+// Points the camera. Everything that needs to know where it is reads it from Cam.
+function aimCam({ eye, ahead, up, fov, near, far, shift }) {
+  const [W, H] = [innerWidth, innerHeight];
+  const tall = Math.tan(fov / 2);
+  const look = M4.look(eye, V3.add(eye, ahead), up);
+  Object.assign(Cam, { eye, fov, shift, ahead: [-look[2], -look[6], -look[10]], right: [look[0], look[4], look[8]], up: [look[1], look[5], look[9]] });
   Cam.across = Cam.right.map((v) => (v * tall * W) / H);
   Cam.over = Cam.up.map((v) => v * tall);
-  Cam.VP = M4.mul(M4.persp(Cam.fov, W / H, Math.max(0.6, far * 0.12), far + 170, ...Cam.shift), look);
+  Cam.VP = M4.mul(M4.persp(fov, W / H, near, far, ...shift), look);
 }
 // The direction from the eye through a point on the screen.
 function ray(x, y) {
@@ -5177,10 +6105,10 @@ view.addEventListener('pointerdown', (e) => {
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), slides: e.button === 2 || e.shiftKey, far: 0 });
   Eye.spin = 0;
   if (Hand.is('idle')) {
-    const using = TOOLS[Tool.state].drag && e.button === 0 && under(e.clientX, e.clientY);
+    const using = !amInside() && TOOLS[Tool.state].drag && e.button === 0 && under(e.clientX, e.clientY);
     Hand.go(using ? 'using' : 'looking');
     if (using) useTool(e.clientX, e.clientY, false);
-  } else if (Hand.is('looking', 'using') && fingers.size === 2) {
+  } else if (!amInside() && Hand.is('looking', 'using') && fingers.size === 2) {
     Hand.go('pinching');
     spread = apart();
   }
@@ -5199,6 +6127,7 @@ view.addEventListener('pointermove', (e) => {
     }
   } else if (Hand.is('looking')) {
     if (f.far < 6) return; // a tap that wobbled
+    if (amInside()) return lookRound(dx, dy);
     if (f.slides) return slide(dx, dy);
     const now = performance.now();
     const dt = Math.max(8, now - f.t) / 1000;
@@ -5221,7 +6150,10 @@ function lift(e) {
   if (Hand.is('using')) Hand.go('idle');
   else if (Hand.is('looking')) {
     Hand.go('idle');
-    if (f.far < 6 && e.type === 'pointerup') {
+    if (amInside()) {
+      if (f.far < 6 && e.type === 'pointerup') pressAct();
+      held = null;
+    } else if (f.far < 6 && e.type === 'pointerup') {
       const now = performance.now();
       const twice = now - lastTap.t < 330 && Math.hypot(f.x - lastTap.x, f.y - lastTap.y) < 30;
       lastTap = { t: twice ? -1e9 : now, x: f.x, y: f.y };
@@ -5239,12 +6171,12 @@ view.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    if (Screen.is('playing')) zoomBy(Math.exp(clamp(e.deltaY, -160, 160) * 0.0016), e.clientX, e.clientY);
+    if (Screen.is('playing') && !amInside()) zoomBy(Math.exp(clamp(e.deltaY, -160, 160) * 0.0016), e.clientX, e.clientY);
   },
   { passive: false },
 );
 view.addEventListener('keydown', (e) => {
-  if (!Screen.is('playing')) return;
+  if (!Screen.is('playing') || !Being.is('out')) return;
   const turn = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[e.key];
   if (turn && e.shiftKey) slide(-turn[0] * 500, turn[1] * 600);
   else if (turn) {
@@ -5387,6 +6319,16 @@ const Sound = {
   scratch() {
     if (this.may('scratch', 110)) this.rasp(2200 + Math.random() * 1600, 2.2, 0.05, 0.07 * smooth(60, 12, Cam.far) + 0.012);
   },
+  // What the player's own ant does.
+  did(what) {
+    if (what === 'bite' && this.may('bite', 90)) {
+      this.rasp(1500 + Math.random() * 500, 1.6, 0.07, 0.22);
+      this.note(210, 90, 0.06, 0.14, 'triangle');
+    } else if (what === 'done' && this.may('done', 200)) {
+      this.note(620, 640, 0.09, 0.07, 'triangle');
+      this.note(930, 960, 0.16, 0.07, 'triangle', 0.08);
+    } else if (what === 'hello' && this.may('hello', 200)) for (let k = 0; k < 5; k++) this.note(1500 + 260 * (k % 2), 1300, 0.03, 0.045, 'sine', k * 0.055);
+  },
   touch(tool) {
     if (tool === 'water' && this.may('drip', 70)) this.note(700 + Math.random() * 500, 1500, 0.07, 0.1);
     else if (tool === 'wipe' && this.may('wipe', 90)) this.rasp(1200, 0.8, 0.1, 0.05);
@@ -5418,6 +6360,362 @@ const Sound = {
     }
   },
 };
+
+/* ------------------------------------------------------------------ *
+ *  THROUGH AN ANT'S EYES
+ *  The view and the controls while the player is one of the ants. What
+ *  she can do, and how she walks, is You, with the colony's own rules.
+ * ------------------------------------------------------------------ */
+const MODE = {
+  forager: { name: 'Forager', what: 'Find food and lay a trail home', did: (n) => `${n} brought home`, icon: TOOLS.crumb.icon },
+  digger: { name: 'Digger', what: 'Bite out tunnels and carry the soil up', did: (n) => `${many(n, 'load')} dug`, icon: TOOLS.dig.icon },
+  nurse: { name: 'Nurse', what: 'Fetch the eggs and feed the larvae', did: (n) => `${n} cared for`, icon: '<path d="M12 3.5c3.6 0 6.5 5.3 6.5 9.6a6.5 6.5 0 0 1-13 0c0-4.3 2.9-9.6 6.5-9.6z"/><path d="M8.8 14a3.4 3.4 0 0 0 2.7 3"/>' },
+  guard: { name: 'Guard', what: 'See off red ants, spiders and ladybugs', did: (n) => `${n} seen off`, icon: '<path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M8.8 11.8l2.4 2.4 4.2-4.6"/>' },
+  queen: { name: 'Queen', what: 'Lay the eggs that keep the colony going', did: (n) => `${many(n, 'egg')} laid`, icon: '<path d="M4.5 16.5L3 7.5l5 3.8 4-6.8 4 6.8 5-3.8-1.5 9z"/><path d="M5 20h14"/>' },
+};
+// out: watching the colony. choosing: the sheet of modes is up. walking: the player has the legs. riding: she does as she
+// likes, and the player sees it all through her eyes. gone: she has died, and a card says how.
+const Being = machine(
+  'you',
+  {
+    out: ['choosing', 'walking'],
+    choosing: ['out', 'walking'],
+    walking: ['riding', 'gone', 'out'],
+    riding: ['walking', 'gone', 'out'],
+    gone: ['walking', 'out'],
+  },
+  'out',
+  {
+    onMove(to, from) {
+      letUp();
+      const inside = to === 'walking' || to === 'riding';
+      for (const id of ['panel', 'corner']) $(id).inert = to !== 'out';
+      $('switches').inert = to === 'choosing' || to === 'gone';
+      setHidden($('choose'), to !== 'choosing');
+      setHidden($('being'), !inside);
+      setHidden($('gone'), to !== 'gone');
+      if (inside) {
+        if (!Card.is('shut')) Card.go('shut');
+        setAttr($('ride'), 'aria-pressed', String(to === 'riding'));
+        showYou();
+        view.focus({ preventScroll: true });
+      } else if (to === 'choosing') $('modes').firstElementChild.focus({ preventScroll: true });
+      else if (to === 'gone') $('another').focus({ preventScroll: true });
+      if (to === 'walking' && from !== 'riding') Sight.steady = false;
+    },
+  },
+);
+const amInside = () => Being.is('walking', 'riding');
+
+// Becomes an ant: this one, or whichever suits the mode.
+let told = false; // how to walk, once
+function become(mode, ant) {
+  const was = You.ant;
+  const a = ant ?? You.cast(mode, was);
+  if (!a) return hint('There’s nobody left to be.');
+  const riding = Being.is('riding');
+  if (a !== was && Cam.inside > 0) blink();
+  You.take(a, mode);
+  if (riding) You.release(true);
+  else if (!Being.is('walking')) Being.go('walking');
+  showYou();
+  if (told) return;
+  told = true;
+  hint(matchMedia('(pointer: coarse)').matches ? 'Push the stick to walk, and follow the yellow scent. Drag anywhere else to look round.' : 'Arrow keys or W, A, S and D to walk, space for the button, and Esc to leave. Follow the yellow scent.', 9000);
+}
+function rideAlong() {
+  if (Being.is('walking')) {
+    You.release(true);
+    Being.go('riding');
+  } else if (Being.is('riding')) {
+    You.take(You.ant, You.mode);
+    Being.go('walking');
+  }
+}
+// Back outside, looking at the ant she was.
+function leave() {
+  const a = You.ant;
+  You.release();
+  Being.go('out');
+  if (a?.alive) followAnt(a);
+  view.focus({ preventScroll: true });
+}
+function howItEnded(a) {
+  if (Spider.prey === a || a.task === 'mob') return 'The spider got you';
+  if (a.place === 'nest' && Pool.at(a.x, a.y) > 0.6) return 'You were caught by the water';
+  if (Raid.on) return 'The red ants got you';
+  return a.crop <= 0 ? 'You ran out of food' : 'You didn’t make it';
+}
+// She has died. The view lifts out of her, to where she lies.
+function lost() {
+  const a = You.ant;
+  setText($('goneText'), howItEnded(a));
+  setText($('goneMore'), You.did[You.mode] ? `As a ${You.mode}: ${MODE[You.mode].did(You.did[You.mode])}.` : 'The colony goes on. It always does.');
+  Eye.at = [...a.pose.p];
+  Eye.zoom = 12 / Eye.fit;
+  You.release();
+  Being.go('gone');
+}
+// A moment's dark, when she's suddenly somewhere else.
+function blink() {
+  if (!still.matches) view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' });
+}
+
+/* ---- the view ---- */
+const Sight = {
+  steady: false, // false: f and u have to catch up at once
+  f: [1, 0, 0],
+  u: [0, 1, 0],
+  tilt: 0, // looking up or down
+  yaw: 0, // or aside, riding along
+  back: 0, // how far the view has drawn back behind her, when she's hanging on to something too big to see past
+};
+// Puts the camera behind her eyes, by as much as it has got there: on the way in it flies from where it was.
+function lookOut(dt) {
+  const inside = amInside();
+  const { inside: was } = Cam;
+  Cam.inside = still.matches ? (inside ? 1 : 0) : clamp01(was + (inside ? dt / 1.1 : -dt / 0.6));
+  Cam.lid = inside && You.ant.place === 'nest' && Cam.inside > 0.85;
+  if (Cam.inside <= 0) return;
+  if (inside) {
+    const a = You.ant;
+    const { pose, last } = a;
+    const k = last ? clamp01(owed / STEP) : 1;
+    const [p, f, u] = PFU.map((d) => (last ? V3.mix(last[d], pose[d], k) : pose[d]));
+    // up is the place's own, more than the slope's right under her, or walls would make the view roll
+    const level = a.place === 'stem' ? u : a.place === 'nest' ? [0, 0, 1] : UPRIGHT;
+    const up = a.ease > 0 ? u : V3.norm(V3.mix(level, u, still.matches ? 0.1 : 0.25));
+    const [quick, slow] = Sight.steady ? [1 - Math.exp(-dt * 26), 1 - Math.exp(-dt * 9)] : [1, 1];
+    Sight.steady = true;
+    Sight.f = V3.norm(V3.mix(Sight.f, f, quick));
+    Sight.u = V3.norm(V3.mix(Sight.u, up, slow));
+    const walking = Math.abs(a.v) > 0.3;
+    if (!fingers.size) {
+      Sight.yaw *= Math.exp(-dt * 2);
+      if (walking) Sight.tilt *= Math.exp(-dt * 0.8);
+    }
+    const { busy } = You;
+    const holds = a.task === 'mob' || a.task === 'haul' ? 1 : 0;
+    Sight.back += (holds - Sight.back) * (still.matches ? 1 : 1 - Math.exp(-dt * 4));
+    const jab = still.matches || !busy ? 0 : 0.1 * Math.sin((busy.t / busy.takes) * Math.PI);
+    const bob = still.matches ? 0 : 0.012 * Math.sin(a.phase * TAU * 2) * clamp01(a.gait);
+    const right = V3.norm(V3.cross(Sight.f, Sight.u));
+    const level2 = V3.cross(Sight.u, right);
+    const flat = V3.add(level2.map((v) => v * Math.cos(Sight.yaw)), right, Math.sin(Sight.yaw));
+    const t = clamp(Sight.tilt - 0.1 - jab - 0.32 * Sight.back, -1.1, 1.1);
+    const ahead = V3.add(flat.map((v) => v * Math.cos(t)), Sight.u, Math.sin(t));
+    Sight.now = {
+      eye: V3.add(V3.add(p, Sight.u, a.size * 0.46 + bob + 1.5 * Sight.back), flat, a.size * 0.1 - 2 * Sight.back),
+      ahead: V3.norm(ahead),
+      up: V3.norm(V3.add(Sight.u.map((v) => v * Math.cos(t)), flat, -Math.sin(t))),
+    };
+  }
+  const { now } = Sight;
+  const [W, H] = [innerWidth, innerHeight];
+  const tall = H > W;
+  const fov = clamp(2 * Math.atan((0.95 * H) / W), 1.05, 1.62); // wide enough across, on a phone held upright too
+  const k = smooth(0, 1, Cam.inside);
+  aimCam({
+    eye: V3.mix(Cam.eye, now.eye, k),
+    ahead: V3.norm(V3.mix(Cam.ahead, now.ahead, k)),
+    up: V3.norm(V3.mix(Cam.up, now.up, k)),
+    fov: mix(Cam.fov, fov, k),
+    near: mix(Math.max(0.6, Cam.far * 0.12), 0.035, Math.min(1, k * 1.4)),
+    far: 190,
+    shift: [mix(Cam.shift[0], 0, k), mix(Cam.shift[1], tall ? 0.2 : 0.04, k)],
+  });
+  Cam.far = mix(Cam.far, 8, k);
+  Cam.at = V3.add(Cam.eye, Cam.ahead, 4 * k + Cam.far * (1 - k));
+}
+
+/* ---- the controls ---- */
+const keys = new Set();
+const PUSH = { ArrowUp: [1, 0], w: [1, 0], ArrowDown: [-1, 0], s: [-1, 0], ArrowLeft: [0, -1], a: [0, -1], ArrowRight: [0, 1], d: [0, 1] };
+const Stick = { id: null, x: 0, y: 0 };
+let held = null; // the name of what the button is held down to go on doing
+function steer() {
+  let [go, turn] = [-Stick.y, Stick.x];
+  for (const k of keys) {
+    go += PUSH[k][0];
+    turn += PUSH[k][1];
+  }
+  if (Being.is('riding') && (go || turn)) rideAlong(); // taking the legs back
+  You.go = clamp(go, -1, 1);
+  You.turn = clamp(turn, -1, 1);
+}
+function letUp() {
+  keys.clear();
+  held = Stick.id = null;
+  Stick.x = Stick.y = 0;
+  $('knob').style.transform = '';
+  You.go = You.turn = 0;
+}
+function pressAct() {
+  if (Being.is('riding')) return rideAlong();
+  if (!Being.is('walking')) return;
+  held = You.plan.act?.name ?? null;
+  You.press();
+  showAct();
+}
+function lookRound(dx, dy) {
+  if (Being.is('walking')) You.ant.a += (You.ant.place === 'nest' ? 1 : -1) * dx * 0.0052;
+  else Sight.yaw = clamp(Sight.yaw - dx * 0.0052, -2, 2);
+  Sight.tilt = clamp(Sight.tilt + dy * 0.0042, -0.9, 1);
+}
+// Every frame: the button goes on for as long as it's held, and whatever befell her is told.
+function being() {
+  if (!amInside()) return;
+  if (!You.ant.alive) return lost();
+  if (held && !You.busy && You.plan.act?.name === held) You.press();
+  showAct();
+}
+function showAct() {
+  const { busy, plan } = You;
+  const riding = Being.is('riding');
+  const name = riding ? 'Take over' : (busy?.name ?? plan.act?.name ?? '');
+  setText($('actName'), name);
+  setAttr($('act'), 'aria-disabled', String(!name));
+  setAt($('act'), busy && !riding ? Math.round((busy.t / busy.takes) * 20) * 5 : 0);
+}
+let heading = null; // the dial's needle, in degrees, going on past a full turn so it never spins the long way back
+function showYou() {
+  const { ant: a, mode, plan, did } = You;
+  if (!a) return;
+  const riding = Being.is('riding');
+  setText($('youMode'), MODE[mode].name);
+  setText($('youDid'), did[mode] ? MODE[mode].did(did[mode]) : '');
+  setText($('youSay'), riding ? doing(a) : plan.say);
+  setAt($('health'), clamp01(a.hp / a.whole) * 100);
+  setAt($('fed'), a.crop * 100);
+  const b = riding ? null : You.bearing();
+  $('dial').classList.toggle('there', b === null);
+  if (b !== null) {
+    const to = Math.round((b * 180) / Math.PI / 6) * 6;
+    const was = heading ?? to;
+    const next = was + ((((to - was + 180) % 360) + 360) % 360) - 180;
+    if (next !== heading) {
+      heading = next;
+      $('needle').style.transform = `rotate(${next}deg)`;
+    }
+  }
+  for (const c of $('roles').children) setAttr(c, 'aria-pressed', String(c.dataset.mode === mode));
+  showAct();
+}
+function wireBeing() {
+  const pick = (into, long) => {
+    for (const mode of MODES) {
+      const { name, what, icon: drawing } = MODE[mode];
+      const b = document.createElement('button');
+      b.innerHTML = `${icon(drawing)}<span>${long ? `<b>${name}</b>${what}` : name}</span>`;
+      b.dataset.mode = mode;
+      b.addEventListener('click', () => {
+        if (!Screen.is('playing')) return;
+        become(mode);
+        view.focus({ preventScroll: true });
+      });
+      into.append(b);
+    }
+  };
+  pick($('modes'), true);
+  pick($('roles'), false);
+  $('be').addEventListener('click', () => {
+    if (!Screen.is('playing') || !Being.is('out')) return;
+    const a = Eye.ant;
+    if (a?.alive && !a.side) become(a.queen ? 'queen' : a.major ? 'guard' : a.job === 'rest' ? 'forager' : a.job, a);
+    else Being.go('choosing');
+  });
+  $('notNow').addEventListener('click', () => {
+    Being.go('out');
+    $('be').focus({ preventScroll: true });
+  });
+  $('leave').addEventListener('click', leave);
+  $('ride').addEventListener('click', () => {
+    rideAlong();
+    view.focus({ preventScroll: true });
+  });
+  $('another').addEventListener('click', () => become(You.mode));
+  $('enough').addEventListener('click', () => {
+    Being.go('out');
+    view.focus({ preventScroll: true });
+  });
+
+  const act = $('act');
+  act.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); // so the keyboard's focus stays on the scene
+    try {
+      act.setPointerCapture(e.pointerId);
+    } catch {
+      /* the finger has already gone */
+    }
+    pressAct();
+  });
+  for (const type of ['pointerup', 'pointercancel']) act.addEventListener(type, () => (held = null));
+  act.addEventListener('click', (e) => {
+    if (e.detail) return; // a finger or a mouse, which has had its turn above
+    pressAct();
+    held = null;
+  });
+
+  const stick = $('stick');
+  const push = (e) => {
+    const box = stick.getBoundingClientRect();
+    const r = box.width / 2;
+    const [x, y] = [(e.clientX - box.left - r) / (r * 0.72), (e.clientY - box.top - r) / (r * 0.72)];
+    const l = Math.max(1, Math.hypot(x, y));
+    const soft = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.12) * 1.136; // a little slack in the middle
+    [Stick.x, Stick.y] = [soft(x / l), soft(y / l)];
+    $('knob').style.transform = `translate(${((x / l) * r * 0.5).toFixed(1)}px, ${((y / l) * r * 0.5).toFixed(1)}px)`;
+    steer();
+  };
+  stick.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (Stick.id !== null) return;
+    try {
+      stick.setPointerCapture(e.pointerId);
+    } catch {
+      /* the finger has already gone */
+    }
+    Stick.id = e.pointerId;
+    push(e);
+  });
+  stick.addEventListener('pointermove', (e) => {
+    if (e.pointerId === Stick.id) push(e);
+  });
+  for (const type of ['pointerup', 'pointercancel']) {
+    stick.addEventListener(type, (e) => {
+      if (e.pointerId !== Stick.id) return;
+      Stick.id = null;
+      Stick.x = Stick.y = 0;
+      $('knob').style.transform = '';
+      steer();
+    });
+  }
+  addEventListener('keydown', (e) => {
+    if (!Screen.is('playing') || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' && Being.is('choosing')) $('notNow').click();
+    else if (e.key === 'Escape' && Being.is('gone')) $('enough').click();
+    if (!amInside()) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const onButton = e.target instanceof HTMLButtonElement;
+    if (key in PUSH) {
+      keys.add(key);
+      steer();
+    } else if ((key === ' ' || key === 'Enter') && !onButton) {
+      if (!e.repeat) pressAct();
+    } else if (key === 'Escape') leave();
+    else if (key === 'r' && !e.repeat) rideAlong();
+    else if (MODES[+key - 1]) become(MODES[+key - 1]);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  addEventListener('keyup', (e) => {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (key === ' ' || key === 'Enter') held = null;
+    if (keys.delete(key)) steer();
+  });
+  addEventListener('blur', letUp);
+}
 
 /* ---- wiring the controls ---- */
 let hinting = 0;
@@ -5524,6 +6822,7 @@ function wire() {
     changed();
   });
   for (const type of ['pointerup', 'keydown']) addEventListener(type, () => Sound.tap(), { capture: true });
+  wireBeing();
 }
 
 /* ------------------------------------------------------------------ *
@@ -5545,25 +6844,29 @@ function loose(dt) {
 }
 let owed = 0; // time the world hasn't been moved on by yet
 const MOST_STEPS = 12; // in one frame, so a slow phone gets a slower colony rather than a stuck page
+// The player's own life goes by at one speed.
+const paceNow = () => (Being.is('out', 'choosing') ? S.pace : 1);
 function advance(dt) {
-  owed += dt * S.pace;
+  owed += dt * paceNow();
   let n = 0;
   for (; owed >= STEP && n < MOST_STEPS; n++) {
     stepWorld();
     owed -= STEP;
   }
   if (n === MOST_STEPS) owed = Math.min(owed, STEP);
-  loose(Math.min(0.05, dt * Math.min(S.pace, 2)));
+  loose(Math.min(0.05, dt * Math.min(paceNow(), 2)));
 }
 function paint(dt) {
-  Render.smell = clamp01(Render.smell + (S.smell || Tool.is('wipe') ? 1 : -1) * dt * 4);
+  const smell = S.smell || (Tool.is('wipe') && !amInside()) ? 1 : amInside() ? (You.ant.place === 'nest' ? 0.05 : 0.14) : 0; // an ant always smells a little
+  Render.smell += clamp(smell - Render.smell, -dt * 4, dt * 4);
   Render.sway = still.matches ? 0.25 : 1 + 0.8 * Sky.wet;
   frameView(dt);
+  lookOut(dt);
   Render.resize(innerWidth, innerHeight, devicePixelRatio || 1);
   Render.maps(dt);
   Render.draw(clamp01(owed / STEP), Eye.ant);
 }
-const due = { words: 0, colony: 0, keep: 10, replay: 0 }; // seconds until the next time
+const due = { words: 0, you: 0, colony: 0, keep: 10, replay: 0 }; // seconds until the next time
 const isDue = (what, every, dt) => {
   due[what] -= dt;
   if (due[what] > 0) return false;
@@ -5577,6 +6880,7 @@ function readouts(dt) {
     showNews();
     showEvents();
   }
+  if (amInside() && isDue('you', 0.1, dt)) showYou();
   if ((Eye.wide || (Tab.is('colony') && !S.shut)) && isDue('colony', 0.35, dt)) showColony();
   if (isDue('keep', 10, dt)) keep();
 }
@@ -5623,6 +6927,7 @@ function run() {
     last = now;
     try {
       advance(raw);
+      being();
       paint(raw);
       showReplay(raw);
       readouts(raw);
@@ -5668,7 +6973,7 @@ function begin() {
   Screen.go(document.hidden ? 'paused' : 'playing');
   readouts(1);
   setTimeout(() => {
-    if (Screen.is('playing') && Hand.is('idle') && Tool.is('look') && Card.is('shut')) hint('Drag to look around. Tap an ant to follow it.', 6000);
+    if (Screen.is('playing') && Hand.is('idle') && Tool.is('look') && Card.is('shut') && Being.is('out')) hint('Drag to look around. Tap an ant to follow it.', 6000);
   }, 1400);
 }
 document.addEventListener('visibilitychange', () => {
@@ -5700,6 +7005,24 @@ if (DEBUG) {
       raid: Raid.state.state,
       spider: Spider.state.state,
       ladybug: Ladybug.state.state,
+      being: Being.state,
+      you: You.ant && {
+        id: You.ant.id,
+        mode: You.mode,
+        led: You.led,
+        place: You.ant.place,
+        at: [You.ant.x, You.ant.y, You.ant.a],
+        task: You.ant.task,
+        health: You.ant.hp / You.ant.whole,
+        carry: You.ant.carry?.kind ?? null,
+        say: You.plan.say,
+        act: You.plan.act?.name ?? null,
+        busy: You.busy?.name ?? null,
+        bearing: You.bearing(),
+        inside: Cam.inside,
+        lid: Cam.lid,
+      },
+      did: { ...You.did },
       settings: { ...S },
       ants: Colony.size,
       brood: Brood.all.length,
@@ -5728,14 +7051,35 @@ if (DEBUG) {
         stepWorld();
         loose(STEP);
       }
+      being();
       Render.due = { ground: 0, scent: 0, smell: 0 };
       paint(Math.max(seconds, 1 / 60));
+      due.you = 0;
       readouts(Math.max(seconds, 1 / 60));
       return this.state();
     },
     roll() {
       rolling = true;
       run();
+    },
+    // Being an ant: into a mode, or into the ant with an id.
+    be: (mode, id) => become(mode, Colony.ants.find((a) => a.id === id)),
+    you: You,
+    // Walks her for so many seconds as a player would who follows the trail she's shown and holds the button down whenever
+    // it has something to do. `skip` names what the button isn't wanted for.
+    follow(seconds, skip = ['Say hello', 'Climb up']) {
+      for (let n = Math.round(seconds / STEP); n > 0 && You.led && You.ant.alive; n--) {
+        const { act } = You.plan;
+        const wants = act && !skip.includes(act.name);
+        if (wants && !You.busy) You.press();
+        const b = You.bearing();
+        const free = !wants && b !== null && You.ant.task === 'self';
+        You.turn = free || (wants && b !== null && Math.abs(b) > 0.5) ? clamp(b * 1.8, -1, 1) : 0;
+        You.go = free ? (Math.abs(b) < 1 ? 1 : 0.15) : 0;
+        stepWorld();
+      }
+      [You.go, You.turn] = [0, 0];
+      return this.step(0);
     },
     hands: Hands,
     // Points the eye: any of az, el, zoom and at.
