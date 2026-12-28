@@ -77,17 +77,18 @@ button:disabled { opacity: .45; cursor: default; }
 .outer { fill: var(--text); }
 .middle { fill: var(--mid); }
 #lede { max-width: 27em; text-align: center; text-wrap: balance; }
-#menu #room { flex: 1 1 0; width: 100%; min-height: 140px; max-height: 720px; display: grid; place-items: center; container-type: size; }
+#menu #room { flex: 1 1 0; width: 100%; min-height: 110px; max-height: 720px; display: grid; place-items: center; container-type: size; }
 #toy { height: 100%; height: min(100cqh - 16px, 150cqw - 60px); aspect-ratio: 2 / 3; display: flex; flex-direction: column; rotate: -1.6deg; background: var(--paper); box-shadow: 0 5px 0 rgba(20, 30, 40, .2); }
 #toy button { flex: 1; min-height: 0; display: block; background: var(--paper); }
 #toy button:nth-child(2) { background: linear-gradient(#e6ecf1, #fff 16%, #fff 84%, #edf1f5); }
 #toy svg { width: 100%; height: 100%; }
 #start { width: min(100%, 430px); display: grid; gap: 10px; }
 #start legend { padding: 0 0 4px; font-weight: 700; }
-#goals { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 6px; }
-#goals span { display: grid; place-items: center; height: 46px; padding: 4px 11px 0; border-radius: 13px; border: 3px solid transparent; background: var(--key); font-weight: 700; white-space: nowrap; cursor: pointer; }
-#goals label + label span { padding-inline: 0; }
-#goals input:checked + span { background: var(--text); color: var(--on-text); }
+.picks { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 6px; }
+.picks span { display: grid; place-items: center; height: 46px; padding: 4px 11px 0; border-radius: 13px; border: 3px solid transparent; background: var(--key); font-weight: 700; white-space: nowrap; cursor: pointer; }
+.picks label + label span { padding-inline: 0; }
+.picks [value="30"] + span { font-size: 23px; line-height: 1; }
+.picks input:checked + span { background: var(--text); color: var(--on-text); }
 #go { display: flex; flex-wrap: wrap; gap: 8px; }
 #go button { flex: 1 0 auto; padding-inline: 12px; white-space: nowrap; }
 #feedback { font-size: 15px; text-align: center; }
@@ -96,7 +97,12 @@ button:disabled { opacity: .45; cursor: default; }
 /* the table */
 #table { overflow: hidden; }
 #bar { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 8px 0 58px; min-height: 52px; }
-#turn { flex: 1; font-weight: 800; font-size: 20px; line-height: 1.1; padding-top: 4px; }
+#whose { flex: 1; font-weight: 800; font-size: 20px; line-height: 1.1; padding-top: 4px; }
+#turn { font: inherit; }
+#clock { width: fit-content; margin: -4px 0 2px -6px; padding: 3px 6px 0; border-radius: 8px; font-size: 21px; line-height: 1; font-variant-numeric: tabular-nums; }
+#clock.late { background: var(--go); color: #fff; }
+#clock:not([hidden]) + #turn { font-size: 14px; }
+#sand { position: absolute; left: 0; right: 0; bottom: 100%; height: 4px; margin-bottom: 2px; border-radius: 2px; background: var(--text); transform-origin: left; transition: transform .1s linear; }
 #homeBtn { position: fixed; z-index: 2; top: calc(var(--top) + 6px); left: calc(var(--left) + 8px); }
 #desk { flex: 1; min-height: 0; display: grid; place-items: center; touch-action: none; cursor: crosshair; }
 #sheet { position: relative; width: var(--w); box-shadow: 0 5px 0 rgba(20, 30, 40, .2); background: var(--paper); }
@@ -109,7 +115,7 @@ button:disabled { opacity: .45; cursor: default; }
 #tip { position: absolute; width: 26px; height: 26px; margin: -13px; border: 3px solid var(--ink); border-radius: 50%; background: rgba(255, 255, 255, .5); pointer-events: none; }
 #tip.down { background: var(--c); }
 #strip { position: absolute; left: 0; bottom: 0; }
-html[data-screen="folding"] :is(#fold, #hint, #tip, #peek) { visibility: hidden; }
+html[data-screen="folding"] :is(#fold, #hint, #tip, #peek, #sand) { visibility: hidden; }
 html[data-screen="folding"] #sheet { background: none; box-shadow: none; }
 html[data-screen="folding"] #page { background: var(--paper); clip-path: inset(0 0 var(--s) 0); transform-origin: top; }
 html:not([data-screen="folding"]) #strip { display: none; }
@@ -136,6 +142,7 @@ html:not([data-screen="folding"]) #strip { display: none; }
 #pass h2 { font-size: 38px; line-height: 1.05; font-weight: 800; outline: 0; }
 #passSays { max-width: 21em; font-size: 18px; text-wrap: balance; }
 #choices { width: min(100%, 320px); display: grid; gap: 10px; margin-top: 8px; }
+#nextBtn small { display: block; font-size: 15px; font-weight: 700; }
 #backBtn { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 /* the picture */
@@ -182,11 +189,12 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
   #start { gap: 6px; }
   #start legend { padding: 0; }
   #start button { min-height: 44px; font-size: 18px; }
-  #goals span { height: 42px; }
+  .picks span { height: 42px; }
   #menu #feedback { font-size: 14px; }
   #table { flex-direction: row; }
   #bar { flex-direction: column; padding: 56px 4px 6px 8px; width: 74px; gap: 0; }
-  #turn { flex: none; font-size: 15px; text-align: center; margin-bottom: auto; }
+  #whose { flex: none; font-size: 15px; text-align: center; margin-bottom: auto; }
+  #clock { margin: 0 auto 3px; }
   #kit { width: 154px; margin: 0; display: grid; grid-template-columns: 74px 80px; }
   #sizes { flex-direction: column; padding: 6px 0; gap: 2px; }
   #doneBtn { margin: auto 0 0; min-width: 0; width: 100%; padding-inline: 4px; font-size: 18px; }
@@ -292,12 +300,22 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
   <form id="start">
     <fieldset>
       <legend>How many drawings?</legend>
-      <div id="goals">
+      <div id="goals" class="picks">
         <label><input type="radio" name="goal" value="0" checked><span>We’ll say when</span></label>
         <label><input type="radio" name="goal" value="3"><span>3</span></label>
         <label><input type="radio" name="goal" value="4"><span>4</span></label>
         <label><input type="radio" name="goal" value="5"><span>5</span></label>
         <label><input type="radio" name="goal" value="6"><span>6</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>How many minutes each?</legend>
+      <div id="limits" class="picks">
+        <label><input type="radio" name="limit" value="0" checked><span>No limit</span></label>
+        <label><input type="radio" name="limit" value="30" aria-label="Half a minute"><span>½</span></label>
+        <label><input type="radio" name="limit" value="60"><span>1</span></label>
+        <label><input type="radio" name="limit" value="120"><span>2</span></label>
+        <label><input type="radio" name="limit" value="300"><span>5</span></label>
       </div>
     </fieldset>
     <div id="go">
@@ -310,13 +328,17 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
 
 <main id="table" class="scene" hidden>
   <div id="bar">
-    <h2 id="turn"></h2>
+    <div id="whose">
+      <div id="clock" role="timer" aria-label="Time left" hidden></div>
+      <h2 id="turn"></h2>
+    </div>
     <button id="undoBtn" class="round" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
     <button id="redoBtn" class="round" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
     <button id="wipeBtn" class="round" aria-label="Clear your drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
   </div>
   <div id="desk">
     <div id="sheet">
+      <div id="sand" hidden></div>
       <canvas id="peek" role="img" aria-label="The edge of the drawing before yours"></canvas>
       <canvas id="page" tabindex="0" role="application" aria-label="Your drawing. Draw with a finger, a pen or a mouse. With a keyboard, the arrows move the pen, and Space puts it down and lifts it."></canvas>
       <canvas id="strip" aria-hidden="true"></canvas>
@@ -376,6 +398,7 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
  *   THE GAME       what's kept, and packing it
  *   INK            drawing lines on a canvas
  *   THE TABLE      the paper, the pens and whoever's drawing
+ *   THE CLOCK      how long they have, if there's a limit
  *   HANDING IT OVER
  *   THE PICTURE    unfolding it, looking closer, saving it
  *   THE MENU
@@ -438,8 +461,9 @@ const WIPE = -2; // everything before this mark is cleared
 const SIZES = [['Fine', 7, 5], ['Medium', 16, 10], ['Thick', 38, 19], ['Huge', 90, 31]]; // name, on a phone's paper, and its dot's pixels
 const KEY = 'folderol:game';
 
-// What's being drawn, or was last: { v, h, goal, stage, saved, papers }. h is a drawing's height, goal how many there'll be
-// (0: until they say), stage where to pick it up ('drawing', 'passing' or 'whole'), and papers each drawing's marks,
+// What's being drawn, or was last: { v, h, goal, limit, left, stage, saved, papers }. h is a drawing's height, goal how many
+// there'll be (0: until they say), limit the seconds each may take (0: as long as they like) and left the milliseconds the one
+// on the table has, stage where to pick it up ('drawing', 'passing' or 'whole'), and papers each drawing's marks,
 // { c: which pen, w: how wide, pts: [x, y, x, y...], p: the same, packed }. bare says nothing reaches a drawing's edge.
 let game = null;
 
@@ -497,7 +521,9 @@ function revive() {
         return { c, w, p, pts: unpack(p) };
       }),
     }));
-    return { v: 1, h: kept.h, goal: kept.goal, stage: kept.stage, saved: Boolean(kept.saved), papers };
+    const limit = kept.limit > 0 && kept.limit <= 3600 ? kept.limit : 0; // a game from before there were limits has none
+    const left = kept.left >= 0 && kept.left <= limit * 1000 ? kept.left : limit * 1000;
+    return { v: 1, h: kept.h, goal: kept.goal, limit, left, stage: kept.stage, saved: Boolean(kept.saved), papers };
   } catch {
     return null;
   }
@@ -796,9 +822,53 @@ function newHands() {
   pick('size', 1);
   Screen.go('drawing');
 }
-function begin(goal) {
-  game = { v: 1, h: 0, goal, stage: 'drawing', saved: false, papers: [{ marks: [], bare: true }] };
+// Another sheet, with all its time to come.
+function deal() {
+  game.papers.push({ marks: [], bare: true });
+  windUp();
   newHands();
+}
+function begin() {
+  game = { v: 1, h: 0, goal: chosen('goal'), limit: chosen('limit'), left: 0, stage: 'drawing', saved: false, papers: [] };
+  deal();
+}
+
+/* ------------------------------------------------------------------ *
+ *  THE CLOCK
+ * ------------------------------------------------------------------ */
+const LATE = 10; // seconds left when it says so
+const windUp = () => { game.left = game.limit * 1000; };
+const timesUp = () => game.limit > 0 && game.left <= 0;
+
+// It runs only while someone's drawing and the page is showing, and folds the drawing over when it runs out.
+function runClock() {
+  showClock();
+  if (!game.limit) return;
+  const at = Screen.seq;
+  let last = performance.now();
+  const look = () => {
+    if (Screen.seq !== at) return;
+    const t = performance.now();
+    if (!document.hidden) game.left = Math.max(0, game.left - Math.min(500, t - last)); // never far at once, so a phone that slept loses nothing
+    last = t;
+    showClock();
+    if (timesUp()) foldOver();
+    else setTimeout(look, Math.min(100, game.left));
+  };
+  setTimeout(look);
+}
+function showClock() {
+  const clock = $('clock');
+  clock.hidden = $('sand').hidden = !game.limit;
+  if (!game.limit) return;
+  const secs = Math.ceil(game.left / 1000);
+  const text = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  if (clock.textContent !== text) clock.textContent = text;
+  $('sand').style.transform = `scaleX(${(game.left / game.limit / 1000).toFixed(4)})`;
+  const late = secs <= LATE;
+  if (late === clock.classList.contains('late')) return;
+  clock.classList.toggle('late', late);
+  $('says').textContent = late ? `${secs} seconds left` : '';
 }
 
 /* ------------------------------------------------------------------ *
@@ -810,7 +880,7 @@ let pace = 1; // tests hurry things along
 // Fold the drawing back behind its own edge, which rises to where the last one's was, then close it up.
 function foldOver() {
   lift();
-  if (!Screen.is('drawing') || !showing(now().marks).length) return;
+  if (!Screen.is('drawing') || !(showing(now().marks).length || timesUp())) return;
   render($('strip'), now(), page.width, game.h - strip(), strip());
   Screen.go('folding');
   const at = Screen.seq;
@@ -828,36 +898,47 @@ function foldOver() {
   setTimeout(() => Screen.seq === at && Screen.go('passing'), took);
 }
 
-function handOver() {
+function handOver(from) {
   const n = game.papers.length;
   const done = isLast();
-  const { bare } = now();
+  const { bare, marks } = now();
+  const late = timesUp();
+  const blank = !showing(marks).length; // only if time ran out on it
   $('packet').classList.toggle('up', done);
-  $('passTitle').textContent = done ? 'All folded up' : 'Pass it on';
-  $('passSays').textContent = done ? 'Get everybody round, then see what you’ve made.'
-    : bare ? `There’s nothing on the bottom edge of drawing ${n}, so the next player won’t have a line to go on.`
-    : `Drawing ${n + 1} is somebody else’s. All they’ll see is the bottom edge of yours.`;
+  $('passTitle').textContent = late ? 'Time’s up' : done ? 'All folded up' : 'Pass it on';
+  $('passSays').textContent = blank ? `There’s nothing on drawing\u00a0${n}. Have another go, or leave it like that${done ? '' : ' and pass it on'}.`
+    : done ? 'Get everybody round, then see what you’ve made.'
+    : bare ? `There’s nothing on the bottom edge of drawing\u00a0${n}, so the next player won’t have a line to go on.`
+    : `Drawing\u00a0${n + 1} is somebody else’s. All they’ll see is the bottom edge of yours.`;
   $('nextBtn').textContent = `Start drawing ${n + 1}`;
+  if (game.limit) $('nextBtn').append(' ', Object.assign(document.createElement('small'), { textContent: `${spell(game.limit)} on the clock` }));
   $('nextBtn').hidden = done;
   $('unfoldBtn').textContent = done ? 'Unfold it' : 'That’s everyone. Unfold it';
   $('unfoldBtn').className = done ? 'big' : 'plain';
   $('unfoldBtn').hidden = n < 2;
-  $('backBtn').textContent = bare && !done ? `Add a line to drawing ${n}` : `Go back to drawing ${n}`;
+  $('backBtn').hidden = late && !blank;
+  $('backBtn').textContent = blank ? `Have another go at drawing ${n}` : bare && !done ? `Add a line to drawing ${n}` : `Go back to drawing ${n}`;
   // One more fold to the packet for each drawing in it.
   $('layers').innerHTML = Array.from({ length: Math.min(n, 8) }, (_, i) =>
     `<path fill="${i % 2 ? '#fff' : '#d3dce5'}" d="M${4 + (i % 2) * 5} ${150 + i * 6}H${296 - (i % 2) * 5}V${159 + i * 6}H${4 + (i % 2) * 5}Z"/>`).reverse().join('');
   if (!still.matches) {
     $('packet').animate([{ transform: 'translateY(-34px) scale(1.12)' }, { transform: 'translateY(5px)', offset: 0.7 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' });
   }
+  // Whoever's still dabbing away when their time runs out mustn't start the next player's.
+  $('choices').inert = late && from === 'folding';
+  setTimeout(() => { $('choices').inert = false; }, 800 * pace);
   $('passTitle').focus({ preventScroll: true });
 }
+const spell = (secs) => (secs < 60 ? `${secs} seconds` : secs === 60 ? '1 minute' : `${secs / 60} minutes`);
 $('doneBtn').addEventListener('click', foldOver);
 $('nextBtn').addEventListener('click', () => {
-  if (!Screen.is('passing') || isLast()) return;
-  game.papers.push({ marks: [], bare: true });
-  newHands();
+  if (Screen.is('passing') && !isLast()) deal();
 });
-$('backBtn').addEventListener('click', () => Screen.is('passing') && Screen.go('drawing'));
+$('backBtn').addEventListener('click', () => {
+  if (!Screen.is('passing')) return;
+  if (timesUp()) windUp(); // they never drew a thing, so they get another go
+  Screen.go('drawing');
+});
 $('unfoldBtn').addEventListener('click', () => Screen.is('passing') && Screen.go('unfolding'));
 $('undoBtn').addEventListener('click', undo);
 $('redoBtn').addEventListener('click', redo);
@@ -1080,7 +1161,7 @@ setInterval(() => {
   turnOf = (turnOf + 1) % 3;
 }, 2600);
 
-const goal = () => Number(document.querySelector('input[name="goal"]:checked').value);
+const chosen = (name) => Number(document.querySelector(`input[name="${name}"]:checked`).value); // 'goal' or 'limit'
 function openMenu() {
   const unfinished = game && game.stage !== 'whole';
   const n = game?.papers.length;
@@ -1095,7 +1176,7 @@ $('start').addEventListener('submit', (e) => {
   e.preventDefault();
   if (!Screen.is('menu')) return;
   if (!game || (game.stage === 'whole' && game.saved)) {
-    begin(goal());
+    begin();
     return;
   }
   const n = game.papers.length;
@@ -1107,13 +1188,13 @@ $('start').addEventListener('submit', (e) => {
 $('keepBtn').addEventListener('click', () => $('ask').close());
 $('scrapBtn').addEventListener('click', () => {
   $('ask').close();
-  if (Screen.is('menu')) begin(goal());
+  if (Screen.is('menu')) begin();
 });
 $('keptBtn').addEventListener('click', () => {
   if (Screen.is('menu') && game) Screen.go(game.stage);
 });
-$('goals').addEventListener('change', () => {
-  try { localStorage.setItem('folderol:goal', goal()); } catch { /* it'll ask again */ }
+$('start').addEventListener('change', ({ target: { name } }) => {
+  try { localStorage.setItem(`folderol:${name}`, chosen(name)); } catch { /* it'll ask again */ }
 });
 $('homeBtn').addEventListener('click', () => {
   if (!Screen.is('drawing', 'passing')) return;
@@ -1139,10 +1220,11 @@ const Screen = machine('screen', {
       game.h ||= shape();
       game.stage = 'drawing';
       sitDown();
+      runClock();
     }
     if (to === 'passing') {
       game.stage = 'passing';
-      handOver();
+      handOver(from);
     }
     if (to === 'unfolding') {
       game.stage = 'whole';
@@ -1167,8 +1249,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 try {
-  const usual = document.querySelector(`input[name="goal"][value="${Number(localStorage.getItem('folderol:goal'))}"]`);
-  if (usual) usual.checked = true;
+  for (const name of ['goal', 'limit']) {
+    const usual = document.querySelector(`input[name="${name}"][value="${Number(localStorage.getItem(`folderol:${name}`))}"]`);
+    if (usual) usual.checked = true;
+  }
 } catch { /* no storage: the usual start */ }
 pick('pen', 0);
 pick('size', 1);
@@ -1188,6 +1272,7 @@ if (DEBUG) {
       return [...canvas.getContext('2d').getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data];
     },
     pace(by) { pace = by; },
+    left(ms) { game.left = ms; },
     pack,
     unpack,
   };

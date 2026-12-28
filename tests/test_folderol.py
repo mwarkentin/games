@@ -34,10 +34,11 @@ def open_game(page: Page, site_url: str) -> None:
     page.evaluate("__folderol.pace(.05)")
 
 
-def start(page: Page, site_url: str, goal: str | None = None) -> None:
+def start(page: Page, site_url: str, goal: str | None = None, limit: str | None = None) -> None:
     open_game(page, site_url)
-    if goal:
-        page.locator("#goals label", has_text=re.compile(f"^{goal}$")).click()
+    for row, choice in (("#goals", goal), ("#limits", limit)):
+        if choice:
+            page.locator(f"{row} label", has_text=re.compile(f"^{choice}$")).click()
     page.click("#startBtn")
     is_now(page, "drawing")
 
@@ -72,6 +73,15 @@ def next_player(page: Page) -> None:
 def unfold(page: Page) -> None:
     page.click("#unfoldBtn")
     is_now(page, "whole")
+
+
+def left(page: Page) -> float:
+    return page.evaluate("__folderol.state().game.left")
+
+
+def leave(page: Page, ms: int) -> None:
+    """Give whoever's drawing this much longer, and no more."""
+    page.evaluate("(ms) => __folderol.left(ms)", ms)
 
 
 def at(page: Page, what: str | int, x: float, y: float) -> list[int]:
@@ -192,6 +202,160 @@ def test_a_bare_edge_is_pointed_out_and_can_be_put_right(page: Page, site_url):
     finish(page)
     expect(page.locator("#passSays")).not_to_contain_text("nothing on the bottom edge")
     expect(page.locator("#backBtn")).to_have_text("Go back to drawing 1")
+
+
+def test_theres_no_clock_without_a_limit(page: Page, site_url):
+    start(page, site_url)
+    expect(page.locator("#clock")).to_be_hidden()
+    expect(page.locator("#sand")).to_be_hidden()
+    draw(page)
+    finish(page)
+    expect(page.locator("#nextBtn")).to_have_text("Start drawing 2")
+
+
+def test_time_runs_out_and_the_drawing_folds_itself_over(page: Page, site_url, errors):
+    start(page, site_url, limit="½")
+    clock = page.locator("#clock")
+    expect(clock).to_have_text(re.compile(r"^0:(30|2\d)$"))
+    expect(page.locator("#turn")).to_have_text("Drawing 1")
+    draw(page)
+    # Still drawing when it stops: what's on the paper by then counts.
+    box = page.locator("#page").bounding_box()
+    page.mouse.move(box["x"] + 100, box["y"] + 100)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 250, box["y"] + 100, steps=5)
+    leave(page, 60)
+    is_now(page, "passing")
+    page.mouse.up()
+    assert marks(page) == 3
+    expect(page.locator("#passTitle")).to_have_text("Time’s up")
+    expect(page.locator("#passSays")).to_contain_text("Drawing 2 is somebody else’s")
+    expect(page.locator("#backBtn")).to_be_hidden()  # their time's gone
+    expect(page.locator("#nextBtn")).to_have_text("Start drawing 2 30 seconds on the clock")
+
+    next_player(page)  # who has all of theirs
+    assert left(page) > 25_000
+    expect(clock).not_to_have_class(re.compile("late"))
+    assert errors == []
+
+
+def test_the_last_seconds_are_pointed_out(page: Page, site_url):
+    start(page, site_url, limit="1")
+    clock, says = page.locator("#clock"), page.locator("#says")
+    expect(clock).to_have_text(re.compile(r"^(1:00|0:5\d)$"))
+    expect(clock).not_to_have_class(re.compile("late"))
+    expect(says).to_have_text("")
+    leave(page, 9_900)
+    expect(clock).to_have_class(re.compile("late"))
+    expect(says).to_have_text("10 seconds left")
+
+
+def test_the_clock_waits_while_nobody_can_draw(page: Page, site_url):
+    start(page, site_url, limit="1")
+    draw(page)
+    finish(page)
+    folded = left(page)
+    assert 0 < folded < 60_000
+    page.wait_for_timeout(400)
+    assert left(page) == folded  # it's changing hands
+    page.click("#backBtn")
+    is_now(page, "drawing")
+    page.wait_for_function("(was) => __folderol.state().game.left < was", arg=folded)  # and on from where it was
+
+    page.click("#homeBtn")
+    is_now(page, "menu")
+    at_the_menu = left(page)
+    assert at_the_menu < folded
+    page.wait_for_timeout(400)
+    assert left(page) == at_the_menu
+
+    page.click("#keptBtn")
+    is_now(page, "drawing")
+    page.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true })")
+    page.wait_for_timeout(200)
+    away = left(page)
+    page.wait_for_timeout(400)
+    assert left(page) == away
+    page.evaluate("delete document.hidden")
+    page.wait_for_function("(was) => __folderol.state().game.left < was", arg=away)
+
+
+def test_a_phone_that_slept_loses_no_time(page: Page, site_url):
+    start(page, site_url, limit="½")
+    page.evaluate(
+        "(() => { const now = performance.now.bind(performance); performance.now = () => now() + 60_000; })()"
+    )
+    page.wait_for_timeout(300)
+    is_now(page, "drawing")
+    assert left(page) > 20_000
+
+
+def test_time_runs_out_on_a_blank_page(page: Page, site_url, errors):
+    start(page, site_url, "3", "½")
+    leave(page, 0)
+    is_now(page, "passing")
+    expect(page.locator("#passSays")).to_contain_text("nothing on drawing 1")
+    page.get_by_role("button", name="Have another go at drawing 1").click()
+    is_now(page, "drawing")
+    assert left(page) > 25_000  # a fresh start
+    assert len(papers(page)) == 1
+
+    leave(page, 0)
+    is_now(page, "passing")
+    next_player(page)  # or leave it blank
+    draw(page, pen="Red")
+    finish(page)
+    next_player(page)
+    leave(page, 0)
+    is_now(page, "passing")
+    expect(page.locator("#nextBtn")).to_be_hidden()
+    expect(page.locator("#backBtn")).to_be_visible()
+    unfold(page)
+    expect(folds(page)).to_have_count(3)
+    assert at(page, 0, 0.3, 0.5) == at(page, 2, 0.3, 0.5) == [255, 255, 255, 255]
+    assert at(page, 1, 0.3, 0.7) == RED
+    assert errors == []
+
+
+def test_a_hand_still_dabbing_doesnt_start_the_next_player(page: Page, site_url):
+    start(page, site_url, limit="½")
+    draw(page)
+    page.evaluate("__folderol.pace(.5)")
+    leave(page, 0)
+    is_now(page, "passing")
+    choices = page.locator("#choices")
+    assert choices.evaluate("(it) => it.inert")
+    box = page.locator("#nextBtn").bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    is_now(page, "passing")
+    expect(choices).to_have_js_property("inert", False)
+    next_player(page)
+
+
+def test_a_limit_is_kept_with_the_game(page: Page, site_url, errors):
+    start(page, site_url, limit="2")
+    draw(page)
+    leave(page, 45_000)
+    page.reload()
+    expect(page.locator("#limits input:checked")).to_have_value("120")  # as they had it last
+    page.locator("#limits label", has_text="No limit").click()  # which is for the next game, not this one
+    page.click("#keptBtn")
+    is_now(page, "drawing")
+    expect(page.locator("#clock")).to_have_text(re.compile(r"^0:4\d$"))
+    assert errors == []
+
+
+@pytest.mark.parametrize("clock", [{}, {"limit": "soon", "left": None}, {"limit": -30, "left": 9}, {"limit": 1e9}])
+def test_a_kept_game_with_no_limit_that_makes_sense_has_none(page: Page, site_url, errors, clock):
+    kept = {"v": 1, "h": 1000, "goal": 0, "stage": "drawing", "saved": False, "papers": [{"marks": [], "bare": True}]}
+    open_game(page, site_url)
+    page.evaluate("(kept) => { localStorage.setItem('folderol:game', kept); }", json.dumps(kept | clock))
+    page.reload()
+    page.click("#keptBtn")
+    is_now(page, "drawing")
+    expect(page.locator("#clock")).to_be_hidden()
+    assert page.evaluate("__folderol.state().game.limit") == 0
+    assert errors == []
 
 
 def test_undo_redo_clear_and_the_eraser(page: Page, site_url, errors):
@@ -435,8 +599,9 @@ def test_turning_the_phone_keeps_the_drawing(page: Page, site_url):
     assert at(page, "page", 0.7, 0.5) == BLACK
 
 
+@pytest.mark.parametrize("limit", [None, "5"])
 @pytest.mark.parametrize("size", [(320, 568), (375, 667), (667, 375), (768, 1024), (1280, 800)])
-def test_everything_fits_the_screen(page: Page, site_url, size):
+def test_everything_fits_the_screen(page: Page, site_url, size, limit):
     page.set_viewport_size({"width": size[0], "height": size[1]})
 
     def fits(*selectors: str) -> None:
@@ -449,8 +614,12 @@ def test_everything_fits_the_screen(page: Page, site_url, size):
                     box,
                 )
 
-    start(page, site_url)
-    fits("#page", "#doneBtn", "#homeBtn", "#undoBtn", "#wipeBtn", "#sizes i", "#pens label")
+    open_game(page, site_url)
+    fits("#limits span", "#startBtn")
+    start(page, site_url, limit=limit)
+    fits("#page", "#doneBtn", "#homeBtn", "#undoBtn", "#wipeBtn", "#sizes i", "#pens label", "#turn")
+    if limit:
+        fits("#clock", "#sand")
     draw(page)
     finish(page)
     next_player(page)

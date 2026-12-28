@@ -1268,6 +1268,12 @@ the edge of the drawing before. It has no score and talks to no server.
   they say that's everyone. Any hand-over from the second on offers to unfold
   it, so a set number can stop early too, and `MOST` is where the paper runs
   out.
+- **A drawing can have a time limit** (`limit`, in seconds, 0 for none; `left`,
+  in milliseconds, for the one on the table). The clock runs only while someone's
+  drawing and the page is showing (`runClock()`), so never while it changes
+  hands. At nothing left it's `foldOver()`, as if they'd pressed Done, and
+  `timesUp()` is how the hand-over knows. Nobody goes back to a drawing whose
+  time ran out, unless it's blank, which gets another go.
 - **A drawing is its lines, not a picture:** each mark is a pen (or `RUBBER`, or
   `WIPE` for a clear), a width and points, in thousandths of the paper's width,
   so it's drawn again at any size. What crosses a fold is cut off exactly at
@@ -1275,8 +1281,8 @@ the edge of the drawing before. It has no score and talks to no server.
 - **The paper takes the screen's shape** as a game starts (`shape()`) and keeps
   it, however the device is turned after that.
 - **It's kept** in `localStorage` (`folderol:game`), one picture at a time, with
-  lines packed as text (`pack()`). `revive()` trusts none of it. The format has
-  a version (`v`), and pens are kept by their place in `PENS`, so add new ones
+  lines packed as text (`pack()`). `revive()` trusts none of it, and gives a game
+  from before there were limits none. The format has a version (`v`), and pens are kept by their place in `PENS`, so add new ones
   at the end. Starting another asks first, unless this one's been saved.
 - **The menu's creature** is three heads, bodies and legs (`h0` to `l2` in the
   page's `<defs>`), each 600 by 300. Necks cross the first fold from 255 to 345
@@ -1284,8 +1290,8 @@ the edge of the drawing before. It has no score and talks to no server.
   wordmark is outlines from three typefaces (Chango, Monoton and Ultra, all
   under open licences), one to each fold.
 - **`#debug`** stops the creature changing by itself. `__folderol.state()` says
-  how the game stands, `at()` the colour at a place on a canvas, and `pace()`
-  how fast folds move.
+  how the game stands, `at()` the colour at a place on a canvas, `pace()` how
+  fast folds move, and `left()` sets the milliseconds left on the clock.
 
 ## Underfoot
 
