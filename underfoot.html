@@ -5584,7 +5584,8 @@ function readouts(dt) {
 // second as it does other games'. It has to be handed over straight after it's drawn: a WebGL canvas may be blank again
 // once the frame is over.
 function showReplay(dt) {
-  if (!isDue('replay', 2, dt) || !window.Sentry?.getReplay?.()?.getRecordingMode()) return;
+  // recording comes first, so that the first picture is due as soon as that starts, however slow the frames are
+  if (!window.Sentry?.getReplay?.()?.getRecordingMode() || !isDue('replay', 2, dt)) return;
   const replay = window.Sentry.getClient().getIntegrationByName('ReplayCanvas');
   replay?.snapshot(view, { skipRequestAnimationFrame: true }).catch(() => {});
 }
