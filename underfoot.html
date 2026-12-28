@@ -7378,7 +7378,7 @@ function paint(dt, drawn = true) {
   Render.place(clamp01(owed / STEP), Eye.ant);
   if (drawn) Render.draw();
 }
-const due = { words: 0, you: 0, colony: 0, keep: 10, replay: 0 }; // seconds until the next time
+const due = { words: 0, you: 0, colony: 0, keep: 10 }; // seconds until the next time
 const isDue = (what, every, dt) => {
   due[what] -= dt;
   if (due[what] > 0) return false;
@@ -7398,9 +7398,11 @@ function readouts(dt) {
 }
 // A picture for the session replay (telemetry.js), which would send megabytes a minute if it copied this canvas twice a
 // second as it does other games'. It has to be handed over straight after it's drawn: a WebGL canvas may be blank again
-// once the frame is over.
-function showReplay(dt) {
-  if (!isDue('replay', 2, dt) || !window.Sentry?.getReplay?.()?.getRecordingMode()) return;
+// once the frame is over. It goes by the clock: a slow frame counts for less than it took in everything else here.
+let shown = -Infinity;
+function showReplay(now) {
+  if (now - shown < 2000 || !window.Sentry?.getReplay?.()?.getRecordingMode()) return;
+  shown = now;
   const replay = window.Sentry.getClient().getIntegrationByName('ReplayCanvas');
   replay?.snapshot(view, { skipRequestAnimationFrame: true }).catch(() => {});
 }
@@ -7441,7 +7443,7 @@ function run() {
       advance(raw);
       being();
       paint(raw);
-      showReplay(raw);
+      showReplay(now);
       readouts(raw);
       Sound.update(raw);
       quality(raw);
