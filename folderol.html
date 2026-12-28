@@ -119,8 +119,9 @@ button:disabled { opacity: .45; cursor: default; }
 #hint { position: absolute; left: 12%; right: 12%; top: 42%; color: #63707f; font-size: 19px; text-align: center; text-wrap: balance; pointer-events: none; }
 #tip { position: absolute; width: 26px; height: 26px; margin: -13px; border: 3px solid var(--ink); border-radius: 50%; background: rgba(255, 255, 255, .5); pointer-events: none; }
 #tip.down { background: var(--c); }
+#count { position: absolute; inset: 0; display: grid; place-content: center; translate: 0 calc(var(--w) * .05); color: var(--go); opacity: .2; font-weight: 800; font-size: calc(var(--w) * .62); line-height: 1; pointer-events: none; }
 #strip { position: absolute; left: 0; bottom: 0; }
-html[data-screen="folding"] :is(#fold, #hint, #tip, #peek, #sand) { visibility: hidden; }
+html[data-screen="folding"] :is(#fold, #hint, #tip, #peek, #sand, #count) { visibility: hidden; }
 html[data-screen="folding"] #sheet { background: none; box-shadow: none; }
 html[data-screen="folding"] #page { background: var(--paper); clip-path: inset(0 0 var(--s) 0); transform-origin: top; }
 html:not([data-screen="folding"]) #strip { display: none; }
@@ -352,6 +353,7 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
       <p id="hint"></p>
       <div id="fold"><span>The next player sees this bit</span></div>
       <div id="tip" hidden></div>
+      <div id="count" aria-hidden="true" hidden></div>
     </div>
   </div>
   <div id="kit">
@@ -847,7 +849,7 @@ function begin() {
  *  THE CLOCK
  * ------------------------------------------------------------------ */
 const LATE = 10; // seconds left when it says so
-const TICKS = 5; // and when it starts to tick
+const TICKS = 5; // and when it starts to tick, and to count down across the paper
 const windUp = () => { game.left = game.limit * 1000; };
 const timesUp = () => game.limit > 0 && game.left <= 0;
 
@@ -877,16 +879,26 @@ function runClock() {
 }
 function showClock() {
   const clock = $('clock');
-  clock.hidden = $('sand').hidden = !game.limit;
+  clock.hidden = $('sand').hidden = $('count').hidden = !game.limit;
   if (!game.limit) return;
   const secs = Math.ceil(game.left / 1000);
   const text = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   if (clock.textContent !== text) clock.textContent = text;
+  countDown(secs > 0 && secs <= TICKS ? String(secs) : '');
   $('sand').style.transform = `scaleX(${(game.left / game.limit / 1000).toFixed(4)})`;
   const late = secs <= LATE;
   if (late === clock.classList.contains('late')) return;
   clock.classList.toggle('late', late);
   $('says').textContent = late ? `${secs} seconds left` : '';
+}
+
+// The last seconds, as large as the paper, for whoever has the sound off: each comes up strong, then fades until it's no
+// trouble to draw through.
+function countDown(text) {
+  const count = $('count');
+  if (count.textContent === text) return;
+  count.textContent = text;
+  if (text && !still.matches) count.animate([{ opacity: 0.6, transform: 'scale(1.15)' }, {}], { duration: 700, easing: 'ease-out' });
 }
 
 // The ticking: a woodblock, high and low by turns. Its audio starts with the press that starts a drawing, as browsers

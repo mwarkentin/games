@@ -342,6 +342,45 @@ def test_the_ticking_can_be_switched_off(page: Page, site_url, errors):
     assert errors == []
 
 
+def test_the_last_five_seconds_count_down_across_the_paper(page: Page, site_url, errors):
+    page.add_init_script("localStorage.setItem('folderol:sound', 'off')")  # whoever has the sound off sees them
+    start(page, site_url, limit="1")
+    count = page.locator("#count")
+    leave(page, 7_000)
+    expect(page.locator("#clock")).to_have_text("0:06")
+    expect(count).to_have_text("")
+    for n in "543":
+        expect(count).to_have_text(n)
+    paper, number = (
+        page.locator("#page").bounding_box(),
+        page.evaluate(
+            "(() => { const it = document.createRange(); it.selectNodeContents(count); return it.getBoundingClientRect().height; })()"
+        ),
+    )
+    assert number > paper["width"] / 2
+    before = marks(page)
+    draw(page, [[(0.4, 0.5), (0.6, 0.5)]])  # right through it
+    assert marks(page) == before + 1
+    assert at(page, "page", 0.5, 0.5) == BLACK
+    finish(page)
+
+    page.click("#nextBtn")
+    is_now(page, "drawing")
+    expect(count).to_have_text("")
+    leave(page, 3_000)
+    draw(page)
+    expect(count).to_have_text(re.compile("[123]"))
+    finish(page)
+    unfold(page)
+    page.click("#newBtn")
+    page.locator("#limits label", has_text="No limit").click()
+    page.click("#startBtn")
+    page.click("#scrapBtn")
+    is_now(page, "drawing")
+    expect(count).to_be_hidden()  # nothing left over from the last game
+    assert errors == []
+
+
 def test_a_game_without_a_limit_makes_no_sound(page: Page, site_url):
     page.add_init_script(HEAR)
     start(page, site_url)

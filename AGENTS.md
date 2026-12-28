@@ -1274,7 +1274,9 @@ the edge of the drawing before. It has no score and talks to no server.
   hands. At nothing left it's `foldOver()`, as if they'd pressed Done, and
   `timesUp()` is how the hand-over knows. Nobody goes back to a drawing whose
   time ran out, unless it's blank, which gets another go.
-- **It ticks for the last five seconds** (`TICKS`, `tick()`), the game's only
+- **The last five seconds** (`TICKS`) count down across the paper (`#count`),
+  over the drawing so that no amount of ink hides it, and faint enough to draw
+  through. They tick too (`tick()`), the game's only
   sound. The switch is beside the minutes on the menu, there only when there's a
   limit, and kept in `folderol:sound`. The audio is made by the press that starts
   a drawing, and stopped when the drawing's over, so an idle page does no work
