@@ -4165,6 +4165,9 @@ const G = {};
 G.frame = `
 uniform mat4 uVP;uniform mat4 uLVP;uniform vec3 uEye,uSun,uSunC,uSkyC,uGndC,uNestC;uniform float uTime,uWet,uNight,uSway;
 uniform sampler2D uNest,uGround,uGrain;
+// Where a point is on the screen. An ant's own jaws and what's in them (own) take the nearest twentieth of the depth, so
+// soil never cuts into them, however close it is. The sun's view, which has no perspective, leaves them where they are.
+vec4 seen(vec3 P,float own){vec4 p=uVP*vec4(P,1.);if(own>.5&&dot(vec3(uVP[0][3],uVP[1][3],uVP[2][3]),vec3(uVP[0][3],uVP[1][3],uVP[2][3]))>0.)p.z=mix(-p.w,p.z,.05);return p;}
 // where a point on the face, or the ground, is in the maps of them
 vec2 nuv(vec2 p){return vec2((p.x+18.)/36.,(1.6-p.y)/22.);}
 vec2 guv(vec2 p){return ((p+vec2(18.,22.))/.25+.5)/vec2(145.,89.);}
@@ -4375,8 +4378,8 @@ void main(){
   q=mix(a0,b0,aP.x)+S*aP.y+U*aP.z;n=S*aN.y+U*aN.z;
  }
  vP=i0.xyz+i0.w*(X*q.x+Y*q.y+Z*q.z);vN=X*n.x+Y*n.y+Z*n.z;vL=aP;
- vC=vec4(i3.rgb,float(part));vX=vec3(i3.w,i0.w,max(0.,1.-q.y*2.2));
- gl_Position=uVP*vec4(vP,1.);
+ vC=vec4(i3.rgb,float(part));float own=step(1.5,i3.w);vX=vec3(i3.w-2.*own,i0.w,max(0.,1.-q.y*2.2));
+ gl_Position=seen(vP,own);
 }`;
 G.antF = `
 in vec3 vP,vN,vL;flat in vec4 vC;flat in vec3 vX;flat in float vG;
@@ -4417,7 +4420,7 @@ void main(){
  q*=i1.xyz;
  vP=i0.xyz+X*q.x+Y*q.y+Z*q.z;vN=X*n.x+Y*n.y+Z*n.z;vL=aP;
  vC=vec4(i4.rgb,K);vX=vec4(i1.w,i3.w,i4.w,S+i5.y*1000.);
- gl_Position=uVP*vec4(vP,1.);
+ gl_Position=seen(vP,i5.z);
 }`;
 G.blobF = `
 in vec3 vP,vN,vL;flat in vec4 vC;flat in vec4 vX;
@@ -4445,7 +4448,7 @@ void main(){
  vec3 n=S*aP.x+U*aP.y+D*aP.z;
  vP=mix(i0.xyz,i1.xyz,aP.w)+n*mix(i0.w,i1.w,aP.w);vN=n;vL=vec3(0);
  vC=vec4(i2.rgb,0.);vX=vec4(i2.w,i3.x,i3.y,0.);
- gl_Position=uVP*vec4(vP,1.);
+ gl_Position=seen(vP,i3.z);
 }`;
 
 /* ---- water in the nest ---- */
@@ -4984,7 +4987,7 @@ const Stage = {
     data[i++] = colour[0];
     data[i++] = colour[1];
     data[i++] = colour[2];
-    data[i++] = inside;
+    data[i++] = inside + 2 * this.hers;
     data[i++] = head;
     data[i++] = tail;
     data[i++] = jaw;
@@ -4998,7 +5001,7 @@ const Stage = {
   },
   // Something round: what kind (see G.blobV), where, how big each way, and what it's like.
   blob(kind, x, y, z, rx, ry, rz, colour, { gloss = 0.15, along = ALONG, up = UPRIGHT, seed = 0, inside = 0, soft = 0, rough = 0, glow = 0 } = {}) {
-    const list = rx > 0.36 ? Render.lumps : Render.blobs;
+    const list = rx > 0.36 || this.hers ? Render.lumps : Render.blobs; // what's in her jaws is small, but close
     const { data } = list;
     let i = list.next();
     data[i++] = x;
@@ -5022,7 +5025,8 @@ const Stage = {
     data[i++] = colour[2];
     data[i++] = soft;
     data[i++] = rough;
-    data[i] = glow;
+    data[i++] = glow;
+    data[i] = this.hers;
   },
   limb(a, ra, b, rb, colour, gloss = 0.3, inside = 0, soft = 0) {
     const { data } = Render.limbs;
@@ -5040,19 +5044,22 @@ const Stage = {
     data[i++] = colour[2];
     data[i++] = gloss;
     data[i++] = inside;
-    data[i] = soft;
+    data[i++] = soft;
+    data[i] = this.hers;
   },
   // Something an ant is carrying, held in its jaws.
   load(c, p, f, u, size, inside) {
     const far = size * 0.66;
-    const [x, y, z] = [0, 1, 2].map((d) => p[d] + f[d] * far + u[d] * size * 0.17);
-    if (c.kind === 'soil') this.blob(1, x, y, z, c.r, c.r * 0.9, c.r, light3(c.colour), { rough: 0.24, seed: 7, inside });
-    else if (c.kind === 'brood') this.young(c.stage, x, y, z, c.seed, inside, V3.norm(V3.cross(u, f)), 1);
+    this.piece(c, [0, 1, 2].map((d) => p[d] + f[d] * far + u[d] * size * 0.17), V3.norm(V3.cross(u, f)), u, inside);
+  },
+  // along: the way it lies. k: how big, of its real size.
+  piece(c, at, along, up, inside, k = 1) {
+    if (c.kind === 'soil') this.blob(1, ...at, c.r * k, c.r * 0.9 * k, c.r * k, light3(c.colour), { rough: 0.24, seed: 7, inside, along, up });
+    else if (c.kind === 'brood') this.young(c.stage, ...at, c.seed, inside, along, 1, k);
     else if (c.kind === 'body') {
-      const { side, size: big, major, seed } = c.body;
-      this.ant([x, y, z], big, V3.norm(V3.cross(u, f)), u.map((v) => -v), 0.2, 0, side ? INK.rival : INK.worker, inside, major ? 1.3 : 1, 1, 0, 0, 1, 0, seed, 0);
-    }
-    else this.bite(c.colour, x, y, z, 0.145, 3, V3.norm(V3.cross(u, f)), inside);
+      const { side, size, major, seed } = c.body;
+      this.ant(at, size * k, along, up.map((v) => -v), 0.2, 0, side ? INK.rival : INK.worker, inside, major ? 1.3 : 1, 1, 0, 0, 1, 0, seed, 0);
+    } else this.bite(c.colour, ...at, 0.145 * k, 3, along, inside);
   },
   // A piece of food, carried or stored. What it came from is known by its colour, which is all that's kept of it.
   bite(colour, x, y, z, r, seed, along, inside) {
@@ -5064,9 +5071,9 @@ const Stage = {
     else if (from === 'grub') this.blob(0, x, y, z, r, r * 0.85, r, c.map((v) => v * 0.72), { gloss: 0.5, rough: 0.12, seed, along, inside, soft: 0.6 });
     else this.blob(from === 'crumb' ? 2 : 1, x, y, z, r * 1.1, r * 0.9, r, c, { gloss: 0.15, rough: 0.24, seed, along, inside });
   },
-  young(stage, x, y, z, seed, inside, along, fed) {
-    const k = 0.85 + 0.15 * Math.sin(seed * 9);
-    if (stage === 0) this.blob(0, x, y, z, 0.13, 0.085, 0.085, light3('#f6efe0'), { gloss: 0.6, along, up: [0, 0, 1], inside, soft: 0.9 });
+  young(stage, x, y, z, seed, inside, along, fed, size = 1) {
+    const k = size * (0.85 + 0.15 * Math.sin(seed * 9));
+    if (stage === 0) this.blob(0, x, y, z, 0.13 * size, 0.085 * size, 0.085 * size, light3('#f6efe0'), { gloss: 0.6, along, up: [0, 0, 1], inside, soft: 0.9 });
     else if (stage === 1) this.blob(4, x, y, z, 0.2 * fed * k, 0.115 * fed * k, 0.115 * fed * k, light3('#f3e7c9'), { gloss: 0.5, along, up: [0, 0, 1], inside, soft: 0.9 });
     else this.blob(0, x, y, z, 0.24 * k, 0.125 * k, 0.125 * k, light3('#dcbf8e'), { gloss: 0.3, along, up: [0, 0, 1], inside, soft: 0.7 });
   },
@@ -5096,7 +5103,7 @@ const Stage = {
       if (own) this.own(a, colour, inside, waved);
       else if (Cam.inside > 0.9 && Sight.back < 0.2) this.aside(a, p);
       this.ant(p, size, f, u, phase % 1, clamp01(a.gait), colour, inside, own ? 0.001 : a.major ? 1.32 : a.queen ? 0.86 : 1, a.queen ? 1.62 : 0.9 + 0.16 * Math.min(1, a.crop), a.jaw, a.feel, a === Render.chosen ? -Render.pulse : 0, cross, a.seed, a.nod, waved);
-      if (a.carry) this.load(a.carry, own ? this.held(size, f, u) : p, f, u, size, inside);
+      if (a.carry && !own) this.load(a.carry, p, f, u, size, inside);
       else if (a.sharing > 0) this.blob(0, ...[0, 1, 2].map((d) => p[d] + f[d] * size * 0.6 + u[d] * size * 0.17), 0.05, 0.05, 0.05, light3('#ffd070'), { gloss: 0.9, inside, glow: 1 });
     }
     for (const b of Top.bodies) {
@@ -5126,16 +5133,17 @@ const Stage = {
     const need = room - across * a.passes;
     if (room > 0 && need > 0) for (let i = 0; i < 3; i++) p[i] += Cam.right[i] * a.passes * need;
   },
-  // Where she'd have to be standing for what she carries to be low in front of her eyes, and out of the way.
-  held(size, f, u) {
-    const { eye, ahead, up } = Cam;
-    return [0, 1, 2].map((d) => eye[d] + ahead[d] * 0.92 - up[d] * 0.5 - f[d] * size * 0.66 - u[d] * size * 0.17);
-  },
-  // What an ant sees of herself: her feelers, and her jaws when they're busy.
+  grasp: null, // where the last of what was in her jaws was drawn
+  hers: 0, // 1 while what's being drawn is part of what she sees of herself (see seen() in the shaders)
+  // What an ant sees of herself: her feelers, her jaws, and what's in them. It's all placed by where she's looking:
+  // so far ahead, to the right and up, as if she were 1 long.
   own(a, colour, inside, waved) {
     const { eye, ahead, right, up } = Cam;
-    const at = (f, r, h) => [0, 1, 2].map((d) => eye[d] + (ahead[d] * f + right[d] * r + up[d] * h) * a.size);
+    const reach = mix(1, 1.55, smooth(1.5, 1.05, Cam.fov)); // through the longer lens of a wide screen, further off, or they'd be below it
+    const at = (f, r, h) => [0, 1, 2].map((d) => eye[d] + (ahead[d] * f * reach + right[d] * r + up[d] * h) * a.size);
     const pale = colour.map((v) => v * 1.5 + 0.012);
+    const dark = colour.map((v) => v * 0.45);
+    this.hers = 1;
     for (const s of [1, -1]) {
       const [w1, w2] = [Math.sin(Render.now * 2 + waved * 6 + s * 1.3), Math.cos(Render.now * 1.6 + waved * 5 + s * 2)];
       const [base, elbow] = [at(0.16, s * 0.1, -0.21), at(0.36, s * (0.2 + 0.012 * w1), -0.1 + 0.012 * w2)];
@@ -5144,13 +5152,21 @@ const Stage = {
       this.limb(base, 0.011 * a.size, elbow, 0.0085 * a.size, pale, 0.6, inside);
       this.limb(elbow, 0.0085 * a.size, mid, 0.0095 * a.size, pale, 0.6, inside);
       this.limb(mid, 0.0095 * a.size, tip, 0.0075 * a.size, pale, 0.5, inside);
-      if (a.jaw || a.carry) {
-        const open = a.jaw ? 0.03 + 0.03 * Math.sin(Render.now * 12) : 0.05;
-        const joint = at(0.36, s * (0.085 + open), -0.27);
-        this.limb(at(0.2, s * 0.07, -0.25), 0.03 * a.size, joint, 0.024 * a.size, colour, 0.8, inside);
-        this.limb(joint, 0.024 * a.size, at(0.48, s * open * 0.7, -0.275), 0.006 * a.size, colour, 0.8, inside);
+      // a jaw: hinged beside her mouth, curving in to a point, with teeth all down its inner edge
+      const [c, n] = [Math.cos(Jaws.gape), Math.sin(Jaws.gape)];
+      const on = (f, out, h = 0) => at(HINGE[0] + f * c - out * n, s * (HINGE[1] + out * c + f * n), HINGE[2] + 0.2 * f + h);
+      for (let i = 1; i < JAW.length; i++) {
+        const [[f0, o0, r0], [f1, o1, r1]] = [JAW[i - 1], JAW[i]];
+        this.limb(on(f0, o0), r0 * a.size, on(f1, o1), r1 * a.size, i > 3 ? dark : colour, 0.75, inside);
       }
+      for (const [f, out, long, thick] of TEETH) this.limb(on(f, out), thick * a.size, on(f + long * 0.45, out - long), 0.0015 * a.size, dark, 0.8, inside);
     }
+    if (a.carry) {
+      const k = gripped(a.carry).k * a.size;
+      this.grasp = at(...GRIP);
+      this.piece(a.carry, this.grasp, ahead, up, inside, k);
+    }
+    this.hers = 0;
   },
   // The way to go next, as drops of scent laid along it.
   lead() {
@@ -5368,7 +5384,7 @@ const Render = {
     this.ants = new Swarm(this.low && !fine ? [antMesh(false), antMesh(false)] : [antMesh(fine), antMesh(false)], 6, 460);
     this.blobs = new Swarm([ballMesh(fine ? 14 : 7, fine ? 9 : 5), ballMesh(7, 5)], 6, 1600); // small things
     this.lumps = new Swarm([ballMesh(fine ? 28 : 12, fine ? 18 : 8), ballMesh(12, 8)], 6, 140); // and big ones
-    this.limbs = new Swarm([limbMesh(fine ? 9 : 5), limbMesh(5)], 4, 140);
+    this.limbs = new Swarm([limbMesh(fine ? 9 : 5), limbMesh(5)], 4, 200);
     this.still = garden();
     const ground = sheet(GX, GZ, (i, k) => [i * GC - WIDE / 2, k * GC - BACK]);
     this.ground = new Mesh(ground.v, [2], ground.ix);
@@ -6551,6 +6567,7 @@ function lookOut(dt) {
     // up is the place's own, more than the slope's right under her, or walls would make the view roll
     const level = a.place === 'stem' ? u : a.place === 'nest' ? [0, 0, 1] : UPRIGHT;
     const up = a.ease > 0 ? u : V3.norm(V3.mix(level, u, still.matches ? 0.05 : 0.15));
+    const jumped = !Sight.steady;
     const soon = (rate) => (Sight.steady ? 1 - Math.exp(-dt * rate) : 1);
     Sight.calm += ((You.led ? 0 : 1) - Sight.calm) * soon(6);
     Sight.over = a.ease > 0 ? 1.1 : Math.max(0, Sight.over - dt);
@@ -6586,6 +6603,8 @@ function lookOut(dt) {
       ahead: V3.norm(ahead),
       up: V3.norm(V3.add(Sight.u.map((v) => v * Math.cos(t)), flat, -Math.sin(t))),
     };
+    Jaws.step(jumped ? 1 : dt);
+    if (You.led) Trail.step(dt);
   }
   const { now } = Sight;
   const [W, H] = [innerWidth, innerHeight];
@@ -6644,6 +6663,60 @@ const Trail = {
     this.ripe = fresh ? 0 : Math.min(1, this.ripe + dt * 3);
     this.place = a.place;
     this.from = here;
+  },
+};
+
+/* ---- her jaws ---- */
+// All measured as in Stage.own, with a jaw lying straight ahead when it's shut: so far along it, and out from the middle.
+const HINGE = [0.14, 0.08, -0.25];
+const JAW = [
+  // and how thick
+  [0, 0, 0.036],
+  [0.07, 0.034, 0.034],
+  [0.15, 0.042, 0.03],
+  [0.23, 0.022, 0.024],
+  [0.29, -0.016, 0.016],
+  [0.335, -0.062, 0.002],
+];
+const TEETH = [
+  // and how long
+  [0.115, 0.018, 0.032, 0.013],
+  [0.158, 0.018, 0.038, 0.013],
+  [0.2, 0.012, 0.043, 0.013],
+  [0.24, 0, 0.045, 0.012],
+  [0.275, -0.012, 0.042, 0.01],
+];
+const GRIP = [0.49, 0, -0.225]; // where what's in them is held: just past their points, which bite into the near side of it
+// What's in them is drawn smaller than it is, or it would be all she saw. k: by how much, and half: how far out its sides are then.
+function gripped({ kind, r, stage, colour }) {
+  if (kind === 'soil') return { k: 0.62, half: r * 0.62 };
+  if (kind === 'brood') return { k: 0.7, half: [0.085, 0.105, 0.115][stage] * 0.7 };
+  if (kind === 'body') return { k: 0.5, half: 0.06 };
+  return { k: 0.68, half: FOOD.seed.colours.includes(colour) ? 0.06 : 0.095 };
+}
+// They close on what she's carrying, and chew. The rest of the time they open and shut by themselves, now and then.
+const Jaws = {
+  gape: 0.15, // how far each is open, in radians
+  to: 0.15,
+  wait: 0,
+  full: false,
+  step(dt) {
+    const { ant: a, busy } = You;
+    const { carry } = a;
+    let quick = 16;
+    this.wait -= dt;
+    if (carry) this.to = (gripped(carry).half * 0.62 - 0.018) / 0.335;
+    else if (this.full) [this.to, this.wait] = [0.5, 0.3]; // letting go
+    else if (a.jaw || busy) this.to = 0.2 + 0.2 * Math.sin(Render.now * 12);
+    else if (still.matches) this.to = 0.15;
+    else if (this.wait <= 0) {
+      const r = Math.random();
+      if (r < 0.35) [this.to, this.wait] = [0.3 + 0.25 * Math.random(), 0.12 + 0.25 * Math.random()]; // wide, and soon shut again
+      else if (r < 0.65) [this.to, this.wait] = [0.02, 0.15 + 0.6 * Math.random()];
+      else [this.to, this.wait] = [0.08 + 0.14 * Math.random(), 0.5 + 1.8 * Math.random()];
+    } else quick = 9;
+    this.full = !!carry;
+    this.gape += (this.to - this.gape) * (1 - Math.exp(-dt * quick));
   },
 };
 
@@ -6982,7 +7055,6 @@ function paint(dt) {
   Render.sway = still.matches ? 0.25 : 1 + 0.8 * Sky.wet;
   frameView(dt);
   lookOut(dt);
-  if (amInside() && You.led) Trail.step(dt);
   Render.resize(innerWidth, innerHeight, devicePixelRatio || 1);
   Render.maps(dt);
   Render.draw(clamp01(owed / STEP), Eye.ant);
@@ -7106,8 +7178,15 @@ addEventListener('pagehide', keep);
 restore();
 wire();
 show();
-// The controls are drawn before the slow part begins.
-requestAnimationFrame(() => setTimeout(begin, 30));
+// The controls are drawn before the slow part begins. A machine too busy to draw them starts all the same, a second later.
+let begun = false;
+function start() {
+  if (begun) return;
+  begun = true;
+  begin();
+}
+requestAnimationFrame(() => setTimeout(start, 30));
+setTimeout(() => document.hidden || start(), 1000);
 
 /* ---- hooks for tests ---- */
 // In #debug the scene holds still, and step(seconds) moves it on by that much at once, however slow the machine, then
@@ -7140,6 +7219,8 @@ if (DEBUG) {
         act: You.plan.act?.name ?? null,
         busy: You.busy?.name ?? null,
         bearing: You.bearing(),
+        gape: Jaws.gape,
+        holds: You.ant.carry && Stage.grasp ? onScreen(Stage.grasp) : null, // where what's in her jaws is on screen
         inside: Cam.inside,
         lid: Cam.lid,
       },
@@ -7204,14 +7285,15 @@ if (DEBUG) {
       Sight.steady = false;
       return this.step(0);
     },
-    // Plays so many seconds at 60 frames a second, without drawing them, and says which way an ant's view faced in each.
+    // Plays so many seconds at 60 frames a second, without drawing them, and says which way an ant's view faced in each
+    // and how far open her jaws were.
     glide(seconds) {
       return Array.from({ length: Math.round(seconds * 60) }, () => {
         advance(1 / 60);
         being();
         frameView(1 / 60);
         lookOut(1 / 60);
-        return amInside() ? { place: You.ant.place, tipping: Sight.over > 0, eye: [...Cam.eye], ahead: [...Cam.ahead] } : null;
+        return amInside() ? { place: You.ant.place, tipping: Sight.over > 0, eye: [...Cam.eye], ahead: [...Cam.ahead], gape: Jaws.gape } : null;
       }).filter(Boolean);
     },
     room: (x, y) => Nest.deep(x, y, Nest.clear), // how far it is to a wall, or 0 inside one

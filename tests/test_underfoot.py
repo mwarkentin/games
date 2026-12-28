@@ -833,6 +833,72 @@ def test_the_view_through_her_eyes_is_steady(page: Page, site_url, errors):
     assert errors == []
 
 
+# What's drawn where her load is, at nine points of it. It used to sink into whatever soil was in front of her.
+IN_HER_JAWS = """load => {
+  const u = __underfoot;
+  u.you.ant.carry = load;
+  u.step(0.5);
+  const { x, y } = u.state().you.holds ?? { x: innerWidth / 2, y: innerHeight * 0.63 };
+  const seen = [];
+  for (const dx of [-24, 0, 24]) for (const dy of [-24, 0, 24]) seen.push(u.colour(x + dx, y + dy));
+  return seen;
+}"""
+
+
+@pytest.mark.parametrize("place", ["top", "nest"])
+def test_what_she_carries_is_clear_of_the_ground(page: Page, site_url, errors, place):
+    page.set_viewport_size(PHONE)
+    start(page, site_url)
+    step(page, 5)
+    be(page, "digger")
+    if place == "top":
+        page.evaluate("__underfoot.you.ant.hop('top', -9, -6, -2)")
+    step(page, 1)
+    seen = page.evaluate(IN_HER_JAWS, {"kind": "food", "colour": "#d8232f"})
+    red = [r > 2.2 * g for r, g, _ in seen]
+    assert sum(red) >= 7, f"there's something in front of the strawberry: {seen}"  # there's a glint on it, too
+    assert errors == []
+
+
+def test_her_jaws_close_on_what_she_carries(page: Page, site_url, errors):
+    start(page, site_url)
+    be(page, "forager")
+
+    def gape(load: dict | None) -> float:
+        page.evaluate("load => { __underfoot.you.ant.carry = load; }", load)
+        frames = [f["gape"] for f in page.evaluate("__underfoot.glide(2)")][60:]
+        assert max(frames) - min(frames) < 0.01, "they don't hold still on it"
+        return frames[-1]
+
+    seed, crumb, soil = (
+        gape(load)
+        for load in (
+            {"kind": "food", "colour": "#b98a4c"},
+            {"kind": "food", "colour": "#d99a4e"},
+            {"kind": "soil", "colour": "#80573a", "r": 0.18},
+        )
+    )
+    assert 0 < seed < crumb < soil < 0.4  # as wide as it is, and no wider
+    assert errors == []
+
+
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+def test_her_jaws_open_and_shut_by_themselves(page: Page, site_url, errors, motion):
+    page.emulate_media(reduced_motion=motion)
+    start(page, site_url)
+    be(page, "forager")
+    frames = [f["gape"] for f in page.evaluate("__underfoot.glide(12)")][60:]
+    wide = max(frames) - min(frames)
+    if motion == "reduce":
+        assert wide < 0.01
+    else:
+        assert wide > 0.15
+        page.click("#ride")
+        frames = [f["gape"] for f in page.evaluate("__underfoot.glide(12)")]
+        assert max(frames) - min(frames) > 0.15
+    assert errors == []
+
+
 def test_dying_says_how_and_offers_another(page: Page, site_url, errors):
     start(page, site_url)
     first = be(page, "forager")
@@ -946,6 +1012,13 @@ def test_without_webgl_2_a_card_says_so_and_takes_the_feedback_link(page: Page, 
     expect(page.locator("#oops")).to_contain_text("WebGL 2")
     expect(page.locator("#oops [data-feedback]")).to_be_visible()
     expect(page.locator("#panel")).to_be_hidden()
+    assert errors == []
+
+
+def test_it_starts_on_a_machine_too_busy_to_draw(page: Page, site_url, errors):
+    """It waits for its controls to be drawn before the slow part, and now and then in CI that never came."""
+    page.add_init_script("window.requestAnimationFrame = () => 0;")
+    start(page, site_url)
     assert errors == []
 
 

@@ -6,7 +6,8 @@
   laying a trail for others to follow, a digger opening tunnels wherever you
   please, a nurse fetching eggs and feeding larvae, a guard fighting off red
   ants, spiders and ladybugs, or the queen. Yellow drops of scent show the way
-  to what needs doing, and Ride along lets her get on with it while you watch.
+  to what needs doing, and Ride along lets her get on with it while you watch,
+  jaws snapping. Whatever she picks up, you see it held in them.
 - The ant you follow has a soft glow, in place of the ring round her.
 - Ants turn more smoothly, and their feelers no longer shake in a colony that's
   been going a while.

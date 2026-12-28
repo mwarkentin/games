@@ -1294,6 +1294,11 @@ earth with its front cut away, drawn with WebGL 2 and no library.
     takes the ground's bumps slowly, and riding along follows only where she's
     been heading, so never draw straight from her heading. `Trail` keeps the drops
     still on the ground, since the way under them is worked out square by square.
+  - **Her own feelers, jaws and load** are `Stage.own`, placed by where she's
+    looking, never by the ground. With `Stage.hers` set they're drawn in front of
+    everything else (`seen()` in the shaders), so soil can't cut into them however
+    close it is. `Jaws` opens and shuts them, and `gripped()` says how wide each kind
+    of load is, so give a new kind its width there or they'll miss it.
   - **Never draw `time * speed` when the speed changes:** late in a colony's life a
     small change of speed is a leap. Add it up as it goes, like `a.waved`.
   - **Leaving** hands whatever she's carrying back to her own rules (`release`), so
