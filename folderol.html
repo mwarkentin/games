@@ -77,8 +77,9 @@ button:disabled { opacity: .45; cursor: default; }
 .outer { fill: var(--text); }
 .middle { fill: var(--mid); }
 #lede { max-width: 27em; text-align: center; text-wrap: balance; }
-#menu #room { flex: 1 1 0; width: 100%; min-height: 110px; max-height: 720px; display: grid; place-items: center; container-type: size; }
+#menu #room { flex: 1 1 0; width: 100%; max-height: 720px; display: grid; place-items: center; container-type: size; }
 #toy { height: 100%; height: min(100cqh - 16px, 150cqw - 60px); aspect-ratio: 2 / 3; display: flex; flex-direction: column; rotate: -1.6deg; background: var(--paper); box-shadow: 0 5px 0 rgba(20, 30, 40, .2); }
+@container (max-height: 90px) { #toy { display: none; } } /* a small phone has no room for it */
 #toy button { flex: 1; min-height: 0; display: block; background: var(--paper); }
 #toy button:nth-child(2) { background: linear-gradient(#e6ecf1, #fff 16%, #fff 84%, #edf1f5); }
 #toy svg { width: 100%; height: 100%; }
@@ -89,6 +90,13 @@ button:disabled { opacity: .45; cursor: default; }
 .picks label + label span { padding-inline: 0; }
 .picks [value="30"] + span { font-size: 23px; line-height: 1; }
 .picks input:checked + span { background: var(--text); color: var(--on-text); }
+#ways { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+#ways span { padding-inline: 0; }
+#ways svg { width: 24px; height: 24px; margin-top: -4px; stroke: currentColor; stroke-width: 3.4; }
+#ways [value="up"] + span svg { rotate: 180deg; }
+#ways [value="left"] + span svg { rotate: 90deg; }
+#ways [value="right"] + span svg { rotate: -90deg; }
+#ways [value="any"] + span { padding-inline: 11px; }
 #start fieldset { position: relative; }
 #soundBtn { position: absolute; right: 0; bottom: 48px; width: 46px; height: 34px; display: grid; place-items: center end; padding-right: 6px; }
 #soundBtn svg { width: 25px; height: 25px; stroke: var(--text); stroke-width: 2.2; }
@@ -110,20 +118,40 @@ button:disabled { opacity: .45; cursor: default; }
 #sand { position: absolute; left: 0; right: 0; bottom: 100%; height: 4px; margin-bottom: 2px; border-radius: 2px; background: var(--text); transform-origin: left; transition: transform .1s linear; }
 #homeBtn { position: fixed; z-index: 2; top: calc(var(--top) + 6px); left: calc(var(--left) + 8px); }
 #desk { flex: 1; min-height: 0; display: grid; place-items: center; touch-action: none; cursor: crosshair; }
-#sheet { position: relative; width: var(--w); box-shadow: 0 5px 0 rgba(20, 30, 40, .2); background: var(--paper); }
-#sheet canvas { display: block; width: 100%; }
-#page { outline-offset: 5px; }
-#peek { background: #edf1f5; box-shadow: 0 2px 0 #c3ccd6; position: relative; }
-#fold { position: absolute; left: 0; right: 0; bottom: 0; height: var(--s); display: grid; place-items: center; border-top: 2px dashed #a9b6c4; color: #63707f; font-size: 15px; line-height: 1; pointer-events: none; }
+/* data-from is the way the paper went to get here, so the last drawing's edge is on the other side, --in thick; data-to is
+   the way it goes next, and that side's edge, --out thick, is what the next player will see */
+#sheet { position: relative; display: flex; flex-direction: column; box-shadow: 0 5px 0 rgba(20, 30, 40, .2); background: var(--paper); }
+#sheet[data-from="up"] { flex-direction: column-reverse; }
+#sheet[data-from="right"] { flex-direction: row; }
+#sheet[data-from="left"] { flex-direction: row-reverse; }
+#sheet canvas { display: block; }
+#leaf { position: relative; }
+#page { width: var(--w); height: var(--h); outline-offset: 5px; }
+#peek { width: var(--w); height: var(--in); background: #edf1f5; box-shadow: 0 2px 0 #c3ccd6; position: relative; }
+#sheet[data-from="up"] #peek { box-shadow: 0 -2px 0 #c3ccd6; }
+#sheet[data-from="right"] #peek { width: var(--in); height: var(--h); box-shadow: 2px 0 0 #c3ccd6; }
+#sheet[data-from="left"] #peek { width: var(--in); height: var(--h); box-shadow: -2px 0 0 #c3ccd6; }
+#fold, #strip { position: absolute; width: 100%; height: var(--out); inset: auto 0 0; }
+#fold { display: grid; place-items: center; border: 0 dashed #a9b6c4; border-top-width: 2px; color: #63707f; font-size: 15px; line-height: 1; pointer-events: none; }
+#sheet[data-to="up"] :is(#fold, #strip) { inset: 0 0 auto; }
+#sheet:is([data-to="left"], [data-to="right"]) :is(#fold, #strip) { width: var(--out); height: 100%; writing-mode: vertical-rl; }
+#sheet[data-to="left"] :is(#fold, #strip) { inset: 0 auto 0 0; }
+#sheet[data-to="right"] :is(#fold, #strip) { inset: 0 0 0 auto; }
+#sheet[data-to="up"] #fold { border-width: 0 0 2px; }
+#sheet[data-to="left"] #fold { border-width: 0 2px 0 0; }
+#sheet[data-to="right"] #fold { border-width: 0 0 0 2px; }
 #fold.inked span { visibility: hidden; }
 #hint { position: absolute; left: 12%; right: 12%; top: 42%; color: #63707f; font-size: 19px; text-align: center; text-wrap: balance; pointer-events: none; }
 #tip { position: absolute; width: 26px; height: 26px; margin: -13px; border: 3px solid var(--ink); border-radius: 50%; background: rgba(255, 255, 255, .5); pointer-events: none; }
 #tip.down { background: var(--c); }
 #count { position: absolute; inset: 0; display: grid; place-content: center; translate: 0 calc(var(--w) * .05); color: var(--go); opacity: .2; font-weight: 800; font-size: calc(var(--w) * .62); line-height: 1; pointer-events: none; }
-#strip { position: absolute; left: 0; bottom: 0; }
 html[data-screen="folding"] :is(#fold, #hint, #tip, #peek, #sand, #count) { visibility: hidden; }
 html[data-screen="folding"] #sheet { background: none; box-shadow: none; }
-html[data-screen="folding"] #page { background: var(--paper); clip-path: inset(0 0 var(--s) 0); transform-origin: top; }
+html[data-screen="folding"] #page { background: var(--paper); clip-path: inset(0 0 var(--out) 0); transform-origin: top; }
+html[data-screen="folding"] [data-to="up"] #page { clip-path: inset(var(--out) 0 0 0); transform-origin: bottom; }
+html[data-screen="folding"] [data-to="left"] #page { clip-path: inset(0 0 0 var(--out)); transform-origin: right; }
+html[data-screen="folding"] [data-to="right"] #page { clip-path: inset(0 var(--out) 0 0); transform-origin: left; }
+#strip { background: #edf1f5; }
 html:not([data-screen="folding"]) #strip { display: none; }
 #kit { flex: none; width: min(100%, 560px); margin: 0 auto; }
 #sizes { display: flex; align-items: center; padding: 6px 10px 0; }
@@ -152,14 +180,17 @@ html:not([data-screen="folding"]) #strip { display: none; }
 #backBtn { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 /* the picture */
-#view { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+#view { flex: 1; min-height: 0; display: flex; padding: 12px; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
 #view::-webkit-scrollbar { display: none; }
-#roll { position: relative; margin: 0 auto; transform-origin: 0 0; cursor: zoom-in; }
+html[data-screen="unfolding"] #view { overflow: hidden; }
+#roll { flex: none; position: relative; margin: auto; transform-origin: 0 0; cursor: zoom-in; }
 #roll.close { cursor: zoom-out; }
-#roll canvas { display: block; width: 100%; transform-origin: top; background: var(--paper); }
-#shade, #rest { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; }
-#shade { background: var(--ink); transform-origin: top; opacity: 0; }
-#rest { height: 9px; background: linear-gradient(#cfd8e1 3px, #fff 3px 6px, #cfd8e1 6px); }
+/* each drawing is --w by --h, and --x of them across and --y down */
+#roll canvas, #shade { position: absolute; left: calc(var(--w) * var(--x)); top: calc(var(--h) * var(--y)); width: var(--w); height: var(--h); }
+#roll canvas { background: var(--paper); }
+#shade { background: var(--ink); opacity: 0; pointer-events: none; }
+#rest { position: absolute; background: linear-gradient(#cfd8e1 3px, #fff 3px 6px, #cfd8e1 6px); pointer-events: none; }
+#rest.tall { background: linear-gradient(90deg, #cfd8e1 3px, #fff 3px 6px, #cfd8e1 6px); }
 html:not([data-screen="unfolding"]) :is(#shade, #rest) { display: none; }
 #after { flex: none; display: flex; justify-content: center; gap: 8px; padding: 8px 12px 12px; }
 #after button { padding-inline: 14px; font-size: 18px; white-space: nowrap; }
@@ -179,7 +210,7 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
   #menu #lede { grid-row: 3; text-align: left; justify-self: start; }
   #start { grid-row: 4; width: 100%; max-width: 430px; justify-self: start; }
   #feedback { grid-row: 5; justify-self: start; text-align: left; }
-  #menu #room { grid-column: 2; grid-row: 1 / -1; align-self: stretch; max-height: none; min-height: 0; }
+  #menu #room { grid-column: 2; grid-row: 1 / -1; align-self: stretch; max-height: none; }
 }
 @media (min-width: 760px) and (min-height: 700px) {
   #lede { font-size: 21px; }
@@ -191,7 +222,8 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
 @media (orientation: landscape) and (max-height: 500px) {
   #menu { row-gap: 5px; grid-template-columns: minmax(0, 400px) minmax(0, 260px); padding-top: calc(var(--top) + 4px); padding-bottom: calc(var(--bottom) + 4px); }
   #menu h1 { max-width: 270px; }
-  #menu #lede { font-size: 15px; line-height: 1.25; text-wrap: wrap; }
+  #menu #lede { grid-column: 2; grid-row: 1 / -1; align-self: end; font-size: 15px; line-height: 1.25; text-wrap: wrap; }
+  #menu #room { padding-bottom: 84px; }
   #start { gap: 6px; }
   #start legend { padding: 0; }
   #start button { min-height: 44px; font-size: 18px; }
@@ -291,6 +323,7 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
   <path fill="#f0442e" d="M215-4C216 34 236 58 300 60C364 58 384 34 385-4"/>
   <circle cx="300" cy="196" r="20" fill="#ffd02e"/><path stroke-width="14" d="M300 196L346 236M326 238H370M300 196L254 156M230 154H274"/>
 </g>
+<path id="arrow" d="M12 4V20M5 13L12 20L19 13"/>
 <g id="pen"><path fill="var(--c)" d="M16 5C17 2 23 2 24 5L27 18H13Z"/><path fill="#fff" d="M12 18H28L32 36H8Z"/><path fill="var(--c)" d="M6 36H34V140H6Z"/><path fill="#fff" d="M6 50H34V58H6Z"/></g>
 <g id="rubber"><path fill="#ff9fbf" d="M7 26C7 6 33 6 33 26V44H7Z"/><path fill="#fff" d="M5 40H35V140H5Z"/><path fill="#2f7be8" stroke="none" d="M7 52H33V62H7Z"/></g>
 </defs></svg>
@@ -313,6 +346,16 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
         <label><input type="radio" name="goal" value="4"><span>4</span></label>
         <label><input type="radio" name="goal" value="5"><span>5</span></label>
         <label><input type="radio" name="goal" value="6"><span>6</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Which way does it unfold?</legend>
+      <div id="ways" class="picks">
+        <label><input type="radio" name="way" value="down" aria-label="Down" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></span></label>
+        <label><input type="radio" name="way" value="up" aria-label="Up"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></span></label>
+        <label><input type="radio" name="way" value="left" aria-label="Left"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></span></label>
+        <label><input type="radio" name="way" value="right" aria-label="Right"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></span></label>
+        <label><input type="radio" name="way" value="any" aria-label="Random: a different side each time"><span>Random</span></label>
       </div>
     </fieldset>
     <fieldset>
@@ -348,12 +391,14 @@ html[data-screen="unfolding"] #after { visibility: hidden; }
     <div id="sheet">
       <div id="sand" hidden></div>
       <canvas id="peek" role="img" aria-label="The edge of the drawing before yours"></canvas>
+      <div id="leaf">
       <canvas id="page" tabindex="0" role="application" aria-label="Your drawing. Draw with a finger, a pen or a mouse. With a keyboard, the arrows move the pen, and Space puts it down and lifts it."></canvas>
       <canvas id="strip" aria-hidden="true"></canvas>
       <p id="hint"></p>
       <div id="fold"><span>The next player sees this bit</span></div>
       <div id="tip" hidden></div>
       <div id="count" aria-hidden="true" hidden></div>
+      </div>
     </div>
   </div>
   <div id="kit">
@@ -459,7 +504,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
  *  THE GAME
  * ------------------------------------------------------------------ */
 const W = 1000; // a drawing's width, in its own units
-const PEEK = 0.1; // how much of a drawing's height the next player sees
+const PEEK = 0.1; // how much of a drawing the next player sees: this much of its height, or of its width
 const MOST = 20; // drawings in a picture, before there's no more paper
 const PENS = [
   ['Black', '#23212b'], ['Red', '#ec3a26'], ['Orange', '#ff8b1f'], ['Yellow', '#ffcf1f'], ['Green', '#19a964'],
@@ -469,12 +514,49 @@ const RUBBER = -1; // in place of a pen's number
 const WIPE = -2; // everything before this mark is cleared
 const SIZES = [['Fine', 7, 5], ['Medium', 16, 10], ['Thick', 38, 19], ['Huge', 90, 31]]; // name, on a phone's paper, and its dot's pixels
 const KEY = 'folderol:game';
+// The ways the paper can go from one drawing to the next: a step that way, the edge it goes over, where that puts the last
+// drawing's edge for the next player, and the way back.
+const WAYS = {
+  down: { x: 0, y: 1, edge: 'bottom', seen: 'above', back: 'up' },
+  up: { x: 0, y: -1, edge: 'top', seen: 'below', back: 'down' },
+  left: { x: -1, y: 0, edge: 'left', seen: 'on the right', back: 'right' },
+  right: { x: 1, y: 0, edge: 'right', seen: 'on the left', back: 'left' },
+};
 
-// What's being drawn, or was last: { v, h, goal, limit, left, stage, saved, papers }. h is a drawing's height, goal how many
-// there'll be (0: until they say), limit the seconds each may take (0: as long as they like) and left the milliseconds the one
-// on the table has, stage where to pick it up ('drawing', 'passing' or 'whole'), and papers each drawing's marks,
-// { c: which pen, w: how wide, pts: [x, y, x, y...], p: the same, packed }. bare says nothing reaches a drawing's edge.
+// What's being drawn, or was last: { v, h, goal, way, limit, left, stage, saved, papers }. h is a drawing's height, goal how
+// many there'll be (0: until they say), way one of WAYS or 'any', limit the seconds each may take (0: as long as they like) and
+// left the milliseconds the one on the table has, stage where to pick it up ('drawing', 'passing' or 'whole'), and papers each
+// drawing's marks, { c: which pen, w: how wide, pts: [x, y, x, y...], p: the same, packed }, with the way to the next drawing
+// (to). bare says nothing reaches that edge.
 let game = null;
+
+// Where each drawing is, in drawings across and down from the first, given the ways from one to the next.
+function places(ways) {
+  const all = [{ x: 0, y: 0 }];
+  for (const way of ways) {
+    const { x, y } = all[all.length - 1];
+    all.push({ x: x + WAYS[way].x, y: y + WAYS[way].y });
+  }
+  return all;
+}
+// The way on from the last drawing. At random, it turns every time it can, so it's never the same side twice running. It
+// never goes over another drawing, nor anywhere without a clear run out, so there's always a way on from there too.
+function wayOn(way, before) {
+  if (way !== 'any') return way;
+  const all = places(before);
+  const { x, y } = all[all.length - 1];
+  const can = Object.keys(WAYS).filter((to) => {
+    const next = { x: x + WAYS[to].x, y: y + WAYS[to].y };
+    const blocks = (out) => all.some((it) => {
+      const [dx, dy] = [it.x - next.x, it.y - next.y];
+      return dx * out.y === dy * out.x && dx * out.x + dy * out.y > 0;
+    });
+    return !all.some((it) => it.x === next.x && it.y === next.y) && !Object.values(WAYS).every(blocks);
+  });
+  const turns = can.filter((to) => to !== before[before.length - 1]);
+  const from = turns.length ? turns : can;
+  return from[Math.floor(Math.random() * from.length)];
+}
 
 // A line's points as text, the way Google's maps pack theirs: how far each is from the last, five bits to a letter.
 function pack(pts) {
@@ -509,7 +591,7 @@ function keep() {
   clearTimeout(keeping);
   keeping = 0;
   if (!game) return;
-  const papers = game.papers.map(({ marks, bare }) => ({ marks: marks.map(({ c, w, p }) => [c, w, p]), bare }));
+  const papers = game.papers.map(({ marks, bare, to }) => ({ marks: marks.map(({ c, w, p }) => [c, w, p]), bare, to }));
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...game, papers }));
   } catch { /* full, or not allowed: they can still play, and it's only lost with the page */ }
@@ -523,16 +605,21 @@ function revive() {
     if (kept?.v !== 1 || !(kept.h >= 300 && kept.h <= 3000)) return null;
     if (!['drawing', 'passing', 'whole'].includes(kept.stage) || !(kept.goal >= 0 && kept.goal <= MOST)) return null;
     if (!(kept.papers.length >= 1 && kept.papers.length <= MOST)) return null;
-    const papers = kept.papers.map(({ marks, bare }) => ({
+    const known = (way) => Object.keys(WAYS).includes(way);
+    const papers = kept.papers.map(({ marks, bare, to }) => ({
       bare: Boolean(bare),
+      to: known(to) ? to : 'down', // the only way there was, once
       marks: marks.map(([c, w, p]) => {
         if (!(c === RUBBER || c === WIPE || PENS[c]) || !(w > 0 && w < 500)) throw new Error('not a mark');
         return { c, w, p, pts: unpack(p) };
       }),
     }));
+    const taken = new Set(places(papers.map(({ to }) => to)).map(({ x, y }) => `${x} ${y}`));
+    if (taken.size <= papers.length) return null; // it goes over itself
+    const way = known(kept.way) || kept.way === 'any' ? kept.way : 'down';
     const limit = kept.limit > 0 && kept.limit <= 3600 ? kept.limit : 0; // a game from before there were limits has none
     const left = kept.left >= 0 && kept.left <= limit * 1000 ? kept.left : limit * 1000;
-    return { v: 1, h: kept.h, goal: kept.goal, limit, left, stage: kept.stage, saved: Boolean(kept.saved), papers };
+    return { v: 1, h: kept.h, goal: kept.goal, way, limit, left, stage: kept.stage, saved: Boolean(kept.saved), papers };
   } catch {
     return null;
   }
@@ -540,7 +627,14 @@ function revive() {
 
 const now = () => game.papers[game.papers.length - 1]; // the drawing on the table
 const isLast = () => game.papers.length >= (game.goal || MOST);
-const strip = () => Math.round(game.h * PEEK);
+const before = () => game.papers[game.papers.length - 2];
+// The part of a drawing the next player sees, when that's the way it goes on.
+function edgeOf(to) {
+  const { x, y } = WAYS[to];
+  const w = x ? W * PEEK : W;
+  const h = y ? Math.round(game.h * PEEK) : game.h;
+  return { x: x > 0 ? W - w : 0, y: y > 0 ? game.h - h : 0, w, h };
+}
 
 /* ------------------------------------------------------------------ *
  *  INK
@@ -574,31 +668,40 @@ function ink(ctx, { c, w, pts }, from = 0, done = true) {
 // What still shows of a drawing's marks: those since it was last cleared.
 const showing = (marks) => marks.slice(marks.findLastIndex((m) => m.c === WIPE) + 1);
 
-// Size a canvas for a drawing, or the part of one from `top` down, and draw it.
-function render(canvas, { marks }, width, top = 0, height = game.h) {
-  const k = width / W;
-  canvas.width = width;
-  canvas.height = Math.round(height * k);
+// Size a canvas for a drawing, or part of one, at k pixels to a unit, and draw it.
+function render(canvas, { marks }, k, { x, y, w, h } = { x: 0, y: 0, w: W, h: game.h }) {
+  canvas.width = Math.round(w * k);
+  canvas.height = Math.round(h * k);
   const ctx = canvas.getContext('2d');
-  ctx.setTransform(k, 0, 0, k, 0, -top * k);
+  ctx.setTransform(k, 0, 0, k, -x * k, -y * k);
   for (const mark of showing(marks)) ink(ctx, mark);
   return ctx;
 }
 // The paper under a finished drawing, a little shaded where it was folded.
-function paper(ctx, i, n) {
-  const { h } = game;
+function paper(ctx, i) {
+  const { h, papers } = game;
   ctx.globalCompositeOperation = 'destination-over';
-  const crease = (y, to, dark) => {
-    const shade = ctx.createLinearGradient(0, y, 0, to);
+  const crease = (side, deep, dark) => {
+    const { x, y } = WAYS[side];
+    const from = [x > 0 ? W : 0, y > 0 ? h : 0];
+    const shade = ctx.createLinearGradient(...from, from[0] - x * W * deep, from[1] - y * h * deep);
     shade.addColorStop(0, `rgba(40, 60, 90, ${dark})`);
     shade.addColorStop(1, 'rgba(40, 60, 90, 0)');
     ctx.fillStyle = shade;
-    ctx.fillRect(0, Math.min(y, to), W, Math.abs(to - y));
+    ctx.fillRect(0, 0, W, h);
   };
-  if (i > 0) crease(0, h * 0.07, 0.2);
-  if (i < n - 1) crease(h, h * 0.95, 0.09);
+  const joined = [i > 0 && WAYS[papers[i - 1].to].back, i < papers.length - 1 && papers[i].to];
+  if (joined[0]) crease(joined[0], 0.07, 0.2);
+  if (joined[1]) crease(joined[1], 0.05, 0.09);
+  // Two that only lie side by side, where the paper's turned back on itself, have a line between them.
+  const all = places(papers.slice(0, -1).map(({ to }) => to));
+  for (const [side, { x, y }] of Object.entries(WAYS)) {
+    if (joined.includes(side) || !all.some((it) => it.x === all[i].x + x && it.y === all[i].y + y)) continue;
+    ctx.fillStyle = '#b9c4cf';
+    ctx.fillRect(x > 0 ? W - 4 : -4, y > 0 ? h - 4 : -4, x ? 8 : W + 8, y ? 8 : h + 8);
+  }
   ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, W, h);
+  ctx.fillRect(-W, -h, W * 3, h * 3); // well over the edges, which can fall partway across a pixel
   ctx.globalCompositeOperation = 'source-over';
 }
 
@@ -617,36 +720,48 @@ const tip = { x: W / 2, y: 200, on: false }; // the keyboard's pen
 
 const pixels = () => Math.min(devicePixelRatio || 1, 3);
 
+// The most room there is for a drawing, with the last one's edge beside it on whichever sides this game puts it. When that's
+// a side, it stays further in from the screen's own, where a phone may take a line begun on it for a swipe back.
+function space() {
+  const aside = game.way === 'any' || WAYS[game.way].x;
+  const above = game.way === 'any' || WAYS[game.way].y;
+  return [(desk.clientWidth - (aside ? 40 : 20)) / (aside ? 1 + PEEK : 1), (desk.clientHeight - 14) / (above ? 1 + PEEK : 1)];
+}
 // The paper takes on the screen's own shape as a game starts, and keeps it however the screen turns after that.
 function shape() {
-  const h = (W * (desk.clientHeight - 14)) / (desk.clientWidth - 20) / (1 + PEEK);
-  return Math.round(Math.min(1250, Math.max(580, h)));
+  const [wide, high] = space();
+  return Math.round(Math.min(1250, Math.max(580, (W * high) / wide)));
 }
 function lay() {
-  const tall = game.h * (1 + PEEK);
-  const width = Math.floor(Math.max(120, Math.min(desk.clientWidth - 20, ((desk.clientHeight - 14) * W) / tall)));
-  $('sheet').style.setProperty('--w', `${width}px`);
-  $('sheet').style.setProperty('--s', `${(strip() * width) / W}px`);
-  const across = Math.min(2200, Math.round(width * pixels()));
-  const before = game.papers[game.papers.length - 2];
-  $('peek').hidden = !before;
-  if (before) render($('peek'), before, across, game.h - strip(), strip());
-  render(page, now(), across);
+  const [wide, high] = space();
+  const width = Math.floor(Math.max(120, Math.min(wide, (high * W) / game.h)));
+  const k = Math.min(2200, Math.round(width * pixels())) / W;
+  const from = before()?.to;
+  const { to } = now();
+  render(page, now(), k);
+  $('peek').hidden = !from;
+  if (from) render($('peek'), before(), k, edgeOf(from));
+  const thick = (way) => (way ? `${(edgeOf(way)[WAYS[way].x ? 'w' : 'h'] * width) / W}px` : '0px');
+  Object.assign($('sheet').dataset, { from: from ?? '', to });
+  for (const [name, value] of [['--w', `${width}px`], ['--h', `${(page.height * width) / page.width}px`], ['--in', thick(from)], ['--out', thick(to)]]) {
+    $('sheet').style.setProperty(name, value);
+  }
   const r = page.getBoundingClientRect();
   sheet = { left: r.left, top: r.top, width: r.width };
   showTip();
 }
 
-// Is there nothing on the bottom edge for the next player to go on? A small copy is enough to tell.
+// Is there nothing on the edge for the next player to go on? A small copy is enough to tell.
 const probe = document.createElement('canvas');
-probe.width = 200;
-probe.height = 24;
+probe.width = probe.height = 200;
 const probing = probe.getContext('2d', { willReadFrequently: true });
 function bareEdge() {
-  const from = Math.round(page.height * (1 - PEEK));
-  probing.clearRect(0, 0, 200, 24);
-  probing.drawImage(page, 0, from, page.width, page.height - from, 0, 0, 200, 24);
-  const { data } = probing.getImageData(0, 0, 200, 24);
+  const { x, y, w, h } = edgeOf(now().to);
+  const k = page.width / W;
+  const [wide, high] = w > h ? [200, 24] : [24, 200];
+  probing.clearRect(0, 0, 200, 200);
+  probing.drawImage(page, x * k, y * k, w * k, h * k, 0, 0, wide, high);
+  const { data } = probing.getImageData(0, 0, wide, high);
   for (let i = 3; i < data.length; i += 4) if (data[i] > 60) return false;
   return true;
 }
@@ -709,7 +824,7 @@ function redo() {
   redraw();
 }
 function redraw() {
-  render(page, now(), page.width);
+  render(page, now(), page.width / W);
   marked();
   keepSoon();
 }
@@ -717,7 +832,7 @@ function wipe() {
   lift();
   if (!showing(now().marks).length) return;
   add({ c: WIPE, w: 1, pts: [0, 0] });
-  render(page, now(), page.width);
+  render(page, now(), page.width / W);
   marked();
 }
 
@@ -756,7 +871,7 @@ function showTip() {
   $('tip').hidden = !tip.on;
   if (!tip.on) return;
   const k = sheet.width / W;
-  $('tip').style.transform = `translate(${tip.x * k}px, ${tip.y * k + page.offsetTop}px)`;
+  $('tip').style.transform = `translate(${tip.x * k}px, ${tip.y * k}px)`;
   $('tip').classList.toggle('down', Boolean(live));
 }
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -820,9 +935,9 @@ function sitDown() {
   tip.on = false;
   Object.assign(tip, { x: W / 2, y: Math.round(game.h / 4) });
   $('turn').textContent = game.goal ? `Drawing ${n} of ${game.goal}` : `Drawing ${n}`;
-  $('hint').textContent = n === 1 ? 'Draw anything you like. Take a line or two right off the bottom.'
-    : isLast() ? 'The last one! Carry on from the edge above and finish it off.'
-    : 'Carry on from the edge above. Take a line or two right off the bottom.';
+  const over = `Take a line or two over the ${WAYS[now().to].edge} edge.`;
+  const from = `Carry on from the edge ${WAYS[before()?.to]?.seen}`;
+  $('hint').textContent = n === 1 ? `Draw anything you like. ${over}` : isLast() ? `The last one! ${from} and finish it off.` : `${from}. ${over}`;
   $('fold').hidden = isLast();
   lay();
   marked();
@@ -836,12 +951,12 @@ function newHands() {
 }
 // Another sheet, with all its time to come.
 function deal() {
-  game.papers.push({ marks: [], bare: true });
+  game.papers.push({ marks: [], bare: true, to: wayOn(game.way, game.papers.map(({ to }) => to)) });
   windUp();
   newHands();
 }
 function begin() {
-  game = { v: 1, h: 0, goal: chosen('goal'), limit: chosen('limit'), left: 0, stage: 'drawing', saved: false, papers: [] };
+  game = { v: 1, h: 0, goal: Number(chosen('goal')), way: chosen('way'), limit: Number(chosen('limit')), left: 0, stage: 'drawing', saved: false, papers: [] };
   deal();
 }
 
@@ -946,23 +1061,26 @@ $('soundBtn').addEventListener('click', () => {
  * ------------------------------------------------------------------ */
 const FOLDING = 420; // ms
 let pace = 1; // tests hurry things along
+const flat = (way, open) => `scale${WAYS[way].x ? 'X' : 'Y'}(${open})`; // a drawing folded up that way, or partly
 
-// Fold the drawing back behind its own edge, which rises to where the last one's was, then close it up.
+// Fold the drawing back behind its own edge, which goes over to where the next player will see it, then close it up.
 function foldOver() {
   lift();
   if (!Screen.is('drawing') || !(showing(now().marks).length || timesUp())) return;
-  render($('strip'), now(), page.width, game.h - strip(), strip());
+  const { to } = now();
+  render($('strip'), now(), page.width / W, edgeOf(to));
   Screen.go('folding');
   const at = Screen.seq;
   const took = still.matches ? 0 : FOLDING * pace;
   let moves = [];
   if (took) {
     const how = { duration: took, easing: 'cubic-bezier(.5, 0, .3, 1)', fill: 'forwards' };
-    const up = page.offsetHeight - $('strip').offsetHeight;
-    // The page's own strip is cut off, so what's left of it shrinks to nothing as the strip rises.
+    const { x, y } = WAYS[to];
+    const far = x ? page.offsetWidth - $('strip').offsetWidth : page.offsetHeight - $('strip').offsetHeight;
+    // The page's own strip is cut off, so what's left of it shrinks to nothing as the strip goes over.
     moves = [
-      page.animate([{ transform: 'none' }, { transform: 'scaleY(0)' }], how),
-      $('strip').animate([{ transform: 'none' }, { transform: `translateY(${-up}px)` }], how),
+      page.animate([{ transform: 'none' }, { transform: flat(to, 0) }], how),
+      $('strip').animate([{ transform: 'none' }, { transform: `translate(${-x * far}px, ${-y * far}px)` }], how),
     ];
   }
   setTimeout(() => {
@@ -974,15 +1092,16 @@ function foldOver() {
 function handOver(from) {
   const n = game.papers.length;
   const done = isLast();
-  const { bare, marks } = now();
+  const { bare, marks, to } = now();
+  const { edge } = WAYS[to];
   const late = timesUp();
   const blank = !showing(marks).length; // only if time ran out on it
   $('packet').classList.toggle('up', done);
   $('passTitle').textContent = late ? 'Time’s up' : done ? 'All folded up' : 'Pass it on';
   $('passSays').textContent = blank ? `There’s nothing on drawing\u00a0${n}. Have another go, or leave it like that${done ? '' : ' and pass it on'}.`
     : done ? 'Get everybody round, then see what you’ve made.'
-    : bare ? `There’s nothing on the bottom edge of drawing\u00a0${n}, so the next player won’t have a line to go on.`
-    : `Drawing\u00a0${n + 1} is somebody else’s. All they’ll see is the bottom edge of yours.`;
+    : bare ? `There’s nothing on the ${edge} edge of drawing\u00a0${n}, so the next player won’t have a line to go on.`
+    : `Drawing\u00a0${n + 1} is somebody else’s. All they’ll see is the ${edge} edge of yours.`;
   $('nextBtn').textContent = `Start drawing ${n + 1}`;
   if (game.limit) $('nextBtn').append(' ', Object.assign(document.createElement('small'), { textContent: `${spell(game.limit)} on the clock` }));
   $('nextBtn').hidden = done;
@@ -1028,29 +1147,49 @@ let folds = []; // a canvas for each drawing
 let close = false; // looking closer, once it's all unfolded
 let picture = null; // the whole thing as a file, being made
 
+// Where each drawing goes in the picture, in drawings across and down from its top left corner, and how many it is each way.
+function plan() {
+  const all = places(game.papers.slice(0, -1).map(({ to }) => to));
+  const [xs, ys] = [all.map(({ x }) => x), all.map(({ y }) => y)];
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  return { spots: all.map(({ x, y }) => ({ x: x - left, y: y - top })), cols: Math.max(...xs) - left + 1, rows: Math.max(...ys) - top + 1 };
+}
 // How big the picture is: a drawing at a time while it unfolds or looking closer, else all of it.
+let each = { w: 1, h: 1 }; // a drawing's size in it, in whole pixels, so no gap shows between two
 function sizeRoll() {
-  const n = folds.length;
+  const { cols, rows } = plan();
   const tall = game.h / W;
   const [wide, high] = [view.clientWidth - 24, view.clientHeight - 24];
-  const one = Math.min(wide, high / tall);
   const apiece = Screen.is('unfolding') || close;
-  const width = Math.floor(apiece ? one : Math.min(wide, Math.max(110, high / tall / n)));
-  const shown = width * tall * (Screen.is('unfolding') ? 1 : n);
-  roll.style.width = `${width}px`;
-  roll.style.marginBlock = `${Math.max(12, (view.clientHeight - shown) / 2)}px`;
+  const least = cols === 1 ? 110 : 48; // any smaller and it's better to scroll
+  const width = apiece ? Math.min(wide, high / tall) : Math.min(wide, Math.max(least, Math.min(wide / cols, high / tall / rows)));
+  each = { w: Math.floor(width), h: Math.round(Math.floor(width) * tall) };
+  roll.style.setProperty('--w', `${each.w}px`);
+  roll.style.setProperty('--h', `${each.h}px`);
+  roll.style.width = `${each.w * cols}px`;
+  roll.style.height = `${each.h * rows}px`;
+  roll.style.margin = Screen.is('unfolding') ? '0' : ''; // where unfold() moves it from
   roll.classList.toggle('close', close);
-  return width;
 }
+// The way a drawing opens, from the one before it. The first opens the way the second will.
+const opening = (i) => game.papers[Math.max(0, i - 1)].to;
+const HINGE = { down: 'top', up: 'bottom', left: 'right', right: 'left' };
+const place = (el, { x, y }) => {
+  el.style.setProperty('--x', x);
+  el.style.setProperty('--y', y);
+};
 function hang() {
   close = false;
-  const n = game.papers.length;
+  const { spots } = plan();
   const wide = Math.min(1400, Math.round(Math.min(view.clientWidth, ((view.clientHeight || 1) * W) / game.h) * pixels()));
   folds = game.papers.map((it, i) => {
     const canvas = document.createElement('canvas');
-    paper(render(canvas, it, Math.max(300, wide)), i, n);
+    paper(render(canvas, it, Math.max(300, wide) / W), i);
+    place(canvas, spots[i]);
+    canvas.style.transformOrigin = HINGE[opening(i)];
     return canvas;
   });
+  roll.style.transform = '';
   roll.replaceChildren(...folds, Object.assign(document.createElement('div'), { id: 'shade' }), Object.assign(document.createElement('div'), { id: 'rest' }));
   sizeRoll();
 }
@@ -1061,48 +1200,66 @@ function takeDown() {
   roll.replaceChildren();
 }
 
-// Open the folds from the top, one at a time, keeping the newest in the middle of the screen.
+// Open the folds one at a time, keeping the newest in the middle of the screen.
 function unfold() {
   hang();
   const at = Screen.seq;
   const n = folds.length;
-  const each = OPENS + RESTS;
+  const { spots } = plan();
+  const turn = OPENS + RESTS;
   let t = -300;
   let last = 0;
   const frame = (ms) => {
     if (Screen.seq !== at) return;
     t += Math.min(50, last ? ms - last : 0) / pace; // never far at once, so a hidden tab misses nothing
     last = ms;
-    if (t >= n * each) {
+    if (t >= n * turn) {
       Screen.go('whole');
       return;
     }
-    const i = Math.max(0, Math.floor(t / each));
-    const along = still.matches ? Number(t >= 0) : Math.min(1, Math.max(0, (t - i * each) / OPENS));
+    const i = Math.max(0, Math.floor(t / turn));
+    const along = still.matches ? Number(t >= 0) : Math.min(1, Math.max(0, (t - i * turn) / OPENS));
     const open = 1 - (1 - along) ** 3;
-    const high = roll.offsetHeight / n;
     folds.forEach((canvas, k) => {
-      const to = k < i ? 'none' : `scaleY(${k > i ? 0 : open.toFixed(4)})`;
+      const to = k < i ? 'none' : flat(opening(k), k > i ? 0 : open.toFixed(4));
       if (canvas.style.transform !== to) canvas.style.transform = to;
     });
-    $('shade').style.cssText = `height: ${high}px; opacity: ${((1 - open) * 0.4).toFixed(3)}; transform: translateY(${high * i}px) scaleY(${open.toFixed(4)})`;
-    $('rest').style.transform = `translateY(${high * (i + open)}px)`;
+    const shade = $('shade');
+    place(shade, spots[i]);
+    Object.assign(shade.style, { opacity: ((1 - open) * 0.4).toFixed(3), transform: flat(opening(i), open.toFixed(4)), transformOrigin: HINGE[opening(i)] });
+    rest(spots[i], WAYS[opening(i)], WAYS[i === n - 1 ? opening(i) : game.papers[i].to], open);
     $('rest').hidden = i === n - 1 && open === 1;
-    view.scrollTop = high * (still.matches ? i : Math.max(0, i - 1 + open));
+    const [was, is] = [spots[Math.max(0, i - 1)], spots[i]];
+    const middle = (axis) => was[axis] + (is[axis] - was[axis]) * open + 0.5;
+    const x = view.clientWidth / 2 - 12 - middle('x') * each.w;
+    const y = view.clientHeight / 2 - 12 - middle('y') * each.h;
+    roll.style.transform = open === 1 ? `translate(${Math.round(x)}px, ${Math.round(y)}px)` : `translate(${x}px, ${y}px)`;
     requestAnimationFrame(frame);
   };
-  folds.forEach((canvas) => { canvas.style.transform = 'scaleY(0)'; });
-  view.scrollTop = 0;
+  folds.forEach((canvas, i) => { canvas.style.transform = flat(opening(i), 0); });
+  view.scrollTo(0, 0);
   requestAnimationFrame(frame);
 }
 
+// What's still folded up, seen edge on: a thin packet along the side of the drawing that it'll open from.
+function rest(spot, dir, side, open) {
+  const [w, h] = [dir.x ? each.w * open : each.w, dir.y ? each.h * open : each.h];
+  const left = spot.x * each.w + (dir.x < 0 ? each.w - w : 0);
+  const top = spot.y * each.h + (dir.y < 0 ? each.h - h : 0);
+  const box = side.x ? [side.x > 0 ? left + w : left - 9, top, 9, h] : [left, side.y > 0 ? top + h : top - 9, w, 9];
+  $('rest').classList.toggle('tall', side.x !== 0);
+  ['left', 'top', 'width', 'height'].forEach((name, i) => { $('rest').style[name] = `${box[i]}px`; });
+}
+
 // Change the picture's size with it seeming to grow or shrink from where it was. `spot` is what to keep in the middle, as
-// how far down it.
-function resize(to, spot = 0.5) {
+// how far across and down it.
+function resize(to, [across, down] = [0.5, 0.5]) {
   const from = roll.getBoundingClientRect();
   close = to;
+  roll.style.transform = '';
   sizeRoll();
-  view.scrollTop = roll.offsetTop - view.offsetTop + roll.offsetHeight * spot - view.clientHeight / 2;
+  view.scrollTop = roll.offsetTop - view.offsetTop + roll.offsetHeight * down - view.clientHeight / 2;
+  view.scrollLeft = roll.offsetLeft - view.offsetLeft + roll.offsetWidth * across - view.clientWidth / 2;
   if (still.matches) return;
   const r = roll.getBoundingClientRect();
   roll.animate(
@@ -1126,21 +1283,24 @@ function seeItAll(from) {
   $('saveBtn').focus({ preventScroll: true });
 }
 
-// The whole picture as a file, as sharp as a phone's largest canvas allows.
+// The whole picture as a file, as sharp as a phone's largest canvas allows. One that turns leaves gaps, so it's shown lying on
+// the table.
 function develop() {
-  const n = game.papers.length;
-  const tall = game.h * n;
-  const k = Math.min(1.6, Math.sqrt(16e6 / (W * tall)), 16000 / tall);
-  const width = Math.round(W * k);
-  const high = Math.round(game.h * k);
+  const { spots, cols, rows } = plan();
+  const around = spots.length < cols * rows ? W * 0.05 : 0;
+  const [wide, tall] = [W * cols + around * 2, game.h * rows + around * 2];
+  const k = Math.min(1.6, Math.sqrt(16e6 / (wide * tall)), 16000 / Math.max(wide, tall));
+  const [w, h, edge] = [W, game.h, around].map((v) => Math.round(v * k));
   const whole = document.createElement('canvas');
-  whole.width = width;
-  whole.height = high * n;
+  whole.width = w * cols + edge * 2;
+  whole.height = h * rows + edge * 2;
   const ctx = whole.getContext('2d');
+  ctx.fillStyle = '#35b6ad';
+  ctx.fillRect(0, 0, whole.width, whole.height);
   const one = document.createElement('canvas');
   game.papers.forEach((it, i) => {
-    paper(render(one, it, width), i, n);
-    ctx.drawImage(one, 0, high * i);
+    paper(render(one, it, w / W), i);
+    ctx.drawImage(one, edge + w * spots[i].x, edge + h * spots[i].y, w, h);
   });
   return new Promise((done) => whole.toBlob(done, 'image/png'));
 }
@@ -1184,14 +1344,17 @@ view.addEventListener('click', (e) => {
   if (Screen.is('unfolding')) Screen.go('whole'); // seen enough
   else if (Screen.is('whole') && roll.contains(e.target)) {
     const r = roll.getBoundingClientRect();
-    resize(!close, (e.clientY - r.top) / r.height);
+    resize(!close, [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]);
   }
 });
 roll.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
   e.preventDefault();
   if (Screen.is('unfolding')) Screen.go('whole');
-  else if (Screen.is('whole')) resize(!close, close ? 0.5 : 0);
+  else if (Screen.is('whole')) {
+    const { spots, cols, rows } = plan();
+    resize(!close, close ? undefined : [(spots[0].x + 0.5) / cols, (spots[0].y + 0.5) / rows]); // from the first drawing
+  }
 });
 
 /* ------------------------------------------------------------------ *
@@ -1234,7 +1397,7 @@ setInterval(() => {
   turnOf = (turnOf + 1) % 3;
 }, 2600);
 
-const chosen = (name) => Number(document.querySelector(`input[name="${name}"]:checked`).value); // 'goal' or 'limit'
+const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`).value; // 'goal', 'way' or 'limit'
 function openMenu() {
   const unfinished = game && game.stage !== 'whole';
   const n = game?.papers.length;
@@ -1323,8 +1486,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 try {
-  for (const name of ['goal', 'limit']) {
-    const usual = document.querySelector(`input[name="${name}"][value="${Number(localStorage.getItem(`folderol:${name}`))}"]`);
+  for (const name of ['goal', 'way', 'limit']) {
+    const last = localStorage.getItem(`folderol:${name}`);
+    const usual = [...document.querySelectorAll(`input[name="${name}"]`)].find((it) => it.value === last);
     if (usual) usual.checked = true;
   }
   wantTicking(localStorage.getItem('folderol:sound') !== 'off');
@@ -1339,7 +1503,7 @@ if (DEBUG) {
     state: () => ({
       screen: Screen.state,
       close,
-      game: game && { ...game, papers: game.papers.map(({ marks, bare }) => ({ bare, marks: marks.map(({ c, w, pts }) => ({ c, w, points: pts.length / 2 })) })) },
+      game: game && { ...game, papers: game.papers.map(({ marks, bare, to }) => ({ bare, to, marks: marks.map(({ c, w, pts }) => ({ c, w, points: pts.length / 2 })) })) },
     }),
     // the colour at a place on a canvas, as how far across and down it: 'page', 'peek' or a fold's number
     at(what, x, y) {
@@ -1354,6 +1518,7 @@ if (DEBUG) {
       tick(high, ctx);
       return [...(await ctx.startRendering()).getChannelData(0)];
     },
+    wayOn,
     pack,
     unpack,
   };
