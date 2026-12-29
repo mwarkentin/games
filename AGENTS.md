@@ -1261,14 +1261,22 @@ like sector, Atlas, claim or pass.
 several people sharing one device: each draws on a folded sheet, seeing only
 the edge of the drawing before. It has no score and talks to no server.
 
-- **Nobody sees more than the edge.** The next player gets the bottom tenth
-  (`PEEK`) of the last drawing, in a canvas of its own (`#peek`) that holds
-  nothing else, and no drawing shows at all while the device changes hands
+- **Nobody sees more than the edge.** The next player gets a tenth (`PEEK`) of
+  the last drawing, `edgeOf()` the side it goes on from, in a canvas of its own
+  (`#peek`) that holds nothing else, and no drawing shows at all while the device changes hands
   (`passing`). A page opened again starts at the menu, never at the paper.
 - **It ends either way:** at a set number of drawings (`goal`), or, at 0, when
   they say that's everyone. Any hand-over from the second on offers to unfold
   it, so a set number can stop early too, and `MOST` is where the paper runs
   out.
+- **It unfolds down, up, left or right, or at random** (`way`, one of `WAYS` or
+  `any`). Each drawing keeps the way to the next (`to`), settled as it's dealt so
+  that whoever draws it knows which edge will be seen, and where each one goes in
+  the picture is only ever worked out from those (`places()`, `plan()`). At
+  random it turns whenever it can. `wayOn()` never goes over another drawing, nor
+  anywhere without a clear run out in some direction, which is what stops it
+  shutting itself in. Two drawings that touch without being folded together get
+  a line between them.
 - **A drawing can have a time limit** (`limit`, in seconds, 0 for none; `left`,
   in milliseconds, for the one on the table). The clock runs only while someone's
   drawing and the page is showing (`runClock()`), so never while it changes
@@ -1289,8 +1297,8 @@ the edge of the drawing before. It has no score and talks to no server.
 - **The paper takes the screen's shape** as a game starts (`shape()`) and keeps
   it, however the device is turned after that.
 - **It's kept** in `localStorage` (`folderol:game`), one picture at a time, with
-  lines packed as text (`pack()`). `revive()` trusts none of it, and gives a game
-  from before there were limits none. The format has a version (`v`), and pens are kept by their place in `PENS`, so add new ones
+  lines packed as text (`pack()`). `revive()` trusts none of it, and a game from
+  before there were limits has none, and from before there were ways goes down. The format has a version (`v`), and pens are kept by their place in `PENS`, so add new ones
   at the end. Starting another asks first, unless this one's been saved.
 - **The menu's creature** is three heads, bodies and legs (`h0` to `l2` in the
   page's `<defs>`), each 600 by 300. Necks cross the first fold from 255 to 345
@@ -1299,8 +1307,8 @@ the edge of the drawing before. It has no score and talks to no server.
   under open licences), one to each fold.
 - **`#debug`** stops the creature changing by itself. `__folderol.state()` says
   how the game stands, `at()` the colour at a place on a canvas, `pace()` how
-  fast folds move, `left()` sets the milliseconds left on the clock, and `tick()`
-  is a tick's samples.
+  fast folds move, `left()` sets the milliseconds left on the clock, `tick()`
+  is a tick's samples, and `wayOn()` picks the next way, given those before.
 
 ## Underfoot
 

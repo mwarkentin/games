@@ -17,6 +17,16 @@ PHONE = {"width": 375, "height": 667}
 BLACK, RED = [35, 33, 43, 255], [236, 58, 38, 255]
 LEGS = [[(0.3, 0.3), (0.3, 1.1)], [(0.7, 0.3), (0.7, 1.1)]]  # two lines right off the bottom
 BLOB = [[(0.4, 0.4), (0.6, 0.4)]]  # nowhere near an edge
+# Two lines right over each edge, and where the last drawing's edge is for the next player.
+OVER = {
+    "down": LEGS,
+    "up": [[(0.3, 0.7), (0.3, -0.1)], [(0.7, 0.7), (0.7, -0.1)]],
+    "left": [[(0.7, 0.3), (-0.1, 0.3)], [(0.7, 0.7), (-0.1, 0.7)]],
+    "right": [[(0.3, 0.3), (1.1, 0.3)], [(0.3, 0.7), (1.1, 0.7)]],
+}
+STEP = {"down": (0, 1), "up": (0, -1), "left": (-1, 0), "right": (1, 0)}
+EDGE = {"down": "bottom", "up": "top", "left": "left", "right": "right"}
+SEEN = {"down": "above", "up": "below", "left": "on the right", "right": "on the left"}
 # Keeps when each note starts, and how many audio contexts the page makes (not the ones it only renders into).
 HEAR = """
 (() => {
@@ -49,8 +59,10 @@ def open_game(page: Page, site_url: str) -> None:
     page.evaluate("__folderol.pace(.05)")
 
 
-def start(page: Page, site_url: str, goal: str | None = None, limit: str | None = None) -> None:
+def start(page: Page, site_url: str, goal: str | None = None, limit: str | None = None, way: str | None = None) -> None:
     open_game(page, site_url)
+    if way:
+        page.locator(f"#ways label:has([value='{way}'])").click()
     for row, choice in (("#goals", goal), ("#limits", limit)):
         if choice:
             page.locator(f"{row} label", has_text=re.compile(f"^{choice}$")).click()
@@ -115,6 +127,32 @@ def folds(page: Page) -> Locator:
     return page.locator("#roll canvas")
 
 
+def cells(ways: list[str]) -> list[tuple[int, int]]:
+    """Where each drawing is, given the ways from one to the next."""
+    all_of_them = [(0, 0)]
+    for way in ways:
+        (x, y), (dx, dy) = all_of_them[-1], STEP[way]
+        all_of_them.append((x + dx, y + dy))
+    return all_of_them
+
+
+def hung(page: Page) -> list[tuple[int, int]]:
+    """Where each drawing is on the screen, in drawings across and down from the first."""
+    page.locator("#roll").evaluate(AT_REST)
+    boxes = [it.bounding_box() for it in folds(page).all()]
+    first = boxes[0]
+    places = [((b["x"] - first["x"]) / first["width"], (b["y"] - first["y"]) / first["height"]) for b in boxes]
+    assert all(abs(v - round(v)) < 0.01 for place in places for v in place), places
+    return [(round(x), round(y)) for x, y in places]
+
+
+def saved_size(page: Page) -> tuple[int, int]:
+    with page.expect_download() as saved:
+        page.click("#saveBtn")
+    png = saved.value.path().read_bytes()
+    return int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+
+
 def test_players_draw_until_they_say_thats_everyone(page: Page, site_url, errors):
     start(page, site_url)
     expect(page.locator("#turn")).to_have_text("Drawing 1")
@@ -165,6 +203,107 @@ def test_a_line_carried_over_the_fold_meets_the_one_before(page: Page, site_url)
     unfold(page)
     assert at(page, 0, 0.3, 0.995) == at(page, 1, 0.3, 0.002) == BLACK
     assert at(page, 0, 0.5, 0.995)[3] == 255  # paper
+
+
+@pytest.mark.parametrize("way", STEP)
+def test_it_can_unfold_any_way(page: Page, site_url, errors, way):
+    start(page, site_url, way=way)
+    dx, dy = STEP[way]
+    note, peek, paper = page.locator("#fold span"), page.locator("#peek"), page.locator("#page")
+    expect(page.locator("#hint")).to_contain_text(f"over the {EDGE[way]} edge")
+    draw(page, [[(0.5 - 0.6 * dx, 0.5 - 0.6 * dy), (0.5, 0.5)]])  # over the edge behind, which is nobody's business
+    expect(note).to_be_visible()
+    draw(page, OVER[way])
+    expect(note).to_be_hidden()
+    finish(page)
+    expect(page.locator("#passSays")).to_contain_text(f"the {EDGE[way]} edge of yours")
+    next_player(page)
+
+    expect(page.locator("#hint")).to_contain_text(f"Carry on from the edge {SEEN[way]}")
+    edge, box = peek.bounding_box(), paper.bounding_box()
+    assert edge["x"] + edge["width"] / 2 == pytest.approx(box["x"] + box["width"] * (0.5 - 0.55 * dx), abs=1)
+    assert edge["y"] + edge["height"] / 2 == pytest.approx(box["y"] + box["height"] * (0.5 - 0.55 * dy), abs=1)
+    assert at(page, "peek", *((0.5, 0.3) if dx else (0.3, 0.5))) == BLACK
+    # Carry one of the lines on, from up on the edge that's showing, to the middle.
+    begun = (-0.05 if dx > 0 else 1.05 if dx < 0 else 0.3, -0.05 if dy > 0 else 1.05 if dy < 0 else 0.3)
+    draw(page, [[begun, (0.5 if dx else 0.3, 0.5 if dy else 0.3)]])
+    finish(page)
+    unfold(page)
+
+    out, into = ((0.998 if d > 0 else 0.002 if d < 0 else 0.3 for d in it) for it in ((dx, dy), (-dx, -dy)))
+    assert at(page, 0, *out) == at(page, 1, *into) == BLACK  # they meet
+    assert hung(page) == [(0, 0), (dx, dy)]
+    width, height = saved_size(page)
+    tall = page.evaluate("__folderol.state().game.h") / 1000
+    assert height / width == pytest.approx(tall * (2 if dy else 1) / (2 if dx else 1), rel=0.01)
+    assert errors == []
+
+
+def test_at_random_it_turns_and_never_shuts_itself_in(page: Page, site_url):
+    open_game(page, site_url)
+    walks = page.evaluate(
+        """() => [...Array(400)].map(() => {
+          const ways = [];
+          while (ways.length < 20) ways.push(__folderol.wayOn('any', ways));
+          return ways;
+        })"""
+    )
+    for ways in walks:
+        assert len(set(cells(ways))) == 21, ways  # none over another
+        assert all(a != b for a, b in zip(ways[:6], ways[1:6], strict=False)), ways
+    assert {ways[0] for ways in walks} == set(STEP)
+
+
+def test_a_picture_that_turns_corners(page: Page, site_url, errors):
+    # Right, down and left again, so the fourth is under the first without being folded to it.
+    page.add_init_script("(() => { const luck = [.99, .3, 0, .3]; Math.random = () => luck.shift() ?? .5; })()")
+    start(page, site_url, "4", way="any")
+    ways = []
+    for n in range(1, 5):
+        ways.append(papers(page)[-1]["to"])
+        if n > 1:
+            expect(page.locator("#hint")).to_contain_text(f"Carry on from the edge {SEEN[ways[-2]]}")
+        draw(page, OVER[ways[-1]])
+        finish(page)
+        if n < 4:
+            next_player(page)
+    assert ways[:3] == ["right", "down", "left"]
+    unfold(page)
+    assert hung(page) == cells(ways[:3])
+    assert at(page, 0, 0.5, 0.999) == at(page, 3, 0.5, 0.001) == [185, 196, 207, 255]  # a line between those two
+    assert at(page, 1, 0.5, 0.001) == [255, 255, 255, 255]
+    solid = "(it) => it.getContext('2d').getImageData(0, 0, it.width, it.height).data.every((v, i) => i % 4 < 3 || v === 255)"
+    assert all(it.evaluate(solid) for it in folds(page).all())  # right to the edge, so nothing shows through a fold
+
+    roll = page.locator("#roll").bounding_box()
+    page.mouse.click(roll["x"] + roll["width"] / 4, roll["y"] + roll["height"] * 3 / 4)  # closer to the fourth
+    page.locator("#roll").evaluate(AT_REST)
+    fourth, view = folds(page).nth(3).bounding_box(), page.locator("#view").bounding_box()
+    assert fourth["width"] > roll["width"] * 0.6
+    assert abs(fourth["x"] + fourth["width"] / 2 - view["x"] - view["width"] / 2) < fourth["width"] / 4
+    assert abs(fourth["y"] + fourth["height"] / 2 - view["y"] - view["height"] / 2) < fourth["height"] / 4
+
+    page.reload()
+    expect(page.locator("#ways input:checked")).to_have_value("any")  # as they had it last
+    page.click("#keptBtn")
+    is_now(page, "whole")
+    assert hung(page) == cells(ways[:3])
+    assert errors == []
+
+
+def test_looking_closer_from_the_keyboard_starts_at_the_first_drawing(page: Page, site_url):
+    start(page, site_url, "3", way="left")
+    for n in range(3):
+        draw(page, OVER["left"])
+        finish(page)
+        if n < 2:
+            next_player(page)
+    unfold(page)
+    page.locator("#roll").focus()
+    page.keyboard.press("Enter")
+    page.locator("#roll").evaluate(AT_REST)
+    first, view = folds(page).first.bounding_box(), page.locator("#view").bounding_box()
+    assert first["x"] >= view["x"] and first["x"] + first["width"] <= view["x"] + view["width"]
 
 
 def test_the_next_drawing_can_start_the_moment_its_handed_over(page: Page, site_url, errors):
@@ -505,6 +644,21 @@ def test_a_kept_game_with_no_limit_that_makes_sense_has_none(page: Page, site_ur
     assert errors == []
 
 
+@pytest.mark.parametrize("way", [{}, {"way": "sideways"}, {"way": ["up"]}])
+def test_a_kept_game_with_no_way_that_makes_sense_goes_down(page: Page, site_url, errors, way):
+    papers_then = [{"marks": [[0, 16, "??"]], "bare": True}, {"marks": [], "bare": True, "to": "toString"}]
+    kept = {"v": 1, "h": 1000, "goal": 0, "stage": "drawing", "saved": False, "papers": papers_then}
+    open_game(page, site_url)
+    page.evaluate("(kept) => { localStorage.setItem('folderol:game', kept); }", json.dumps(kept | way))
+    page.reload()
+    page.click("#keptBtn")
+    is_now(page, "drawing")
+    assert page.evaluate("__folderol.state().game.way") == "down"
+    assert [it["to"] for it in papers(page)] == ["down", "down"]
+    expect(page.locator("#hint")).to_contain_text("Carry on from the edge above")
+    assert errors == []
+
+
 def test_undo_redo_clear_and_the_eraser(page: Page, site_url, errors):
     start(page, site_url)
     done, undo, redo, clear = (page.locator(f"#{name}Btn") for name in ("done", "undo", "redo", "wipe"))
@@ -611,6 +765,16 @@ def test_a_game_is_kept_when_the_page_goes(page: Page, site_url, errors):
         json.dumps({"v": 1, "h": 1000, "goal": 0, "stage": "lost", "papers": [{"marks": []}]}),
         json.dumps({"v": 1, "h": 1000, "goal": 0, "stage": "drawing", "papers": [{"marks": [[99, 5, "??"]]}]}),
         json.dumps({"v": 1, "h": 1000, "goal": 0, "stage": "drawing", "papers": [{"marks": [[0, 5, "?"]]}]}),
+        # it goes back over itself
+        json.dumps(
+            {
+                "v": 1,
+                "h": 1000,
+                "goal": 0,
+                "stage": "drawing",
+                "papers": [{"marks": [], "to": to} for to in ("left", "right")],
+            }
+        ),
     ],
 )
 def test_a_kept_game_that_makes_no_sense_makes_way(page: Page, site_url, errors, kept):
@@ -747,7 +911,7 @@ def test_turning_the_phone_keeps_the_drawing(page: Page, site_url):
 
 
 @pytest.mark.parametrize("limit", [None, "5"])
-@pytest.mark.parametrize("size", [(320, 568), (375, 667), (667, 375), (768, 1024), (1280, 800)])
+@pytest.mark.parametrize("size", [(320, 568), (375, 553), (375, 667), (667, 375), (768, 1024), (1280, 800)])
 def test_everything_fits_the_screen(page: Page, site_url, size, limit):
     page.set_viewport_size({"width": size[0], "height": size[1]})
 
@@ -762,12 +926,12 @@ def test_everything_fits_the_screen(page: Page, site_url, size, limit):
                 )
 
     open_game(page, site_url)
-    fits("#limits span", "#startBtn", "#soundBtn")
+    fits("#goals span", "#ways span", "#limits span", "#startBtn", "#soundBtn", "#lede")
     sound, above, below = (
-        page.locator(it).last.bounding_box() for it in ("#soundBtn", "#goals span", "#limits span")
+        page.locator(it).last.bounding_box() for it in ("#soundBtn", "#ways span", "#limits span")
     )  # between the two rows, and over neither
     assert above["y"] + above["height"] <= sound["y"] and sound["y"] + sound["height"] <= below["y"]
-    start(page, site_url, limit=limit)
+    start(page, site_url, limit=limit, way="any" if limit else None)  # which leaves the paper least room
     fits("#page", "#doneBtn", "#homeBtn", "#undoBtn", "#wipeBtn", "#sizes i", "#pens label", "#turn")
     if limit:
         fits("#clock", "#sand")
@@ -783,7 +947,7 @@ def test_everything_fits_the_screen(page: Page, site_url, size, limit):
     page.locator("#roll").evaluate(AT_REST)
     fits("#roll", "#saveBtn", "#againBtn", "#newBtn")
     page.click("#newBtn")
-    fits("#keptBtn", "#goals span")
+    fits("#keptBtn", "#goals span", "#ways span")
 
 
 def test_without_motion_it_just_unfolds(page: Page, site_url, errors):

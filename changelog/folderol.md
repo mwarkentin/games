@@ -1,3 +1,9 @@
+## 2026-12-29
+
+- Choose which way the picture unfolds: down, up, left or right. Or pick
+  Random, and each drawing carries on from a different side of the one before,
+  so the finished picture turns corners.
+
 ## 2026-12-28
 
 - Folderol is here, a drawing game for two or more on one phone, tablet or
