@@ -60,6 +60,11 @@ def shapes(page: Page) -> list[dict]:
     return sorted(found["shapes"], key=lambda s: -s["area"])
 
 
+def inside(page: Page) -> list[float]:
+    """The middle of a good big shape that's nowhere near the edge of a regular board, which paint can run off."""
+    return next(s["at"] for s in shapes(page) if 6 < s["at"][0] < 16 and 6 < s["at"][1] < 22)
+
+
 def put_away(page: Page) -> None:
     step(page, 1.5)  # a bigger one waits longer
     kept(page)
@@ -392,12 +397,11 @@ def test_no_two_patterns_are_alike_and_its_the_one_shown(page: Page, site_url):
 def test_paint_stays_in_its_shape_however_its_tipped(page: Page, site_url, errors, kind):
     start(page, site_url)
     board(page, pattern="pebbles")
-    page.click(f"[data-kind={kind}]")
-    pot(page, "blue").click()
+    place = inside(page)
+    glob(page, kind, BLUE, *place, 0.8)
     step(page, 1.5)
-    [place] = painted(page)
+    assert painted(page) == [place]
     volume = all_of_it(page)["volume"]
-    assert volume > 0.3
     page.click("[data-hand=tip]")
     x, y = spot(page, 11, 14)
     page.mouse.move(x, y)
@@ -447,8 +451,7 @@ def test_a_stroke_stays_in_the_shape_it_starts_in(page: Page, site_url, tool):
 def test_scrubbing_against_the_lines_doesnt_wear_paint_away(page: Page, site_url, tool):
     start(page, site_url)
     board(page, pattern="pebbles")
-    inside = [s["at"] for s in shapes(page) if 6 < s["at"][0] < 16 and 6 < s["at"][1] < 22]
-    x, y = inside[0]
+    x, y = inside(page)
     glob(page, "oil", BLUE, x, y, 0.8)
     step(page, 0.3)
     volume = all_of_it(page)["volume"]
