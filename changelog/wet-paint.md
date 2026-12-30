@@ -1,3 +1,12 @@
+## 2026-12-30
+
+- Bigger boards: large, at 33 × 42 cm, and huge, at 55 × 70 cm. Start one from
+  My paintings. There's a giant size of every tool to go with them.
+- Zoom in on any board and get around it: with two fingers, the middle mouse
+  button, or the little map in the corner. It zooms in on where you're pointing.
+- Patterns to colour in: pebbles, waves, shards, rings, petals and hills, and no
+  two alike. Paint won't cross the lines, however runny it is.
+
 ## 2026-12-28
 
 - Your phone can be the board. Pick Tip, and the paint runs however you're really

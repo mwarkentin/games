@@ -10,12 +10,12 @@
 export const MARK = 0x544e5057; // WPNT
 export const TEXTURES = 6;
 const MOST_HEADING = 8192;      // bytes
-const MOST_CELLS = 700_000;     // a computer's board has about 300,000
+export const MOST_CELLS = 1_300_000;    // a regular board on a computer has about 300,000, and a huge one 1,200,000
 
 // Links someone can have up at once: a handful, or a lot more if they're signed in.
 export const FEW = 5;
 export const MANY = 50;
-export const MOST_PAINT = 4_000_000;    // bytes: a crowded board is about 1.7 million
+export const MOST_PAINT = 8_000_000;    // bytes: a crowded board is about 1.7 million, and a huge one 7 million at the very most
 export const MOST_PICTURE = 300_000;    // WhatsApp shows no picture bigger than this
 export const PICTURE = [1200, 630];     // its size, as link previews have it
 // A shared painting's code: twelve characters nobody can guess, from the alphabet of every code here.
@@ -57,7 +57,7 @@ export function readHeading(bytes) {
     const { v, size, W, H, ranges, alive, drying, title, signature } = it;
     const right =
       v === 1 && whole(W) && whole(H) && W * H <= MOST_CELLS &&
-      Array.isArray(size) && size.length === 2 && size.every((s) => between(s, 4, 80)) && size[0] * size[1] < 900 &&
+      Array.isArray(size) && size.length === 2 && size.every((s) => between(s, 4, 80)) && size[0] * size[1] < 4000 &&
       Array.isArray(ranges) && ranges.length === TEXTURES * 4 && ranges.every(([lo, hi]) => between(lo, -1e4, 1e4) && between(hi, lo, 1e4)) &&
       Number.isFinite(alive) && Number.isFinite(drying) &&
       (title === undefined || (typeof title === 'string' && tidyTitle(title) === title)) && (signature === undefined || isSignature(signature));
