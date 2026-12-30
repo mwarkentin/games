@@ -405,7 +405,7 @@ def test_two_fingers_zoom_and_take_back_the_dab_the_first_one_made(page: Page, s
     assert step(page, 0.1)["eye"]["zoom"] == pytest.approx(2)
     assert all_of_it(page)["highest"] == pytest.approx(before["highest"], rel=0.02)
     page.evaluate(touch, ["pointerup", 12, x + 90, y])
-    expect(html(page)).to_have_attribute("data-hand", "looking")  # the finger left doesn't start painting
+    expect(html(page)).to_have_attribute("data-hand", "panning")  # the finger left doesn't start painting
     page.evaluate(touch, ["pointerup", 11, x - 30, y])
     expect(html(page)).to_have_attribute("data-hand", "idle")
     assert errors == []
@@ -506,6 +506,8 @@ def test_settings_are_kept(page: Page, site_url):
         "colour": "violet",
         "size": 2,
         "board": "white",
+        "big": "regular",
+        "pattern": "plain",
         "sound": False,
         "tilt": True,
         "mixes": [],
@@ -522,7 +524,16 @@ def test_settings_are_kept(page: Page, site_url):
         "[]",
         "null",
         json.dumps(
-            {"kind": "constructor", "colour": "mix3", "size": 9, "board": "toString", "tool": "dropper", "mixes": 4}
+            {
+                "kind": "constructor",
+                "colour": "mix3",
+                "size": 9,
+                "board": "toString",
+                "big": "constructor",
+                "pattern": "valueOf",
+                "tool": "dropper",
+                "mixes": 4,
+            }
         ),
         json.dumps({"mixes": [None, {}, {"yellow": -1}, {"red": "2"}, {"constructor": 3}], "colour": "mix0"}),
         json.dumps({"signature": {"ink": "constructor", "lines": [[1, 2]]}}),
@@ -540,6 +551,8 @@ def test_kept_settings_that_make_no_sense_are_put_right(page: Page, site_url, er
         "colour": "red",
         "size": 1,
         "board": "white",
+        "big": "regular",
+        "pattern": "plain",
         "sound": True,
         "tilt": True,
         "mixes": [],

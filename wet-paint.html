@@ -58,7 +58,7 @@ html:is([data-screen="playing"], [data-screen="paused"]) #view { opacity: 1; }
 html[data-over="board"] #view { cursor: none; }
 html[data-over="board"]:is([data-tool="tip"], [data-tool="dropper"]) #view { cursor: move; }
 html[data-over="board"][data-tool="dropper"] #view { cursor: crosshair; }
-html[data-hand="looking"] #view { cursor: grabbing; }
+html:is([data-hand="looking"], [data-hand="panning"]) :is(#view, #map) { cursor: grabbing; }
 
 /* An enamel sign, and what goes with it. The sign is on two lines until the
    bar has room for one (below), counting whatever a notch takes. */
@@ -69,6 +69,7 @@ html[data-hand="looking"] #view { cursor: grabbing; }
 #acts button:disabled { color: var(--quiet); opacity: .62; cursor: default; }
 #acts svg { width: 23px; height: 23px; }
 #soundBtn[aria-pressed="false"] .waves, #soundBtn[aria-pressed="true"] .cross { display: none; }
+#map { position: fixed; z-index: 2; top: calc(var(--top) + 64px); left: calc(var(--left) + 10px); height: 84px; border: 3px solid var(--rim); border-radius: 5px; box-shadow: 0 2px 8px rgba(10, 14, 24, .35); touch-action: none; cursor: move; }
 #hint { position: fixed; z-index: 2; left: 50%; transform: translateX(-50%); bottom: calc(var(--tray-top, 260px) + 12px); width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 9px; background: var(--rim); color: var(--on-rim); font-weight: 700; font-size: 15px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; transition: opacity .4s; pointer-events: none; }
 #hint.off { opacity: 0; }
 #oops { position: fixed; z-index: 3; left: 16px; right: 16px; top: 24%; max-width: 440px; margin: 0 auto; padding: 20px 18px 14px; border-radius: 14px; border: 4px solid var(--rim); background: var(--enamel); text-align: center; }
@@ -76,7 +77,7 @@ html[data-hand="looking"] #view { cursor: grabbing; }
 #oopsText { font-weight: 700; font-size: 17px; }
 .go { min-height: 44px; padding: 0 20px; border-radius: 10px; background: var(--rim); color: var(--on-rim); font: 700 20px/1 var(--cond); }
 #oops .go { margin-bottom: 14px; }
-html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
+html[data-screen="failed"] :is(#view, #acts, #map, #hint, #tray) { display: none; }
 
 /* the tray */
 #tray { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; padding: 9px calc(var(--right) + 8px) calc(var(--bottom) + 8px) calc(var(--left) + 8px); border-radius: 20px 20px 0 0; border: 4px solid var(--rim); border-bottom: 0; background: var(--enamel); display: grid; gap: 7px; }
@@ -119,6 +120,7 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
   #hands svg { width: 28px; height: 28px; }
   #top { top: 14px; left: 14px; right: 344px; }
   #top h1 { width: auto; font-size: 40px; line-height: 1; padding: 7px 14px 5px; border-width: 4px; border-radius: 12px; white-space: nowrap; }
+  #map { top: 86px; left: 14px; height: 140px; }
   #hint { bottom: 20px; left: calc(50% - 165px); max-width: 480px; }
 }
 @media (min-width: 900px) and (min-height: 560px) and (max-height: 720px) {
@@ -200,7 +202,19 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
   #signBtn { grid-row: 5; min-height: 46px; }
 }
 #rack { width: min(740px, calc(100% - 24px)); }
-#boards { display: flex; gap: 8px; margin: 8px 0 4px; }
+#bigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0 10px; }
+#bigs button { min-height: 50px; border-radius: 10px; background: var(--well); font: 700 20px/1.05 var(--cond); }
+#bigs small { display: block; font: 500 13.5px/1.2 "Sofia Sans", "Helvetica Neue", Arial, sans-serif; color: var(--quiet); }
+#prints { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+#prints button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 6px 2px; border-radius: 10px; font: 700 17px/1 var(--cond); }
+#prints :is(canvas, i) { height: 68px; max-width: 100%; border-radius: 4px; }
+#prints canvas { background: #f2f1ed; box-shadow: 0 0 0 1px var(--quiet); }
+#prints i { display: grid; place-items: center; width: 53px; border: 2px dashed var(--quiet); }
+#prints svg { width: 28px; height: 28px; }
+:is(#bigs, #prints) button[aria-pressed="true"] { background: var(--rim); color: var(--on-rim); }
+:is(#bigs, #prints) button[aria-pressed="true"] small { color: inherit; }
+#boardsTitle { margin: 12px 0 0; color: var(--quiet); }
+#boards { display: flex; gap: 8px; margin: 6px 0 4px; }
 #boards button { flex: 1; min-height: 52px; border-radius: 10px; border: 2px solid var(--quiet); font: 700 20px/1 var(--cond); }
 .wall { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(136px, 45%), 1fr)); gap: 16px 12px; }
 .wall:empty { display: none; }
@@ -222,7 +236,7 @@ html[data-screen="failed"] :is(#view, #acts, #hint, #tray) { display: none; }
 .sheet .says { min-height: 1.35em; margin-top: 14px; font-weight: 700; }
 .sheet .note { font-size: 14.5px; line-height: 1.35; color: var(--quiet); }
 /* too quick to notice, most times */
-html[data-rack="busy"] :is(#paintings, #boards), html[data-share="removing"] #links { opacity: .5; transition: opacity .3s .25s; }
+html[data-rack="busy"] :is(#paintings, #bigs, #prints, #boards), html[data-share="removing"] #links { opacity: .5; transition: opacity .3s .25s; }
 .wide { display: block; width: 100%; min-height: 52px; margin-top: 10px; border-radius: 10px; font: 700 21px/1 var(--cond); }
 #saveBtn { border: 2px solid var(--quiet); }
 #handout [aria-disabled="true"] { opacity: .62; cursor: default; }
@@ -243,7 +257,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="A board on a studio table, in 3D. Drag on it to use a tool on the paint. Drag the table to look around, and pinch or scroll to zoom. With a keyboard: the arrows move your finger, holding space presses it down, shift and the arrows look around, and plus and minus zoom."></canvas>
+<canvas id="view" tabindex="0" aria-label="A board on a studio table, in 3D. Drag on it to use a tool on the paint. Drag the table to look around, and pinch or scroll to zoom. Zoomed in, drag with two fingers or the middle button to go along the board. With a keyboard: the arrows move your finger, holding space presses it down, shift and the arrows look around, and plus and minus zoom."></canvas>
 <header id="top">
   <h1>Wet Paint</h1>
   <div id="acts">
@@ -255,6 +269,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
     <button id="aboutBtn" aria-label="About the paints"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v5"/><path d="M12 7.8v.1" stroke-width="2.8"/></svg></button>
   </div>
 </header>
+<div id="map" role="img" aria-label="The whole board, with the part of it that’s on the screen lit" hidden></div>
 <div id="hint" role="status">Opening the paints</div>
 <div id="oops" role="alert" hidden>
   <p id="oopsText"></p>
@@ -286,7 +301,10 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
   <div>
     <header><h2 id="rackTitle">My paintings</h2><button id="rackShut" class="go">Done</button></header>
     <h3 id="freshTitle">Start a fresh board</h3>
-    <div id="boards" role="group" aria-labelledby="freshTitle"></div>
+    <div id="bigs" role="group" aria-label="Its size"></div>
+    <div id="prints" role="group" aria-label="A pattern on it, to colour in"></div>
+    <p id="boardsTitle">Press a colour to start it</p>
+    <div id="boards" role="group" aria-labelledby="boardsTitle"></div>
     <p id="rackSays" class="says" role="status"></p>
     <ul id="paintings" class="wall"></ul>
     <p class="note">They’re kept in this browser, on this device only. <span id="appleNote" hidden>Safari can clear them once you’ve been away for a week. </span>Save a picture of any you’d hate to lose.</p>
@@ -323,10 +341,12 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
     <p>Every colour is real pigments, and each one soaks up its own part of the rainbow. That’s why yellow and blue make green here, as they do in a tube, and not the grey a screen would make of them. Keep a colour you’ve mixed with the dropper beside the pots, and it says what’s in it.</p>
     <h3>Your paintings</h3>
     <p>What you paint is kept as you go, and it’s the paint that’s kept, so it’s still wet when you come back. My paintings, at the top, has them all, and it’s where to start a fresh board. The pen up there gives one a title, and signs it. None of them leave this device unless you share one: a link you get from Share keeps a copy on this site’s server, for anyone who has the link, until you remove it.</p>
+    <h3>Boards</h3>
+    <p>A fresh board can be regular, large or huge. Pinch or scroll to zoom in, as close on a huge one as on any other, and drag with two fingers, the middle button or the little map to get around. It can be printed with a pattern to colour in, too, and no two are the same. Its lines are wax, near enough: paint won’t stick to them or cross them, so whatever you put in a shape stays there, however runny it is and however you tip it.</p>
     <div id="tilting" hidden><h3>Tilting</h3>
     <p>Pick Tip, and what you’re holding is the board: tilt it, and the paint runs the way it would. Hold it flat to stop, or pick another tool to set the board down. Press Tip again to turn that off, or back on. Dragging the board always works.</p></div>
     <div id="keys"><h3>Keys</h3>
-    <p><kbd>arrows</kbd> move your finger, <kbd>space</kbd> presses it down for as long as you hold it. <kbd>shift</kbd> and the arrows look around, <kbd>+</kbd> and <kbd>−</kbd> zoom, <kbd>0</kbd> goes back. <kbd>1</kbd> to <kbd>7</kbd> pick a tool, and <kbd>Z</kbd> undoes.</p></div>
+    <p><kbd>arrows</kbd> move your finger, <kbd>space</kbd> presses it down for as long as you hold it. <kbd>shift</kbd> and the arrows look around, <kbd>+</kbd> and <kbd>−</kbd> zoom, and <kbd>0</kbd> goes back. <kbd>1</kbd> to <kbd>7</kbd> pick a tool, and <kbd>Z</kbd> undoes.</p></div>
     <p id="feedback">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
   </div>
 </dialog>
@@ -334,7 +354,7 @@ kbd { padding: 0 6px; border-radius: 5px; background: var(--well); font: inherit
 <script type="module">
 // What a packed painting is, which the Workers that keep shared ones go by too (see "Modules" in AGENTS.md).
 import {
-  CORNER, FEW, INKS, INSET, MANY, MARK, MOST_LINES, MOST_PAINT, MOST_PICTURE, MOST_POINTS, MOST_TITLE, PAINTING_ID, PICTURE, TEXTURES, isSignature, readHeading, tidyTitle,
+  CORNER, FEW, INKS, INSET, MANY, MARK, MOST_CELLS, MOST_LINES, MOST_PAINT, MOST_PICTURE, MOST_POINTS, MOST_TITLE, PAINTING_ID, PICTURE, TEXTURES, isSignature, readHeading, tidyTitle,
 } from './js/wet-paint/painting.js';
 import { titleIsKind } from './js/war/names.js';
 import { passkeys, readAccount } from './js/account/passkeys.js';
@@ -347,6 +367,7 @@ import { keepInStep } from './js/account/sync.js';
  *   PAINT            the pigments' colours, and the kinds of paint
  *   WEBGL HELPERS
  *   SIMULATION       how paint moves, mixes and dries, on the graphics chip
+ *   PATTERNS         what can be printed on a board, to colour in
  *   THE ROOM         how it's lit and drawn
  *   SOUND            made from filtered noise
  *   CONTROLS
@@ -669,6 +690,21 @@ float noise(vec2 p) {
 float tooth(vec2 cm) { return .5 * noise(cm * 4.1) + .32 * noise(cm * 9.3 + 7.) + .18 * noise(cm * 17. + 3.); }
 const float TOOTH = .014; // how deep that goes, cm
 `;
+// The lines of a pattern, which paint won't go on or over: see LINES. wall is 0 on a line and 1 once you're clear of it,
+// so that whatever's pushed along slows to a stop beside one. A tool or a glob only touches one shape: the one numbered
+// uOnly. A board with no pattern is all one shape, number 0, with no lines.
+const CLEAR = 0.8; // how far from a line of a pattern paint can feel it, cm: see linesOf()
+const LINES_GLSL = `
+uniform sampler2D uWall, uIds; uniform vec2 uOnly;
+float wallAt(vec2 uv) { return texture(uWall, uv).r; }
+// However far it's pushed, paint goes no more than a third of the way to a line in one step: see MOVE.
+vec2 shy(vec2 d, vec2 uv) {
+  float room = wallAt(uv);
+  return room < 1. ? d * min(1., room * ${decimal(CLEAR / 3)} / max(length(d), 1e-4)) : d;
+}
+bool lineAt(vec2 uv) { return wallAt(uv) < .02; }
+float only(vec2 uv) { vec2 d = abs(texture(uIds, uv).rg - uOnly); return d.x + d.y < .002 ? 1. : 0.; }
+`;
 // Where a tool touches: 1 under the middle of it, 0 away from it. uShape: half its width, half its length along the
 // stroke, how square it is, and how far off the board it rides.
 const TOOL_GLSL = `
@@ -698,23 +734,32 @@ void main() {
   o = vec4(m.h, texture(uD0, vUv).a + m.h, min(exp(thick - 3. * warm), 6e4), min(holds * (1. - .985 * warm), 6e4));
 }`,
   // What pushes it: the slope of a tipped board, moving air, and whatever stirs it. Also how freely it answers.
-  DRIVE: `in vec2 vUv; out vec4 o; ${TOOL_GLSL}
+  // (On a line, w is -1.)
+  DRIVE: `in vec2 vUv; out vec4 o; ${LINES_GLSL} ${TOOL_GLSL}
 uniform sampler2D uS, uU; uniform vec2 uSize, uTip; uniform float uDt, uDx; uniform vec4 uAir;
 vec4 at(ivec2 p) { return texelFetch(uS, clamp(p, ivec2(0), textureSize(uS, 0) - 1), 0); }
+// Each of these cells is four of the board's: it's a line if two of them are.
+bool line(ivec2 p) {
+  vec2 px = .5 / vec2(textureSize(uS, 0)), uv = (vec2(p) * 2. + 1.) * px; float n = 0.;
+  for (int i = 0; i < 4; i++) n += float(lineAt(uv + px * (vec2(i & 1, i >> 1) - .5)));
+  return n > 1.5;
+}
+float top(ivec2 p, float here) { return line(p) ? here : at(p).y; }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
+  if (line(p)) { o = vec4(0., 0., 0., -1.); return; }
   vec4 s = at(p);
   float h = s.x;
   if (h < 1e-4) { o = vec4(0.); return; }
   vec2 u = texture(uU, vUv - texelFetch(uU, p, 0).xy * uDt / uSize).xy; // it carries its own swirl along
-  vec2 slope = vec2(at(p + ivec2(1, 0)).y - at(p - ivec2(1, 0)).y, at(p + ivec2(0, 1)).y - at(p - ivec2(0, 1)).y) / (2. * uDx);
+  vec2 slope = vec2(top(p + ivec2(1, 0), s.y) - top(p - ivec2(1, 0), s.y), top(p + ivec2(0, 1), s.y) - top(p - ivec2(0, 1), s.y)) / (2. * uDx);
   vec2 q = vUv * uSize - uAir.xy;
   vec2 push = 981. * uTip + q / max(uAir.z, .01) * uAir.w * exp(-dot(q, q) / max(uAir.z * uAir.z, .01));
   // it moves only as far as it's pushed harder than it holds
   float gives = clamp(1. - s.w / (h * length(push - 981. * slope) + 1e-3), 0., 1.);
   float free = 1. / (1. + uDt * 3. * s.z / (h * h)); // the board drags on it, thin paint most of all
   vec2 v = (u + uDt * gives * push) * free;
-  v = mix(v, uMove, under(vUv * uSize).x * free);
+  v = mix(v, uMove, under(vUv * uSize).x * only(vUv) * free);
   // a puddle's edge stays where it is until it's this deep: water creeps, honey doesn't
   float edge = mix(.15, .03, 1. - smoothstep(-1.5, 1.2, log(max(s.z, 1e-3))));
   o = vec4(v, uDt * 981. * gives * free, h / edge);
@@ -736,6 +781,7 @@ void main() {
   float top = c.x, all = 1.;
   for (int i = 0; i < 4; i++) {
     vec4 n = at(p + ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5));
+    if (min(c.w, n.w) < 0.) continue; // nothing crosses a line
     float k = .5 * (c.z + n.z) * mix(smoothstep(.6, 1., max(c.w, n.w)), 1., smoothstep(0., .15, min(c.w, n.w)));
     top += k * n.y; all += k;
   }
@@ -749,6 +795,8 @@ void main() {
   vec4 n[4] = vec4[4](at(p + ivec2(1, 0)), at(p - ivec2(1, 0)), at(p + ivec2(0, 1)), at(p - ivec2(0, 1)));
   float g[4]; float most = c.w, least = c.w;
   for (int i = 0; i < 4; i++) {
+    g[i] = 0.;
+    if (min(c.w, n[i].w) < 0.) continue;
     g[i] = (n[i].y - c.y) * mix(smoothstep(.6, 1., max(c.w, n[i].w)), 1., smoothstep(0., .15, min(c.w, n[i].w)));
     most = max(most, n[i].w); least = min(least, n[i].w);
   }
@@ -775,8 +823,8 @@ void main() {
 }`,
   // How far each point's paint has come this step, in cells: from the flow, a tool or a landing drop. Then how hard
   // it's being worked, and how thick a film stays behind on the board.
-  WHENCE: `in vec2 vUv; out vec4 o; ${PAINT_GLSL} ${TOOL_GLSL}
-uniform sampler2D uS, uU; uniform vec2 uSize; uniform float uCell, uDt, uPoke, uSeed, uFilm; uniform vec4 uGrip, uDrop;
+  WHENCE: `in vec2 vUv; out vec4 o; ${PAINT_GLSL} ${LINES_GLSL} ${TOOL_GLSL}
+uniform sampler2D uS, uU; uniform vec2 uSize; uniform float uCell, uDt, uPoke, uSeed, uFilm, uShare; uniform vec4 uGrip, uDrop, uPen;
 float rough(float c) { return noise(vec2(c * 5., uSeed)) * .6 + noise(vec2(c * 13., uSeed + 9.)) * .4; }
 vec2 dragged(vec2 x) {
   vec3 t = under(x);
@@ -794,31 +842,44 @@ vec2 dragged(vec2 x) {
   if (comb) d += side * move * t.x * dig * heap * .1 / (uGrip.z * uShape.y) * sin(c * uGrip.z * 6.2832);
   vec2 q = (x - uAt) / wide;
   d += q * uPoke * exp(-dot(q, q) * 1.1) * dig * heap;
-  return d;
+  return shy(d, x / uSize) * only(x / uSize);
 }
 void main() {
   vec2 x = vUv * uSize;
   vec4 s = texture(uS, vUv);
   vec3 t = under(x);
-  vec2 d = uDt > 0. ? texture(uU, vUv).xy * uDt * (1. - t.x) : vec2(0.);
+  // paint that's running stops short at the edge of what's being worked out
+  vec2 e = min(x - uPen.xy, uPen.zw - x);
+  float edge = min(e.x, e.y);
+  vec2 d = uDt > 0. ? shy(texture(uU, vUv).xy * uDt * (1. - t.x * only(vUv)), vUv) * smoothstep(0., .5, edge) : vec2(0.);
   float worked = 0., film = .0025, move = length(uMove) + uPoke * .5;
   if (uShape.x > 0. && move > 0.) {
     d += dragged(x - .5 * dragged(x)); // from halfway back, or each little step would leave its mark
     vec2 q = t.yz / uShape.xy;
-    worked = move / min(uShape.x, uShape.y) * exp(-dot(q, q) * .45);
+    worked = move / min(uShape.x, uShape.y) * exp(-dot(q, q) * .45) * only(vUv);
     film = uFilm * (.35 + 1.3 * rough(t.y)) * mix(1., .6 + .8 * tooth(x), .8);
   }
   if (uDrop.z > 0.) {
     vec2 q = x - uDrop.xy; float r = length(q);
     float gives = 1. - smoothstep(3., 6.5, log(max(s.z, 1e-3)));
-    d += q / max(r, 1e-3) * (r - sqrt(max(r * r - uDrop.z, 0.))) * gives;
+    d += shy(q / max(r, 1e-3) * (r - sqrt(max(r * r - uDrop.z, 0.))) * gives, vUv) * only(vUv) * smoothstep(0., 4., edge);
+  }
+  if (uShare > 0.) {
+    // a cell at a time, and none on to a line
+    d *= min(1., uCell / max(max(abs(d.x), abs(d.y)), 1e-5));
+    vec2 px = uCell / uSize, way = sign(d);
+    if (lineAt(vUv + vec2(way.x, 0.) * px)) d.x = 0.;
+    if (lineAt(vUv + vec2(0., way.y) * px)) d.y = 0.;
+    if (d.x * d.y != 0. && lineAt(vUv + way * px)) d *= abs(d.x) > abs(d.y) ? vec2(1., 0.) : vec2(0., 1.);
   }
   o = vec4(d / uCell, worked, film);
 }`,
-  // Carries everything from where it was. Squeezed together it stands higher, and spread out lower.
-  MOVE: `in vec2 vUv; ${PAINT_GLSL}
+  // Carries everything from where it was. Squeezed together it stands higher, and spread out lower. That's smooth, and
+  // near enough to right in the open, but not where paint's pushed against a line over and over. So on a pattern
+  // (uShare) whatever each cell around holds is shared out over the four it lands on, which can't make any or lose any.
+  MOVE: `in vec2 vUv; ${PAINT_GLSL} ${LINES_GLSL}
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
-uniform sampler2D uP0, uP1, uV0, uV1, uW;
+uniform sampler2D uP0, uP1, uV0, uV1, uW; uniform float uCell, uShare;
 vec2 cell; ivec2 lo; vec2 w0, w12, w3, at0, at12, at3; // Catmull and Rom's curve through sixteen cells, in five looks
 void aim(vec2 x) {
   vec2 c = floor(x - .5) + .5, f = x - c;
@@ -843,19 +904,35 @@ void main() {
   vec4 d = texelFetch(uW, p, 0);
   vec2 l = texelFetch(uW, max(p - ivec2(1, 0), ivec2(0)), 0).xy, r = texelFetch(uW, min(p + ivec2(1, 0), hi), 0).xy;
   vec2 b = texelFetch(uW, max(p - ivec2(0, 1), ivec2(0)), 0).xy, t = texelFetch(uW, min(p + ivec2(0, 1), hi), 0).xy;
+  bool lined = uShare > 0.;
   float j = (1. - .5 * (r.x - l.x)) * (1. - .5 * (t.y - b.y)) - .25 * (r.y - l.y) * (t.x - b.x);
   o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0);
-  if (abs(d.x) + abs(d.y) + d.z < 1e-3 && abs(j - 1.) < 1e-4) return;
+  if (!lined && abs(d.x) + abs(d.y) + d.z < 1e-3 && abs(j - 1.) < 1e-4) return;
   j = clamp(j, 0., 1.9);
   cell = 1. / vec2(textureSize(uW, 0));
   vec2 x = gl_FragCoord.xy - d.xy;
   if (any(lessThan(x, vec2(0.))) || any(greaterThan(x, vec2(textureSize(uW, 0))))) j = 0.;
-  aim(x);
-  vec4 q0 = look(uP0), q1 = look(uP1), q2 = look(uV0), q3 = look(uV1);
+  vec4 q0 = vec4(0.), q1 = vec4(0.), q2 = vec4(0.), q3 = vec4(0.);
+  if (lined) {
+    if (lineAt(vUv)) return;
+    for (int i = 0; i < 9; i++) {
+      ivec2 to = ivec2(i % 3, i / 3) - 1, q = p + to;
+      if (any(lessThan(q, ivec2(0))) || any(greaterThan(q, hi))) continue;
+      vec4 e = texelFetch(uW, q, 0);
+      vec2 on = max(1. - abs(vec2(to) + e.xy), 0.);
+      if (on.x * on.y <= 0.) continue;
+      vec4 v0 = texelFetch(uV0, q, 0), v1 = texelFetch(uV1, q, 0);
+      float share = on.x * on.y * (1. - min(e.w / max(paintOf(v0, v1).v, 1e-5), 1.));
+      q0 += share * texelFetch(uP0, q, 0); q1 += share * texelFetch(uP1, q, 0); q2 += share * v0; q3 += share * v1;
+    }
+  } else {
+    aim(x);
+    q0 = look(uP0); q1 = look(uP1); q2 = look(uV0); q3 = look(uV1);
+  }
   Paint here = paintOf(o2, o3), m = paintOf(q2, q3);
-  float stays = min(d.w / max(here.v, 1e-5), 1.), goes = (1. - min(d.w / max(m.v, 1e-5), 1.)) * j;
+  float stays = min(d.w / max(here.v, 1e-5), 1.), goes = lined ? 1. : (1. - min(d.w / max(m.v, 1e-5), 1.)) * j;
   // Working paint smooths it, as its own skin pulls it flat, and blends it with what's beside it.
-  if (d.z > .002) {
+  if (d.z > .002 && !lined) {
     vec4 s0 = vec4(0.), s1 = vec4(0.), s2 = vec4(0.), s3 = vec4(0.);
     for (int i = 0; i < 4; i++) {
       vec2 y = (x + 1.4 * vec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5)) * cell;
@@ -872,24 +949,56 @@ void main() {
   }
   o0 = o0 * stays + q0 * goes; o1 = o1 * stays + q1 * goes; o2 = o2 * stays + q2 * goes; o3 = o3 * stays + q3 * goes;
 }`,
+  // Working paint on a pattern does that by swaps, so that what one cell gets is what the one beside it gave.
+  SWAP: `in vec2 vUv; ${PAINT_GLSL} ${LINES_GLSL}
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
+uniform sampler2D uP0, uP1, uV0, uV1, uW; uniform vec4 uBox;
+float blends(Paint m) { return ${byKind('blend')}; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), lo = ivec2(uBox.xy), hi = ivec2(uBox.zw) - 1;
+  o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0);
+  if (lineAt(vUv)) return;
+  vec2 cell = 1. / vec2(textureSize(uV0, 0));
+  float z = texelFetch(uW, p, 0).z;
+  Paint m = paintOf(o2, o3);
+  vec4 a0 = o0, a1 = o1, a2 = o2, a3 = o3;
+  for (int i = 0; i < 4; i++) {
+    ivec2 q = p + ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5);
+    if (any(lessThan(q, lo)) || any(greaterThan(q, hi)) || lineAt((vec2(q) + .5) * cell)) continue;
+    float work = .5 * (z + texelFetch(uW, q, 0).z);
+    if (work < .001) continue;
+    vec4 b2 = texelFetch(uV0, q, 0), b3 = texelFetch(uV1, q, 0);
+    Paint n = paintOf(b2, b3);
+    float least = min(m.v, n.v);
+    if (least < 1e-5) continue;
+    // as much of each for the other, and some of the higher one besides
+    float swap = .25 * min(.5, work * .5 * (blends(m) + blends(n))) * least;
+    float level = .25 * min(.5, work * .9) * smoothstep(0., .02, least) * (n.v - m.v);
+    float gets = (swap + max(level, 0.)) / n.v, gives = (swap + max(-level, 0.)) / m.v;
+    o0 += gets * texelFetch(uP0, q, 0) - gives * a0; o1 += gets * texelFetch(uP1, q, 0) - gives * a1;
+    o2 += gets * b2 - gives * a2; o3 += gets * b3 - gives * a3;
+  }
+}`,
   // What's steeper than it can hold slides down to what's beside it, paint and all. Runny paint holds next to nothing,
   // so it comes out smooth, and oil keeps its ridges but not a needle.
-  SLUMP: `in vec2 vUv; ${PAINT_GLSL}
+  SLUMP: `in vec2 vUv; ${PAINT_GLSL} ${LINES_GLSL}
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
-uniform sampler2D uP0, uP1, uV0, uV1, uD0; uniform float uCell;
+uniform sampler2D uP0, uP1, uV0, uV1, uD0; uniform float uCell; uniform vec4 uBox;
 vec2 like(Paint m) { // how hard it holds, and how deep a puddle of it is at the edge
   return vec2(${byKind('holds')} * (1. + 1.5 * m.rise * m.p) + 2500. * m.set * m.set, mix(.15, .03, m.f.z));
 }
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy), hi = textureSize(uV0, 0) - 1;
+  ivec2 p = ivec2(gl_FragCoord.xy), lo = ivec2(uBox.xy), hi = ivec2(uBox.zw) - 1;
+  vec2 cell = 1. / vec2(textureSize(uV0, 0));
   o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0);
+  if (lineAt(vUv)) return;
   Paint m = paintOf(o2, o3);
   float top = texelFetch(uD0, p, 0).a + m.h, goes = 0.;
   vec2 me = like(m);
   vec4 a0 = vec4(0.), a1 = vec4(0.), a2 = vec4(0.), a3 = vec4(0.);
   for (int i = 0; i < 4; i++) {
     ivec2 q = p + ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5);
-    if (any(lessThan(q, ivec2(0))) || any(greaterThan(q, hi))) continue;
+    if (any(lessThan(q, lo)) || any(greaterThan(q, hi)) || lineAt((vec2(q) + .5) * cell)) continue;
     vec4 b2 = texelFetch(uV0, q, 0), b3 = texelFetch(uV1, q, 0);
     Paint n = paintOf(b2, b3);
     if (m.h + n.h < 1e-4) continue;
@@ -910,12 +1019,15 @@ void main() {
   COPY: `in vec2 vUv; uniform sampler2D uP0, uP1, uV0, uV1;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0); }`,
-  // The same from a layer of another size: a painting made on a finer board, or a coarser one.
-  SPREAD: `in vec2 vUv; uniform sampler2D uP0, uP1, uV0, uV1;
+  // The same from a layer of another size: a painting made on a finer board, or a coarser one. None of it on the lines.
+  SPREAD: `in vec2 vUv; uniform sampler2D uP0, uP1, uV0, uV1; ${LINES_GLSL}
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
-void main() { o0 = texture(uP0, vUv); o1 = texture(uP1, vUv); o2 = texture(uV0, vUv); o3 = texture(uV1, vUv); }`,
+void main() {
+  float k = lineAt(vUv) ? 0. : 1.;
+  o0 = texture(uP0, vUv) * k; o1 = texture(uP1, vUv) * k; o2 = texture(uV0, vUv) * k; o3 = texture(uV1, vUv) * k;
+}`,
   // New paint, added to what's there. uBlob: where, how wide and how high.
-  ADD: `in vec2 vUv; ${PAINT_GLSL}
+  ADD: `in vec2 vUv; ${PAINT_GLSL} ${LINES_GLSL}
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
 uniform vec2 uSize; uniform vec4 uBlob, uPig0, uPig1, uVeh0, uVeh1; uniform float uLumpy, uSeed;
 void main() {
@@ -926,7 +1038,7 @@ void main() {
   h *= 1. + uLumpy * .16 * sin(6. * r + a * 1. + uSeed) * exp(-r * r * 3.); // a turn of the wrist
   vec2 tail = q - .2 * sin(vec2(uSeed, uSeed * 1.7));
   h += uLumpy * .34 * exp(-dot(tail, tail) * 30.); // and the tail it trailed as it let go
-  h *= uBlob.w;
+  h *= uBlob.w * only(vUv) * (lineAt(vUv) ? 0. : 1.);
   o0 = uPig0 * h; o1 = uPig1 * h; o2 = uVeh0 * h; o3 = uVeh1 * h;
 }`,
 };
@@ -977,9 +1089,9 @@ void main() {
   // Drying, and what else goes on in paint that's left alone.
   CHEM: `in vec2 vUv; ${PAINT_GLSL} ${CHEM_GLSL}
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec4 o3;
-uniform float uDt; uniform vec2 uSize; uniform vec4 uWarm;
+uniform float uDt; uniform vec2 uSize; uniform vec4 uWarm, uBox;
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy), hi = textureSize(uV0, 0) - 1;
+  ivec2 p = ivec2(gl_FragCoord.xy), lo = ivec2(uBox.xy), hi = ivec2(uBox.zw) - 1;
   o0 = texelFetch(uP0, p, 0); o1 = texelFetch(uP1, p, 0); o2 = texelFetch(uV0, p, 0); o3 = texelFetch(uV1, p, 0);
   if (dried(o2, o3)) { o0 = o1 = o2 = o3 = vec4(0.); return; }
   Paint m = paintOf(o2, o3);
@@ -992,7 +1104,7 @@ void main() {
     vec4 e0 = vec4(0.), e1 = vec4(0.);
     float ride = min(.21, uDt * 4.) * m.f.z;
     for (int i = 0; i < 4; i++) {
-      ivec2 n = clamp(p + ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5), ivec2(0), hi);
+      ivec2 n = clamp(p + ivec2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5), lo, hi);
       vec4 a = texelFetch(uV0, n, 0), b = texelFetch(uV1, n, 0), n0 = texelFetch(uP0, n, 0), n1 = texelFetch(uP1, n, 0);
       float v = a.x + a.y + a.z + a.w + b.x;
       if (v < 1e-5) continue;
@@ -1058,7 +1170,96 @@ void main() {
 }`,
 };
 
+/* ---- lines ---- */
+// A board can have a pattern printed on it, in lines that stand up a little and that paint won't stick to or cross: it's
+// wax, more or less. So each shape between them holds whatever is put in it, however runny. Which cells are on a line is
+// kept with the board (the third number of its second texture is 1), and the rest is worked out from that.
+const TINY = 0.5; // a shape smaller than this many square centimetres isn't worth having, so it's filled in
+const RIDGE = 0.09; // how high a line stands, cm
+// A texture of whole numbers up to 255, `n` to a cell.
+function sheetOf(W, H, n, values, filter) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, n === 1 ? gl.R8 : gl.RG8, W, H, 0, n === 1 ? gl.RED : gl.RG, gl.UNSIGNED_BYTE, values);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  for (const which of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, which, filter);
+  for (const which of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, which, gl.CLAMP_TO_EDGE);
+  return t;
+}
+const plainLines = () => ({ uWall: sheetOf(1, 1, 1, new Uint8Array([255]), gl.LINEAR), uIds: sheetOf(1, 1, 2, new Uint8Array(2), gl.NEAREST), id: null, shapes: [] });
+// on: whether each cell is on a line. tidy: fills in the tiniest shapes, in `on` too. What comes back has the two
+// textures the shaders go by, the number of the shape each cell is in, and those shapes: how many square centimetres,
+// and the place in it that's furthest from any line.
+function linesOf(on, W, H, cell, tidy = false) {
+  const id = new Uint16Array(W * H);
+  const next = new Int32Array(W * H);
+  const shapes = [null];
+  for (let first = 0; first < id.length; first++) {
+    if (on[first] || id[first] || shapes.length > 65535) continue;
+    const n = shapes.length;
+    let [had, seen] = [0, 1];
+    next[0] = first;
+    id[first] = n;
+    const add = (i) => {
+      if (on[i] || id[i]) return;
+      id[i] = n;
+      next[seen++] = i;
+    };
+    while (had < seen) {
+      const i = next[had++];
+      const x = i % W;
+      if (x) add(i - 1);
+      if (x < W - 1) add(i + 1);
+      if (i >= W) add(i - W);
+      if (i < id.length - W) add(i + W);
+    }
+    if (tidy && seen * cell * cell < TINY) {
+      for (let k = 0; k < seen; k++) {
+        on[next[k]] = 1;
+        id[next[k]] = 0;
+      }
+    } else shapes.push({ area: seen * cell * cell, at: [0, 0], far: -1 });
+  }
+  // how many cells each is from a line, near enough: once over it from each end
+  const far = new Float32Array(W * H).fill(1e4);
+  for (const way of [1, -1]) {
+    for (let k = 0; k < far.length; k++) {
+      const i = way > 0 ? k : far.length - 1 - k;
+      if (!id[i]) {
+        far[i] = 0;
+        continue;
+      }
+      const x = i % W;
+      const [before, after] = way > 0 ? [x > 0, x < W - 1] : [x < W - 1, x > 0];
+      let least = far[i];
+      if (before) least = Math.min(least, far[i - way] + 1);
+      const row = i - way * W;
+      if (row >= 0 && row < far.length) {
+        least = Math.min(least, far[row] + 1);
+        if (before) least = Math.min(least, far[row - way] + Math.SQRT2);
+        if (after) least = Math.min(least, far[row + way] + Math.SQRT2);
+      }
+      far[i] = least;
+    }
+  }
+  const wall = new Uint8Array(W * H);
+  const number = new Uint8Array(W * H * 2);
+  for (let i = 0; i < far.length; i++) {
+    wall[i] = Math.min(255, (far[i] * cell * 255) / CLEAR);
+    number[i * 2] = id[i] & 255;
+    number[i * 2 + 1] = id[i] >> 8;
+    const shape = shapes[id[i]];
+    if (!shape) continue;
+    const [x, y] = [i % W, Math.floor(i / W)];
+    const room = Math.min(far[i], x + 1, y + 1, W - x, H - y);
+    if (room > shape.far) Object.assign(shape, { far: room, at: [(x + 0.5) * cell, (y + 0.5) * cell] });
+  }
+  return { uWall: sheetOf(W, H, 1, wall, gl.LINEAR), uIds: sheetOf(W, H, 2, number, gl.NEAREST), id, far, shapes };
+}
+
 // The board and everything on it.
+const REGULAR = [22, 28]; // the board most paintings are on, cm
 const Sim = {
   alive: 0, // seconds for which paint could still be moving by itself
   drying: 0, // and for which it could still be drying
@@ -1069,11 +1270,20 @@ const Sim = {
   dirty: null, // the box that needs painting again
   bare: true, // whether there has been no paint on this board
   size: null, // the board, in centimetres
+  vast: false, // whether it's bigger than a regular one, so that only part of it is worked out at a time: see rouse()
+  near: null, // the box that paint could be moving in, on a vast one
+  damp: null, // and the one it could be drying in
+  runny: 0, // seconds for which some of what's moving could be running
+  ran: 0, // and how many it has been already
+  late: null, // the box that needs painting again, but some of it was out of sight when the rest was
+  waited: 0, // for how many pictures it has
+  lines: null, // the lines of its pattern: see linesOf()
   layers: [],
 
-  // fine: cells to a centimetre. undos: how many strokes can be taken back.
-  init(fine, undos) {
-    Object.assign(this, { fine, undos, make: {} });
+  // fine: cells to a centimetre. undos: how many strokes can be taken back. most: how many cells there's room for.
+  init(fine, undos, most) {
+    Object.assign(this, { fine, undos, most, make: {} });
+    this.plain = plainLines();
     for (const [name, src] of Object.entries({ ...SIM, ...SKIN })) this.make[name] = new Program(src);
     this.light = {
       uK: CURVE_K.flat(),
@@ -1085,10 +1295,21 @@ const Sim = {
   // Gets out a board of this size, in centimetres, unless that's what's there. Says whether there was room for it.
   shape(size) {
     if (this.size?.every((v, i) => v === size[i])) return true;
+    for (let fine = Math.min(this.fine, Math.sqrt(this.most / (size[0] * size[1]))); ; fine *= 0.7) {
+      if (this.lay(size, fine)) return true;
+      if (fine < 10) return false;
+    }
+  },
+  lay(size, fine) {
     this.size = size;
-    this.W = Math.round((size[0] * this.fine) / 2) * 2;
-    this.H = Math.round((size[1] * this.fine) / 2) * 2;
+    const area = size[0] * size[1];
+    const regular = REGULAR[0] * REGULAR[1];
+    this.vast = area > regular * 1.05;
+    this.W = Math.round((size[0] * fine) / 2) * 2;
+    this.H = Math.round((size[1] * fine) / 2) * 2;
     this.cell = size[0] / this.W;
+    this.lines = this.plain;
+    this.near = this.damp = this.late = this.dirty = this.saw = null;
     for (const l of this.layers) l.drop(); // first, or for a moment a phone would need room for both
     this.layers = [];
     const layer = (...as) => {
@@ -1107,23 +1328,42 @@ const Sim = {
     this.look = whole(2);
     this.relief = whole(1);
     if (![this.wet[0], this.dry[0], this.like].every((l) => l.ok)) return false;
-    this.past = Array.from({ length: this.undos }, () => ({ wet: whole(4), dry: whole(2), kept: false }));
+    // twice the room a regular board's would take, but never fewer than a few
+    const undos = clamp(Math.floor((this.undos * regular * this.fine ** 2 * 2) / (this.W * this.H)), 3, this.undos);
+    this.past = Array.from({ length: undos }, () => ({ wet: whole(4), dry: whole(2), kept: false }));
     return true;
   },
   paints(from = this.wet[0]) {
     const [uP0, uP1, uV0, uV1] = from.t;
     return { uP0, uP1, uV0, uV1 };
   },
-  // A clean board of one colour, given in linear light.
-  fresh(rgb) {
+  // A clean board of one colour, given in linear light. It can have a pattern on it: `print` is how much ink there is at
+  // each cell, 0 to 255, and `ink` is its colour and whether it's metal.
+  fresh(rgb, print = null, ink = [0, 0, 0, 0]) {
     this.wet[0].clear();
     this.flow[0].clear();
-    this.primed ??= new Program(`in vec2 vUv; ${PAINT_GLSL} uniform vec2 uSize; uniform vec3 uRgb;
+    const inked = print || new Uint8Array(1);
+    this.lines = this.plain;
+    if (print) {
+      const on = print.map((v) => (v > 127 ? 1 : 0));
+      this.lines = linesOf(on, this.W, this.H, this.cell, true);
+      for (let i = 0; i < on.length; i++) if (on[i] && inked[i] < 128) inked[i] = 255; // one that was filled in
+    }
+    this.primed ??= new Program(`in vec2 vUv; ${PAINT_GLSL} uniform vec2 uSize; uniform vec3 uRgb; uniform vec4 uInk; uniform sampler2D uPrint;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
-void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0., 0.); }`);
-    fill(this.primed, this.dry[0], { uSize: this.size, uRgb: RGB_TO_DRY.map((row) => dot(row, rgb)) });
+void main() {
+  float ink = texture(uPrint, vUv).r;
+  o0 = vec4(mix(uRgb, uInk.rgb, ink), TOOTH * tooth(vUv * uSize) * (1. - ink) + ${decimal(RIDGE)} * smoothstep(0., 1., ink));
+  o1 = vec4(mix(.8, .32, ink), uInk.a * ink, step(.5, ink), 0.);
+}`);
+    const [w, h] = print ? [this.W, this.H] : [1, 1];
+    const uPrint = sheetOf(w, h, 1, inked, gl.NEAREST);
+    const inDry = (light) => RGB_TO_DRY.map((row) => dot(row, light));
+    fill(this.primed, this.dry[0], { uSize: this.size, uRgb: inDry(rgb), uInk: [...inDry(ink.slice(0, 3)), ink[3]], uPrint });
+    gl.deleteTexture(uPrint);
     this.alive = this.drying = 0;
     this.bare = true;
+    this.settle();
     this.touch();
   },
   // A painting that was kept: the numbers in each of its six textures, W cells across and H up, the wet ones first.
@@ -1134,20 +1374,34 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.FLOAT, textures[i]);
     });
+    this.lines = this.plain;
+    if (!same) this.copy(into[1], this.dry[0], this.make.SPREAD);
+    let lined = false;
+    for (let i = 2; i < textures[5].length && !lined; i += 4) lined = textures[5][i] > 0.5;
+    if (lined) {
+      const px = new Float32Array(this.W * this.H * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.dry[0].fbo);
+      gl.readBuffer(gl.COLOR_ATTACHMENT1);
+      gl.readPixels(0, 0, this.W, this.H, gl.RGBA, gl.FLOAT, px);
+      gl.readBuffer(gl.COLOR_ATTACHMENT0);
+      const on = new Uint8Array(this.W * this.H);
+      for (let i = 0; i < on.length; i++) on[i] = px[i * 4 + 2] > 0.5 ? 1 : 0;
+      this.lines = linesOf(on, this.W, this.H, this.cell);
+    }
     if (!same) {
       this.copy(into[0], this.wet[0], this.make.SPREAD);
-      this.copy(into[1], this.dry[0], this.make.SPREAD);
       for (const l of into) l.drop();
     }
     this.flow[0].clear();
     Object.assign(this, { alive: clamp(alive, 0, 60), drying: clamp(drying, 0, 3000), since: 0, bare: false });
+    this.settle();
     this.touch();
   },
 
   /* ---- undo ---- */
-  copy(from, to, how = this.make.COPY) {
+  copy(from, to, how = this.make.COPY, box = null) {
     const [uP0, uP1, uV0 = uP0, uV1 = uP1] = from.t;
-    fill(how, to, { uP0, uP1, uV0, uV1 });
+    fill(how, to, { ...this.lines, uP0, uP1, uV0, uV1 }, box);
   },
   // mark: a title and signature that go with it, if undoing this should bring those back too.
   keep(mark = null) {
@@ -1159,6 +1413,7 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
     old.kept = true;
     old.drying = this.drying;
     old.bare = this.bare;
+    old.lines = this.lines;
     this.past.unshift(old);
   },
   forget() {
@@ -1177,7 +1432,9 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
     this.past.push(last);
     this.drying = last.drying;
     this.bare = last.bare;
+    this.lines = last.lines;
     this.alive = Math.min(3, this.drying);
+    this.settle();
     this.touch();
     return last.mark;
   },
@@ -1193,29 +1450,101 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
     ];
   },
   grow: (b, by) => [Math.max(0, b[0] - by), Math.max(0, b[1] - by), Math.min(Sim.W, b[2] + by), Math.min(Sim.H, b[3] + by)],
-  touch(b = [0, 0, this.W, this.H]) {
-    const d = this.dirty;
-    this.dirty = d ? [Math.min(d[0], b[0]), Math.min(d[1], b[1]), Math.max(d[2], b[2]), Math.max(d[3], b[3])] : b;
+  join: (a, b) => (a && b ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : a || b),
+  meet: (a, b) => {
+    const both = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+    return both[0] < both[2] && both[1] < both[3] ? both : null;
   },
+  all: () => [0, 0, Sim.W, Sim.H],
+  touch(b = this.all()) {
+    this.dirty = this.join(this.dirty, b);
+  },
+  // Working out all of a vast board at every step is more than a phone can do, and most of it is still. So paint moves
+  // only in `near` and dries only in `damp`: boxes that grow with whatever's done, keep ahead of anything that's running,
+  // and go once it has stopped. Paint can't get out of them, so none is lost. wet[0] and wet[1] are the same outside
+  // `near`, and dry[0] and dry[1] outside `damp`, so that it doesn't matter there which of them is which.
+  rouse(b) {
+    if (!this.vast) return;
+    const wide = this.grow(b, Math.ceil(2 / this.cell));
+    this.near = this.join(this.near, wide.map((v, i) => (i < 2 ? v & ~1 : (v + 1) & ~1))); // the flow's cells are twice as big
+    this.damp = this.join(this.damp, this.near);
+  },
+  // All of it has just been changed.
+  settle() {
+    this.runny = 0;
+    if (!this.vast) return;
+    this.copy(this.wet[0], this.wet[1]);
+    this.copy(this.dry[0], this.dry[1]);
+    for (const l of this.flow) l.clear();
+    this.measure();
+    this.near = this.alive > 0 ? this.all() : null;
+    this.damp = this.drying > 0 ? this.all() : null;
+  },
+  // The nearest cell to a place that isn't on a line, or -1 if there's none about.
+  clearOf([x, y]) {
+    const { id } = this.lines;
+    const [i, j] = [x, y].map((v) => Math.floor(v / this.cell));
+    for (let r = 0; r * this.cell < 3; r++) {
+      const n = Math.max(1, Math.ceil(r * 7));
+      for (let k = 0; k < n; k++) {
+        const [a, b] = [i + Math.round(Math.cos((k / n) * 6.283) * r), j + Math.round(Math.sin((k / n) * 6.283) * r)];
+        if (a >= 0 && b >= 0 && a < this.W && b < this.H && id[b * this.W + a]) return b * this.W + a;
+      }
+    }
+    return -1;
+  },
+  // Which shape of its pattern a place is in, or the nearest to it if that's on a line. 0 if it has none.
+  shapeAt(at) {
+    return (this.lines.id && this.lines.id[this.clearOf(at)]) || 0;
+  },
+  // Somewhere near a place that's this far from any line, or as far as there is, going straight away from them.
+  inward(at, want) {
+    const { far } = this.lines;
+    const { W, H, cell } = this;
+    const room = (i) => Math.min(far[i], (i % W) + 1, W - (i % W), Math.floor(i / W) + 1, H - Math.floor(i / W));
+    let here = this.clearOf(at);
+    while (here >= 0 && room(here) * cell < want) {
+      const x = here % W;
+      const beside = [-W, W, ...(x ? [-1, -W - 1, W - 1] : []), ...(x < W - 1 ? [1, W + 1, 1 - W] : [])].map((by) => here + by).filter((i) => i >= 0 && i < far.length);
+      const next = beside.reduce((a, b) => (room(b) > room(a) ? b : a));
+      if (room(next) <= room(here)) break;
+      here = next;
+    }
+    return here < 0 ? at : [((here % W) + 0.5) * cell, (Math.floor(here / W) + 0.5) * cell];
+  },
+  only: (shape = 0) => [(shape & 255) / 255, (shape >> 8) / 255],
   // Paint of this kind may go on moving and drying for a while.
   wake(kind, seconds = 1) {
     const { sets } = KINDS[kind];
-    this.alive = Math.max(this.alive, { water: 30, pour: 45 }[kind] ?? 2.5, seconds);
+    const runs = { water: 30, pour: 45 }[kind] ?? 0;
+    this.runny = Math.max(this.runny, runs);
+    if (runs) this.ran = 0;
+    this.alive = Math.max(this.alive, runs || 2.5, seconds);
     this.drying = Math.max(this.drying, kind === 'water' ? 150 : kind === 'puff' ? 400 : sets ? 5 / sets : 0);
   },
 
   /* ---- paint goes on ---- */
   // A round of paint `wide` across its radius and `high` in the middle. shove pushes aside what's there to make room.
-  add(at, wide, high, paint, { lumpy = 0, seed = 0, shove = 0 } = {}) {
+  // shape: the only one of the pattern's shapes it goes in.
+  add(at, wide, high, paint, { lumpy = 0, seed = 0, shove = 0, shape = 0 } = {}) {
     const kind = KINDS[paint.kind];
+    const uOnly = this.only(shape);
+    this.rouse(this.box(at, wide * 1.5));
     if (shove > 0) {
-      const values = { uDt: 0, uDrop: [at[0], at[1], shove, 0], uShape: [0, 0, 2, 0.01], uAt: at, uMove: [0, 0], uDir: [1, 0] };
-      this.move(values, null);
+      // it's felt a long way off, but not by much
+      const around = this.vast || this.lines.id ? this.box(at, 4 + Math.sqrt(shove) * 5) : null;
+      if (around) this.measure(around);
+      const n = Math.min(12, this.times(Math.sqrt(shove)));
+      for (let i = 0; i < n; i++) {
+        this.move({ uOnly, uPen: this.pen(around), uDt: 0, uDrop: [at[0], at[1], shove / n, 0], uShape: [0, 0, 2, 0.01], uAt: at, uMove: [0, 0], uDir: [1, 0] }, around);
+      }
     }
     const pig = PIGMENT.map((p) => (paint.recipe[p] || 0) * kind.load);
     const veh = KIND.map((k) => (k === paint.kind ? 1 : 0));
     const b = this.box(at, wide * 1.5);
     fill(this.make.ADD, this.wet[0], {
+      ...this.lines,
+      uOnly,
       uSize: this.size,
       uBlob: [at[0], at[1], wide, high],
       uPig0: pig.slice(0, 4),
@@ -1231,9 +1560,15 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
   },
 
   /* ---- paint moves ---- */
-  // One step of moving it all, over the whole board or a box of it.
-  move(values, b) {
+  // One step of moving it all, over the whole board or a box of it. swap: the box is all there is to `near`, so there's
+  // no need to put it back where it was.
+  move(values, b, swap = !b) {
+    if (b && !swap) this.rouse(b);
+    const uShare = this.lines.id ? 1 : 0;
     fill(this.make.WHENCE, this.whence, {
+      ...this.lines,
+      uOnly: [0, 0],
+      uPen: this.pen(null),
       uS: this.like.t[0],
       uU: this.flow[0].t[0],
       uSize: this.size,
@@ -1243,74 +1578,114 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
       uFilm: 0.003,
       uGrip: [0, 0, 0, 0],
       uDrop: [0, 0, 0, 0],
+      uShare,
       ...values,
     }, b && this.grow(b, 2));
-    fill(this.make.MOVE, this.wet[1], { ...this.paints(), uW: this.whence.t[0] }, b);
-    if (b) fill(this.make.COPY, this.wet[0], this.paints(this.wet[1]), b);
-    else this.wet.reverse();
+    fill(this.make.MOVE, this.wet[1], { ...this.lines, ...this.paints(), uW: this.whence.t[0], uCell: this.cell, uShare }, b);
+    if (swap) this.wet.reverse();
+    else if (uShare) fill(this.make.SWAP, this.wet[0], { ...this.lines, ...this.paints(this.wet[1]), uW: this.whence.t[0], uBox: b }, b);
+    else fill(this.make.COPY, this.wet[0], this.paints(this.wet[1]), b);
     this.touch(b || undefined);
   },
-  measure() {
+  // Between lines, a push goes a cell at a time: how many times that is, for one this long in centimetres.
+  times: (long) => (Sim.lines.id ? Math.max(1, Math.ceil(long / Sim.cell)) : 1),
+  // Where the edges of a box are, in centimetres, for paint to stop at. The board's own aren't any: it can run off those.
+  pen: (b) => [-1e4, -1e4, 1e4, 1e4].map((off, i) => (!b || b[i] === Sim.all()[i] ? off : b[i] * Sim.cell)),
+  // A box in the flow's cells, which are twice as big, and `by` more of them all round. Nothing, for a board worked out whole.
+  half: (b, by = 0) => (Sim.vast && b ? Sim.grow(b, by * 2).map((v, i) => (i < 2 ? Math.floor(v / 2) : Math.ceil(v / 2))) : null),
+  measure(b = null) {
     const [uV0, uV1] = this.wet[0].t.slice(2);
-    fill(this.make.LIKE, this.like, { uV0, uV1, uD0: this.dry[0].t[0], uSize: this.size, uWarm: this.warm });
+    fill(this.make.LIKE, this.like, { uV0, uV1, uD0: this.dry[0].t[0], uSize: this.size, uWarm: this.warm }, this.half(b, 4));
   },
   // A tool goes from one place to another, both in centimetres on the board. `poke` presses it in where it stands.
   stroke(tool, from, to, dir, poke = 0) {
-    const uMove = sub(to, from);
-    const uAt = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-    this.move({
-      uDt: 0,
-      uAt,
-      uMove,
-      uDir: dir,
-      uShape: tool.shape,
-      uGrip: tool.grip,
-      uFilm: tool.film,
-      uSeed: tool.seed,
-      uPoke: poke,
-    }, this.box(uAt, Math.max(tool.shape[0], tool.shape[1]) * 2.1 + Math.hypot(...uMove)));
+    const all = sub(to, from);
+    const n = this.times(Math.max(...all.map(Math.abs), poke * 0.5));
+    const uMove = all.map((v) => v / n);
+    for (let i = 0; i < n; i++) {
+      const uAt = from.map((v, k) => v + uMove[k] * (i + 0.5));
+      this.move({
+        uDt: 0,
+        uAt,
+        uMove,
+        uDir: dir,
+        uOnly: this.only(tool.only),
+        uShape: tool.shape,
+        uGrip: tool.grip,
+        uFilm: tool.film,
+        uSeed: tool.seed,
+        uPoke: poke / n,
+      }, this.box(uAt, Math.max(tool.shape[0], tool.shape[1]) * 2.1 + Math.hypot(...uMove)));
+    }
+  },
+  // The part of a vast board to work out this time, or nothing for all of a regular one.
+  busy(dt, air) {
+    if (!this.vast) return null;
+    const { warm, tip } = this;
+    for (const [x, y, wide, much] of [warm, air]) if (much) this.rouse(this.box([x, y], wide * 2.6));
+    if (!this.near || tip[0] || tip[1]) this.near = this.all();
+    this.runny -= dt;
+    this.ran += dt;
+    // cells it could have run by now: quickly at first, then slower as it levels out
+    this.creep = this.runny > 0 ? (this.creep || 0) + (3 * dt) / (1 + this.ran) / this.cell : 0;
+    const by = Math.floor(this.creep / 2) * 2;
+    this.creep -= by;
+    this.near = this.grow(this.near, by);
+    this.damp = this.join(this.damp, this.near);
+    return this.near;
   },
   // Gravity, momentum and moving air, for one step of dt seconds.
   run(dt, air) {
     const { DRIVE, LEVEL, SOLVE, FLOW, DRAG } = this.make;
+    const b = this.busy(dt, air);
+    this.measure(b);
     const uS = this.like.t[0];
     const uDx = this.cell * 2;
     const tool = this.tool || { at: [0, 0], speed: [0, 0], dir: [1, 0], shape: [0, 0, 2, 1] };
-    const about = { uS, uSize: this.size, uDt: dt, uDx, uAt: tool.at, uDir: tool.dir, uShape: tool.shape };
-    fill(DRIVE, this.drive, { ...about, uU: this.flow[0].t[0], uTip: this.tip, uAir: air, uMove: tool.speed });
-    fill(LEVEL, this.level[0], { ...about, uA: this.drive.t[0] });
+    const uOnly = this.only(tool.only);
+    const about = { ...this.lines, uOnly, uS, uSize: this.size, uDt: dt, uDx, uAt: tool.at, uDir: tool.dir, uShape: tool.shape };
+    fill(DRIVE, this.drive, { ...about, uU: this.flow[0].t[0], uTip: this.tip, uAir: air, uMove: tool.speed }, this.half(b, 3));
+    // both, as what's just outside the box has to be there in whichever of them is being read
+    for (const level of b ? this.level : [this.level[0]]) fill(LEVEL, level, { ...about, uA: this.drive.t[0] }, this.half(b, 2));
     for (let i = 0; i < 12; i++) {
-      fill(SOLVE, this.level[1], { uB: this.level[0].t[0] });
+      fill(SOLVE, this.level[1], { uB: this.level[0].t[0] }, this.half(b));
       this.level.reverse();
     }
-    fill(FLOW, this.flow[0], { uA: this.drive.t[0], uB: this.level[0].t[0], uDx });
+    fill(FLOW, this.flow[0], { uA: this.drive.t[0], uB: this.level[0].t[0], uDx }, this.half(b));
     for (let i = 0; i < 2; i++) {
-      fill(DRAG, this.flow[1], { ...about, uU: this.flow[0].t[0] });
+      fill(DRAG, this.flow[1], { ...about, uU: this.flow[0].t[0] }, this.half(b));
       this.flow.reverse();
     }
-    this.move({ uDt: dt, uAt: tool.at, uMove: [0, 0], uDir: tool.dir, uShape: tool.shape }, null);
+    const moves = { uDt: dt, uAt: tool.at, uMove: [0, 0], uDir: tool.dir, uShape: tool.shape, uOnly };
+    this.move({ ...moves, uPen: this.pen(b) }, b, true);
     for (let i = 0; i < 2; i++) {
-      fill(this.make.SLUMP, this.wet[1], { ...this.paints(), uD0: this.dry[0].t[0], uCell: this.cell });
+      fill(this.make.SLUMP, this.wet[1], { ...this.lines, ...this.paints(), uD0: this.dry[0].t[0], uCell: this.cell, uBox: b || this.all() }, b);
       this.wet.reverse();
     }
   },
   react(dt) {
     const { BAKE, CHEM } = this.make;
-    const values = { ...this.paints(), uSize: this.size, uDt: dt, uWarm: this.warm };
+    const b = this.vast ? (this.damp ??= this.all()) : null;
+    const values = { ...this.paints(), uSize: this.size, uDt: dt, uWarm: this.warm, uBox: b || this.all() };
     const [uD0, uD1] = this.dry[0].t;
-    fill(BAKE, this.dry[1], { ...values, ...this.light, uD0, uD1, uToDry: [0, 1, 2].flatMap((c) => RGB_TO_DRY.map((r) => r[c])) });
+    fill(BAKE, this.dry[1], { ...values, ...this.light, uD0, uD1, uToDry: [0, 1, 2].flatMap((c) => RGB_TO_DRY.map((r) => r[c])) }, b);
     this.dry.reverse();
-    fill(CHEM, this.wet[1], values);
-    this.wet.reverse();
-    this.touch();
+    fill(CHEM, this.wet[1], values, b);
+    if (b) this.copy(this.wet[1], this.wet[0], this.make.COPY, b);
+    else this.wet.reverse();
+    this.touch(b || undefined);
   },
   step(dt, air = [0, 0, 0, 0]) {
     const pushed = this.tip[0] || this.tip[1] || air[3] || this.warm[3];
     if (pushed && this.drying + this.alive > 0) this.alive = Math.max(this.alive, 2);
     if (this.alive > 0) {
-      this.measure();
       this.run(dt, air);
       this.alive -= dt;
+      if (this.alive <= 0 && this.near) {
+        this.copy(this.wet[0], this.wet[1], this.make.COPY, this.near);
+        for (const l of this.flow) l.clear();
+        this.near = null;
+      }
     }
     if (this.warm[3]) this.drying = Math.max(this.drying, 1);
     this.since += dt;
@@ -1319,18 +1694,39 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
       this.react(Math.min(this.since, 0.2));
       this.drying -= this.since;
       this.since = 0;
+      if (this.drying <= 0 && this.damp) {
+        this.copy(this.dry[0], this.dry[1], this.make.COPY, this.damp);
+        this.damp = this.near;
+      }
     } else if (this.drying <= 0) this.since = 0;
   },
 
   /* ---- what it looks like ---- */
-  // Works out the colour and relief of whatever changed. Says whether anything had.
-  paint(key) {
-    if (!this.dirty) return false;
-    const [uD0, uD1] = this.dry[0].t;
-    fill(this.make.COLOUR, this.look, { ...this.paints(), ...this.light, uD0, uD1, uSize: this.size }, this.grow(this.dirty, 2));
-    fill(this.make.RELIEF, this.relief, { uC: this.look.t[0], uSize: this.size, uCell: this.cell, uKey: key }, this.grow(this.dirty, Math.ceil(4 / this.cell)));
+  // Works out the colour and relief of whatever changed. seen: the box of it that's on the screen. On a vast board the
+  // rest is `late`: it waits until it's in sight, or nothing's changing, or for a moment.
+  paint(key, seen = null) {
+    const fresh = this.dirty;
     this.dirty = null;
-    return true;
+    this.late = this.join(this.late, fresh);
+    if (!this.late) return;
+    const shadow = Math.ceil(4 / this.cell); // how far off one can fall
+    const some = this.vast && seen;
+    const moved = some && !seen.every((v, i) => v === this.saw?.[i]);
+    if (some) this.saw = seen;
+    this.waited++;
+    const all = !some || (!fresh && !moved) || this.waited > 20;
+    const near = all || moved ? this.late : fresh;
+    const b = all ? near : this.meet(near, this.grow(seen, shadow));
+    const lit = b && this.grow(b, shadow);
+    const show = all ? lit : lit && this.meet(lit, seen);
+    if (all || this.grow(this.late, shadow).every((v, i) => (i < 2 ? v >= seen[i] : v <= seen[i]))) {
+      this.late = null;
+      this.waited = 0;
+    }
+    if (!b) return;
+    const [uD0, uD1] = this.dry[0].t;
+    fill(this.make.COLOUR, this.look, { ...this.paints(), ...this.light, uD0, uD1, uSize: this.size }, this.grow(b, 2));
+    if (show) fill(this.make.RELIEF, this.relief, { uC: this.look.t[0], uSize: this.size, uCell: this.cell, uKey: key }, show);
   },
   // The numbers in a small box around a place, averaged: each texture of a layer in turn.
   read(layer, [x, y], reach = 0) {
@@ -1347,6 +1743,221 @@ void main() { o0 = vec4(uRgb, TOOTH * tooth(vUv * uSize)); o1 = vec4(.8, 0., 0.,
     return all;
   },
 };
+
+/* ------------------------------------------------------------------ *
+ *  PATTERNS
+ *  What can be printed on a board, to colour in: lines, with a shape between them wherever you look. Each is drawn on a
+ *  canvas in centimetres, `w` across and `h` down, with lines about `s` apart, and `r` for its luck: the same seed has
+ *  the same luck, so what's shown small on My paintings is what's printed.
+ * ------------------------------------------------------------------ */
+const TAU = Math.PI * 2;
+const dice = (from) => {
+  let n = from | 0;
+  return () => {
+    n = (n + 0x6d2b79f5) | 0;
+    let t = Math.imul(n ^ (n >>> 15), 1 | n);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+};
+const middle = (shape) => [0, 1].map((i) => shape.reduce((t, p) => t + p[i], 0) / shape.length);
+// The part of a shape (its corners, in order) on the near side of a line through `at`, square to `way`.
+function cut(shape, at, way) {
+  const past = shape.map((p) => dot(sub(p, at), way));
+  return shape.flatMap((p, i) => {
+    const j = (i + 1) % shape.length;
+    const [a, b] = [past[i], past[j]];
+    const here = a <= 0 ? [p] : [];
+    if (a < 0 === b < 0 || a === b) return here;
+    return [...here, p.map((v, k) => lerp(v, shape[j][k], a / (a - b)))];
+  });
+}
+// Places about `s` apart, all over the board and a little past its edges.
+function scatter(w, h, s, r, loose) {
+  const all = [];
+  const up = s * 0.87;
+  for (let j = -1; j * up < h + s; j++) {
+    for (let i = -1; i * s < w + s; i++) all.push([(i + (j & 1) / 2 + (r() - 0.5) * loose) * s, (j + (r() - 0.5) * loose) * up]);
+  }
+  return all;
+}
+const PATTERNS = {
+  plain: { name: 'Plain', draw() {} },
+  pebbles: {
+    name: 'Pebbles',
+    // each is the ground nearer to one place than to any other, with its corners worn off
+    draw(c, w, h, s, r) {
+      const all = scatter(w, h, s, r, 0.95);
+      c.fillRect(0, 0, w, h);
+      for (const p of all) {
+        let shape = [[-2, -2], [2, -2], [2, 2], [-2, 2]].map((q) => q.map((v, i) => p[i] + v * s));
+        for (const q of all) {
+          const way = sub(q, p);
+          if (q !== p && Math.hypot(...way) < s * 3.5) shape = cut(shape, middle([p, q]), way);
+        }
+        if (shape.length < 3) continue;
+        const next = (i) => shape[(i + 1) % shape.length];
+        c.beginPath();
+        c.moveTo(...middle([shape[0], next(0)]));
+        for (let i = 0; i < shape.length; i++) c.quadraticCurveTo(...next(i), ...middle([next(i), next(i + 1)]));
+        c.globalCompositeOperation = 'destination-out';
+        c.fill();
+        c.globalCompositeOperation = 'source-over';
+        c.stroke();
+      }
+    },
+  },
+  waves: {
+    name: 'Waves',
+    // stripes of bricks, all bent by the same few swells
+    draw(c, w, h, s, r) {
+      const turn = r() * TAU;
+      const swell = Array.from({ length: 4 }, () => [r() * TAU, r() * TAU, (0.4 + r() * 0.6) / s, r() * TAU]);
+      const far = Math.hypot(w, h) / 2 + s * 2;
+      const at = (u, v) => {
+        let [x, y] = [u, v];
+        for (const [way, push, often, from] of swell) {
+          const by = Math.sin((u * Math.cos(way) + v * Math.sin(way)) * often + from) * s * 0.55;
+          x += Math.cos(push) * by;
+          y += Math.sin(push) * by;
+        }
+        return [w / 2 + x * Math.cos(turn) - y * Math.sin(turn), h / 2 + x * Math.sin(turn) + y * Math.cos(turn)];
+      };
+      const bent = (a, b) => {
+        const n = Math.ceil(Math.hypot(...sub(b, a)) / (s * 0.08));
+        for (let i = 0; i <= n; i++) c[i ? 'lineTo' : 'moveTo'](...at(...a.map((v, k) => lerp(v, b[k], i / n))));
+      };
+      c.beginPath();
+      for (let v = -far; v < far; ) {
+        const wide = s * (0.55 + r() * 0.6);
+        bent([-far, v], [far, v]);
+        for (let u = -far + r() * s * 2; u < far; u += s * (1 + r() * 2)) bent([u, v], [u + (r() - 0.5) * s * 0.6, v + wide]);
+        v += wide;
+      }
+      c.stroke();
+    },
+  },
+  shards: {
+    name: 'Shards',
+    // cut in two across its longest way, and again, until each is small enough
+    draw(c, w, h, s, r) {
+      const area = (shape) => Math.abs(shape.reduce((t, [x, y], i) => t + x * shape[(i + 1) % shape.length][1] - shape[(i + 1) % shape.length][0] * y, 0)) / 2;
+      const split = (shape) => {
+        if (area(shape) < s * s * (0.8 + r() * 1.3)) {
+          c.beginPath();
+          for (const p of shape) c.lineTo(...p);
+          c.closePath();
+          c.stroke();
+          return;
+        }
+        const long = shape.flatMap((p) => shape.map((q) => sub(q, p))).reduce((a, b) => (Math.hypot(...b) > Math.hypot(...a) ? b : a));
+        const a = Math.atan2(long[1], long[0]) + (r() - 0.5) * 1.3;
+        const way = [Math.cos(a), Math.sin(a)];
+        const at = middle(shape).map((v, i) => v + long[i] * (r() - 0.5) * 0.3);
+        split(cut(shape, at, way));
+        split(cut(shape, at, way.map((v) => -v)));
+      };
+      split([[-s, -s], [w + s, -s], [w + s, h + s], [-s, h + s]]);
+    },
+  },
+  rings: {
+    name: 'Rings',
+    draw(c, w, h, s, r) {
+      const ring = (x, y, wide) => {
+        c.beginPath();
+        c.arc(x, y, wide, 0, TAU);
+        c.stroke();
+      };
+      for (const [x, y] of scatter(w, h, s * 2.1, r, 0.8)) {
+        const wide = s * (0.95 + r() * 0.75);
+        ring(x, y, wide);
+        if (r() < 0.35 && wide > s * 1.1) ring(x, y, wide - s * 0.62);
+      }
+    },
+  },
+  petals: {
+    name: 'Petals',
+    // rounds of them, out from somewhere near the middle, twice as many whenever they'd be too wide
+    draw(c, w, h, s, r) {
+      const [x, y] = [w * lerp(0.35, 0.65, r()), h * lerp(0.35, 0.65, r())];
+      const far = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+      let n = 5 + Math.floor(r() * 4);
+      let d = s * (0.45 + r() * 0.35);
+      let from = r() * TAU;
+      const ring = () => {
+        c.beginPath();
+        c.arc(x, y, d, 0, TAU);
+        c.stroke();
+      };
+      ring();
+      while (d < far) {
+        while ((TAU * d) / n > s * 1.7) n *= 2;
+        const step = TAU / n;
+        const kind = Math.floor(r() * 4);
+        const next = d + s * (kind === 3 ? 0.7 : 1.05) * (0.85 + r() * 0.4);
+        for (let i = 0; i < n; i++) {
+          // so far round this one, and so far out
+          const on = (along, out) => {
+            const [a, b] = [from + (i + along) * step, lerp(d, next, out)];
+            return [x + Math.cos(a) * b, y + Math.sin(a) * b];
+          };
+          c.beginPath();
+          c.moveTo(...on(0, 0));
+          if (kind === 0) {
+            // pointed
+            c.quadraticCurveTo(...on(-0.02, 0.75), ...on(0.5, 1));
+            c.quadraticCurveTo(...on(1.02, 0.75), ...on(1, 0));
+          } else if (kind === 1) c.bezierCurveTo(...on(-0.06, 1.25), ...on(1.06, 1.25), ...on(1, 0)); // round
+          else if (kind === 2) c.quadraticCurveTo(...on(0.1, 0.7), ...on(0.9, 1)); // leaning over
+          else c.lineTo(...on(0, 1)); // square
+          c.stroke();
+        }
+        d = next;
+        from += step / 2;
+        ring();
+      }
+    },
+  },
+  hills: {
+    name: 'Hills',
+    // a map of some, with a line at each height
+    draw(c, w, h, s, r) {
+      const tops = scatter(w, h, s * 1.7, r, 1).map(([x, y]) => [x, y, r() - 0.5, s * (1.2 + r())]);
+      const high = (x, y) => tops.reduce((t, [a, b, up, wide]) => t + up * Math.exp(-((x - a) ** 2 + (y - b) ** 2) / (wide * wide)), 0);
+      const g = s / 12;
+      const [n, m] = [Math.ceil(w / g) + 1, Math.ceil(h / g) + 1];
+      const at = Float32Array.from({ length: n * m }, (_, i) => high((i % n) * g, Math.floor(i / n) * g) * 9 + 50.25);
+      const halves = [[[0, 0], [1, 0], [0, 1]], [[1, 0], [1, 1], [0, 1]]]; // of a square, each a triangle
+      c.beginPath();
+      for (let i = 0; i < n * m; i++) {
+        const [x, y] = [i % n, Math.floor(i / n)];
+        if (x === n - 1 || y === m - 1) continue;
+        for (const half of halves) {
+          const v = half.map(([a, b]) => at[i + b * n + a]);
+          for (let level = Math.ceil(Math.min(...v)); level < Math.max(...v); level++) {
+            // where it crosses the triangle's sides
+            const ends = [0, 1, 2].flatMap((k) => {
+              const l = (k + 1) % 3;
+              if (v[k] < level === v[l] < level) return [];
+              return [half[k].map((p, q) => ([x, y][q] + lerp(p, half[l][q], (level - v[k]) / (v[l] - v[k]))) * g)];
+            });
+            if (ends.length < 2) continue;
+            c.moveTo(...ends[0]);
+            c.lineTo(...ends[1]);
+          }
+        }
+      }
+      c.stroke();
+    },
+  },
+};
+// Draws one on a canvas that's in centimetres. On a bigger board the shapes are bigger, and there are more of them too.
+function drawPattern(c, pattern, [w, h], from) {
+  const big = (Math.max(w, h) / 28) ** 0.35;
+  c.lineWidth = 0.3 * big;
+  c.lineCap = c.lineJoin = 'round';
+  PATTERNS[pattern].draw(c, w, h, 3.9 * big, dice(from));
+}
 
 /* ------------------------------------------------------------------ *
  *  THE ROOM
@@ -1422,15 +2033,17 @@ void main() {
     lit *= mix(1., smoothstep(uGlobs[i].w * .3, uGlobs[i].w * 1.8, length(s)), .7);
   }
   vec3 c = shade(uUp, -ray, rgb, .55, 0., lit, open);
-  c *= mix(1., .55, smoothstep(26., 95., length(p.xy - uKey.xy * 14.)));
+  float far = max(1., max(uSize.x, uSize.y) / 28.);
+  c *= mix(1., .55, smoothstep(26. * far, 95. * far, length(p.xy - uKey.xy * 14. * far)));
   o = vec4(screen(c), 1.);
 }`,
-  // The board, raised by the paint on it. aAt.z is 1 around the skirt that makes its sides.
+  // The board, raised by the paint on it. aAt.z is 1 around the skirt that makes its sides. uSpan: the part of it that
+  // the mesh is laid over, which is all of it but on a vast one.
   BOARD_V: `${GLSL}
 in vec3 aAt; out vec2 vUv; out vec3 vAt; out float vSide; out float vTop;
-uniform sampler2D uC; uniform vec2 uSize; uniform mat4 uSee; uniform mat3 uLean; uniform vec3 uMid;
+uniform sampler2D uC; uniform vec2 uSize; uniform mat4 uSee; uniform mat3 uLean; uniform vec3 uMid; uniform vec4 uSpan;
 void main() {
-  vUv = aAt.xy; vSide = aAt.z;
+  vUv = min(uSpan.xy + aAt.xy * uSpan.zw, 1.); vSide = aAt.z;
   // softened, or a cliff in the paint would show the grid it's made on
   vec2 px = 1. / vec2(textureSize(uC, 0));
   vTop = 0.;
@@ -1489,6 +2102,24 @@ void main() {
   }
   o = vec4(screen(rgb), 1.);
 }`,
+  // All of it, small, for the corner of the screen once you've zoomed in. What isn't on the screen is in the dark.
+  MAP: `in vec2 vUv; out vec4 o; ${PAINT_GLSL} ${ROOM_GLSL}
+uniform sampler2D uC, uR, uInk; uniform vec2 uSize; uniform mat4 uSee; uniform mat3 uLean; uniform vec3 uMid; uniform vec4 uFree, uCorner, uPen;
+void main() {
+  vec2 px = fwidth(vUv); vec3 c = vec3(0.);
+  for (int i = 0; i < 16; i++) {
+    vec2 uv = vUv + (vec2(i & 3, i >> 2) * .25 - .375) * px;
+    vec4 r = texture(uR, uv);
+    c += texture(uC, uv).rgb * (.5 + .62 * max(0., dot(normalize(vec3(-r.xy, 1.)), uKey)) * r.w) / 16.;
+  }
+  vec2 at = ((vUv - .5) * uSize - uCorner.xy) / uCorner.zw;
+  c = mix(c, uPen.rgb, texture(uInk, at).r * float(at == clamp(at, 0., 1.)));
+  vec4 p = uSee * vec4(uLean * vec3((vUv - .5) * uSize, 0.) + uMid, 1.);
+  vec2 q = p.xy / max(p.w, 1e-3), e = min(q - uFree.xy, uFree.zw - q);
+  float edge = p.w > 0. ? min(e.x, e.y) : -1., soft = max(fwidth(edge), 1e-4);
+  c = screen(c * mix(.3, 1., smoothstep(-soft, soft, edge)));
+  o = vec4(mix(c, vec3(1.), 1. - smoothstep(soft, soft * 2., abs(edge))), 1.);
+}`,
   // A glob on its way down.
   GLOB_V: `${GLSL}
 in vec2 aAt; out vec3 vAt; out vec3 vN; ${PAINT_GLSL}
@@ -1544,9 +2175,10 @@ function writeLines(c, lines) {
   }
 }
 
-// to: where it's gliding to by itself, and back: where it was before that.
-const Eye = { az: 0, el: 1.05, zoom: 1, fov: 0.5, dist: 60, off: [0, 0], see: null, at: [0, 0, 0], to: null, back: null };
-const HOME = { az: 0, el: 1.05, zoom: 1 };
+// over: which part of the board it's above, in centimetres from the middle, along its sides. to: where it's gliding to by
+// itself, and back: where it was before that.
+const Eye = { az: 0, el: 1.05, zoom: 1, over: [0, 0], fov: 0.5, dist: 60, off: [0, 0], see: null, at: [0, 0, 0], to: null, back: null };
+const HOME = { az: 0, el: 1.05, zoom: 1, over: [0, 0] };
 const Show = {
   scale: 1,
   stale: true, // whether what's on screen is out of date
@@ -1555,6 +2187,7 @@ const Show = {
   globs: [], // [x, y, z, radius] of what's in the air, for its shadow
   ring: [0, 0, 0, 0],
   dark: 0,
+  map: null, // where the map goes on the screen, as a share of it from the bottom left, and what the tray leaves of that
 
   init(canvas) {
     gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -1571,6 +2204,7 @@ const Show = {
     this.table = new Program(VIEW.TABLE);
     this.board = new Program(VIEW.BOARD, VIEW.BOARD_V);
     this.glob = new Program(VIEW.GLOB, VIEW.GLOB_V);
+    this.small = new Program(VIEW.MAP);
     this.ball = this.mesh(this.glob, 2, 48, 32, false);
     this.ink = gl.createTexture();
     this.sign(null);
@@ -1627,7 +2261,8 @@ const Show = {
     gl.bindVertexArray(null);
     return { vao, buffers, count: tri.length };
   },
-  // The board as it now is, with a point of the mesh for each of its cells.
+  // The board as it now is, with a point of the mesh for each of its cells. A vast one has only as many as a regular one
+  // would: enough for what's in sight, and it's laid over that (see span).
   lay() {
     const cells = `${Sim.W} ${Sim.H}`;
     this.stale = true;
@@ -1636,7 +2271,26 @@ const Show = {
       gl.deleteVertexArray(this.sheet.vao);
       for (const b of this.sheet.buffers) gl.deleteBuffer(b);
     }
-    this.sheet = { ...this.mesh(this.board, 3, Sim.W, Sim.H, true), cells };
+    const k = Sim.vast ? Math.min(1, Math.sqrt((REGULAR[0] * REGULAR[1] * Sim.fine ** 2) / (Sim.W * Sim.H))) : 1;
+    const [w, h] = [Sim.W, Sim.H].map((n) => (k < 1 ? Math.ceil(n * k) + 2 : n));
+    this.sheet = { ...this.mesh(this.board, 3, w, h, true), cells, w, h };
+  },
+  // The box of the board's cells that's in sight, with a little to spare. Paint can stand up into view from out of it.
+  sight() {
+    const places = [0, 1].flatMap((x) => [0, 1].flatMap((y) => [0, 2.5].map((up) => this.onBoard(x, y, up))));
+    const least = [0, 1].map((i) => Math.min(...places.map((p) => p[i])) - 1);
+    const most = [0, 1].map((i) => Math.max(...places.map((p) => p[i])) + 1);
+    const cells = (v, n) => clamp(Math.round(v / Sim.cell), 0, n);
+    return [cells(least[0], Sim.W), cells(least[1], Sim.H), cells(most[0], Sim.W), cells(most[1], Sim.H)];
+  },
+  // Where the mesh goes, as shares of the board: from where, and how much. It's laid by whole cells, always the same
+  // ones, or the paint would shimmer as you went over it.
+  span(seen) {
+    const { w, h } = this.sheet;
+    if (!seen || seen.every((v, i) => v === Sim.all()[i])) return [0, 0, 1, 1];
+    const by = Math.max(1, Math.ceil(Math.max((seen[2] - seen[0]) / (w - 1), (seen[3] - seen[1]) / (h - 1))));
+    const [x, y] = [0, 1].map((i) => Math.floor(seen[i] / by) * by);
+    return [x / Sim.W, y / Sim.H, (w * by) / Sim.W, (h * by) / Sim.H];
   },
   resize(w, h, ratio) {
     const most = this.soft ? 0.5 : Math.min(ratio, 2) * this.scale;
@@ -1681,7 +2335,7 @@ const Show = {
       const [xs, ys] = [0, 1].map((i) => px.map((p) => p[i]));
       return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     };
-    let [lo, hi] = [30, 400];
+    let [lo, hi] = [30, Sim.vast ? 1200 : 400];
     for (let i = 0; i < 18; i++) {
       const mid = (lo + hi) / 2;
       const [x0, x1, y0, y1] = spread(mid);
@@ -1691,8 +2345,9 @@ const Show = {
     Eye.dist = hi / zoom;
     const [x0, x1, y0, y1] = spread(hi);
     const off = [free[0] + free[2] - 1 - ((x0 + x1) / 2) * zoom ** 0.5, 1 - free[1] - free[3] - ((y0 + y1) / 2) * zoom ** 0.5];
-    const { mid: lifted } = this.lean();
-    const at = back.map((v, i) => v * Eye.dist + lifted[i] * 0.8); // it follows the board up as it's tipped
+    const { mid: lifted, axes } = this.lean();
+    // it follows the board up as it's tipped, and along it
+    const at = back.map((v, i) => v * Eye.dist + lifted[i] * 0.8 + axes[0][i] * Eye.over[0] + axes[1][i] * Eye.over[1]);
     const [n, m] = [Eye.dist * 0.2, Eye.dist * 3 + 100];
     const project = new Float32Array([k / aspect, 0, 0, 0, 0, k, 0, 0, -off[0], -off[1], (m + n) / (n - m), -1, 0, 0, (2 * m * n) / (n - m), 0]);
     const place = new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, at), -dot(u, at), dot(f, at), 1]);
@@ -1788,7 +2443,8 @@ const Show = {
     const { axes, mid } = this.lean();
     const lit = this.lit();
     const into = (v, by = lit) => by.map((n) => dot(n, v)); // the room as the leaning board sees it
-    Sim.paint(into(KEY));
+    const seen = Sim.vast ? this.sight() : null;
+    Sim.paint(into(KEY), seen);
     this.stale = false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, on.fbo || null);
     gl.viewport(0, 0, on.width, on.height);
@@ -1803,7 +2459,9 @@ const Show = {
     this.table.use({ ...world, uRay0, uRayX, uRayY, uMid: mid, uLean: axes.flat(), uSize: Sim.size, uGlobs });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST);
+    const uCorner = [Sim.size[0] / 2 - (CORNER[0] + INSET) / 100, INSET / 100 - Sim.size[1] / 2, CORNER[0] / 100, CORNER[1] / 100];
     this.board.use({
+      uSpan: this.span(seen),
       uC: Sim.look.t[0],
       uL: Sim.look.t[1],
       uR: Sim.relief.t[0],
@@ -1821,7 +2479,7 @@ const Show = {
       uRing: [this.ring[0] - Sim.size[0] / 2, this.ring[1] - Sim.size[1] / 2, this.ring[2], this.ring[3]],
       uInk: this.ink,
       uPen: this.pen,
-      uCorner: [Sim.size[0] / 2 - (CORNER[0] + INSET) / 100, INSET / 100 - Sim.size[1] / 2, CORNER[0] / 100, CORNER[1] / 100],
+      uCorner,
     });
     gl.bindVertexArray(this.sheet.vao);
     gl.drawElements(gl.TRIANGLES, this.sheet.count, gl.UNSIGNED_INT, 0);
@@ -1833,6 +2491,28 @@ const Show = {
       gl.disable(gl.BLEND);
     }
     gl.bindVertexArray(null);
+    if (!this.map || on !== view) return;
+    const { at, free: uFree } = this.map;
+    gl.disable(gl.DEPTH_TEST);
+    gl.viewport(...at.map((v, i) => Math.round(v * (i % 2 ? view.height : view.width))));
+    this.small.use({
+      uC: Sim.look.t[0],
+      uR: Sim.relief.t[0],
+      uInk: this.ink,
+      uPen: this.pen,
+      uCorner,
+      uSize: Sim.size,
+      uSee: Eye.see,
+      uLean: axes.flat(),
+      uMid: mid,
+      uKey: into(KEY),
+      uFree,
+    });
+    // the viewport doesn't hold in a triangle that's bigger than it, which is what fills it
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(...at.map((v, i) => Math.round(v * (i % 2 ? view.height : view.width))));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
   },
 };
 
@@ -1978,16 +2658,17 @@ const Screen = machine(
   },
 );
 // What the fingers, or the mouse, are doing: carrying a glob from a pot, working the paint with a tool, tipping the
-// board, looking round, or pinching to zoom.
+// board, looking round, moving along the board, or pinching to zoom.
 const Hand = machine(
   'hand',
   {
-    idle: ['holding', 'working', 'tipping', 'looking'],
+    idle: ['holding', 'working', 'tipping', 'looking', 'panning'],
     holding: ['idle'],
     working: ['idle', 'pinching'],
     tipping: ['idle', 'pinching'],
     looking: ['idle', 'pinching'],
-    pinching: ['looking', 'idle'],
+    panning: ['idle', 'pinching'],
+    pinching: ['looking', 'panning', 'idle'],
   },
   'idle',
   {
@@ -2062,17 +2743,23 @@ const SIZES = [
   { name: 'Small', of: 0.75 },
   { name: 'Medium', of: 1.15 },
   { name: 'Large', of: 1.75 },
+  { name: 'Giant', of: 2.7 }, // only for a board that's bigger than a regular one
 ];
+const sizes = () => (Sim.vast ? SIZES : SIZES.slice(0, 3));
+// ink: what a pattern on it is printed in
 const BOARDS = {
-  white: { name: 'White', rgb: [0.86, 0.855, 0.835] },
-  kraft: { name: 'Kraft', rgb: [0.46, 0.31, 0.18] },
-  black: { name: 'Black', rgb: [0.022, 0.022, 0.025] },
+  white: { name: 'White', rgb: [0.86, 0.855, 0.835], ink: PENS.black },
+  kraft: { name: 'Kraft', rgb: [0.46, 0.31, 0.18], ink: PENS.black },
+  black: { name: 'Black', rgb: [0.022, 0.022, 0.025], ink: PENS.gold },
 };
+// How big a board can be, in centimetres, standing on its short side.
+const BIGS = { regular: { name: 'Regular', size: REGULAR }, large: { name: 'Large', size: [33, 42] }, huge: { name: 'Huge', size: [55, 70] } };
 const MOST_MIXES = 7;
 
 /* ---- settings ---- */
 // Everything that's kept for next time, but for the paintings: see PAINTINGS.
-const S = { kind: 'oil', colour: 'red', size: 1, board: 'white', sound: true, tilt: true, mixes: [], signature: null };
+// size is the tool's, and big the board's
+const S = { kind: 'oil', colour: 'red', size: 1, board: 'white', big: 'regular', pattern: 'plain', sound: true, tilt: true, mixes: [], signature: null };
 const STORE = 'wet-paint:settings';
 let held = 'finger'; // the tool that was in hand last time
 function restore() {
@@ -2086,6 +2773,8 @@ function restore() {
   if (KIND.includes(kept.kind)) S.kind = kept.kind;
   if (SIZES[kept.size]) S.size = kept.size;
   if (Object.keys(BOARDS).includes(kept.board)) S.board = kept.board;
+  if (Object.keys(BIGS).includes(kept.big)) S.big = kept.big;
+  if (Object.keys(PATTERNS).includes(kept.pattern)) S.pattern = kept.pattern;
   S.sound = kept.sound !== false;
   S.tilt = kept.tilt !== false;
   if (isSignature(kept.signature)) S.signature = kept.signature;
@@ -2150,6 +2839,9 @@ function buildControls() {
     swatch.style.cssText = `background: ${css(BOARDS[b].rgb)}; color: ${BOARDS[b].rgb[1] > 0.2 ? '#16213d' : '#fff'}`;
     $('boards').append(swatch);
   }
+  for (const k in BIGS) $('bigs').append(button({ 'data-big': k }, `${BIGS[k].name}<small></small>`));
+  for (const p in PATTERNS) $('prints').append(button({ 'data-print': p }, `<canvas></canvas>${PATTERNS[p].name}`));
+  $('prints').append(button({ id: 'shuffleBtn', 'aria-label': 'Shuffle: new patterns of each kind' }, `<i>${icon('<path d="M4 7.500h3.500l9 9H20M4 16.500h3.500l2-2M14 9.500l2.500-2H20M17.500 4.500l3 3-3 3M17.500 13.500l3 3-3 3"/>')}</i>Shuffle`));
   $('facts').innerHTML = KIND.map((k) => {
     const { thick, holds } = KINDS[k];
     const { says, more, like, dries } = ABOUT[k];
@@ -2208,7 +2900,9 @@ function show() {
   for (const b of $('hands').querySelectorAll('[data-hand]')) setAttr(b, 'aria-pressed', Tool.is(b.dataset.hand));
   setText($('sizeBtn').querySelector('span'), SIZES[S.size].name);
   setAttr($('sizeBtn'), 'aria-label', `Size: ${SIZES[S.size].name}`);
-  setAttr($('sizeBtn').querySelector('.dot'), 'r', [2.2, 4, 6.2][S.size]);
+  setAttr($('sizeBtn').querySelector('.dot'), 'r', [2.2, 4, 6.2, 7.8][S.size]);
+  for (const b of $('bigs').children) setAttr(b, 'aria-pressed', b.dataset.big === S.big);
+  for (const b of $('prints').querySelectorAll('[data-print]')) setAttr(b, 'aria-pressed', b.dataset.print === S.pattern);
   setAttr($('soundBtn'), 'aria-pressed', S.sound);
 }
 function changed() {
@@ -2260,7 +2954,8 @@ function startWork(at) {
   showUndo();
   Hand.go('working');
   const rub = RUBS[Tool.state]?.(SIZES[S.size].of);
-  work = { since: performance.now(), at, path: [], last: at, dir: null, left: 0, pressed: 0, tool: rub && { ...rub, seed: Math.random() * 90 }, paint: paintNow() };
+  const only = Sim.shapeAt(at); // on a pattern, a stroke stays in the shape it starts in
+  work = { since: performance.now(), at, path: [], last: at, dir: null, left: 0, pressed: 0, only, tool: rub && { ...rub, only, seed: Math.random() * 90 }, paint: paintNow() };
   $('hint').classList.add('off');
 }
 function moveWork(at) {
@@ -2286,7 +2981,7 @@ function doWork(dt) {
     return;
   }
   if (!tool && !Tool.is('tube')) return;
-  if (tool) Sim.measure();
+  if (tool) Sim.measure(Sim.vast ? [work.at, ...path].map((p) => Sim.box(p, Math.max(...tool.shape.slice(0, 2)) * 3)).reduce(Sim.join) : null);
   let long = 0;
   let from = work.at;
   for (const p of path) {
@@ -2320,14 +3015,14 @@ function doWork(dt) {
   if (tool) {
     if (!long && work.pressed < 8) Sim.stroke(tool, work.at, work.at, work.dir || [1, 0], 0.035 * s); // a finger pressed in
     work.pressed++;
-    Sim.tool = { at: work.at, speed: v, dir: work.dir || [1, 0], shape: tool.shape };
+    Sim.tool = { at: work.at, speed: v, dir: work.dir || [1, 0], shape: tool.shape, only: tool.only };
     Sim.alive = Math.max(Sim.alive, 2.5);
   } else if (!long) squeeze(work.at, wide, dt * 3.2);
 }
 function squeeze(at, wide, much) {
   const runny = KINDS[work.paint.kind].pushes > 0.5;
   const high = wide * (runny ? 0.5 : 1.15) * much;
-  Sim.add(at, wide, high, work.paint, { shove: runny ? (wide * wide * 0.25 * high) / 0.3 : 0 });
+  Sim.add(at, wide, high, work.paint, { shove: runny ? (wide * wide * 0.25 * high) / 0.3 : 0, shape: work.only });
 }
 function pickUp(at) {
   const [p0, p1] = Sim.read(Sim.wet[0], at, 0.3);
@@ -2366,8 +3061,19 @@ function newGlob(pot, at, state = 'falling') {
     from: at,
     state: machine('glob', { held: ['falling', 'gone'], falling: ['landing'], landing: ['gone'], gone: [] }, state, { el: null }),
   };
+  if (state === 'falling') fitIn(g);
   globs.push(g);
   return g;
+}
+// On a pattern, a glob goes in one of the shapes, clear of its lines, and is no more than there's room for in it.
+function fitIn(g) {
+  g.shape = Sim.shapeAt(g.at);
+  const shape = Sim.lines.shapes[g.shape];
+  if (!shape) return;
+  const size = Math.min(g.size, Math.cbrt((shape.area * (KINDS[g.paint.kind].pushes > 0.5 ? 0.2 : 0.35)) / 4.19));
+  g.at = Sim.inward(g.at, size * 1.5);
+  g.r = g.size = size;
+  g.room = (shape.area * 0.25) / Math.PI;
 }
 function moveGlobs(dt) {
   for (const g of globs) {
@@ -2395,7 +3101,8 @@ function moveGlobs(dt) {
       Sim.add(g.at, wide, volume / ((Math.PI / 1.75) * wide * wide), g.paint, {
         lumpy: runny ? 0 : 1,
         seed: g.seed,
-        shove: runny ? (pushes * volume) / Math.PI / (g.paint.kind === 'water' ? 0.1 : 0.34) : 0,
+        shove: runny ? Math.min((pushes * volume) / Math.PI / (g.paint.kind === 'water' ? 0.1 : 0.34), g.room ?? 1e3) : 0,
+        shape: g.shape,
       });
       g.r = g.size * Math.cbrt(Math.max(0.001, 1 - g.done));
       g.up = g.r * 0.5;
@@ -2414,15 +3121,42 @@ function drop(pot, at) {
   dropped.unshift(at);
   dropped.length = Math.min(dropped.length, 9);
 }
+// Somewhere in sight, away from those. On a pattern, it's the middle of a shape with nothing in it yet, if there is one.
 function freeSpot() {
   const [w, h] = Sim.size;
-  const tries = Array.from({ length: 24 }, () => [w * lerp(0.2, 0.8, Math.random()), h * lerp(0.2, 0.8, Math.random())]);
+  const close = Eye.zoom > CLOSE;
+  if (Sim.lines.id) {
+    const seen = close ? Show.sight() : Sim.all();
+    const inSight = ([x, y]) => {
+      const [i, j] = [x / Sim.cell, y / Sim.cell];
+      if (i < seen[0] || j < seen[1] || i > seen[2] || j > seen[3]) return false;
+      const [a, b] = Show.onScreen([x, y]);
+      return a > free[0] && b > free[1] && a < free[2] && b < free[3];
+    };
+    // the bigger ones more often
+    const some = Sim.lines.shapes
+      .filter((shape) => shape && (!close || inSight(shape.at)))
+      .map((shape) => [Math.random() ** (1 / shape.area), shape.at])
+      .sort((a, b) => b[0] - a[0])
+      .map(([, at]) => at);
+    const empty = some.slice(0, 16).find((at) => {
+      const [[, , , dry], [a, b]] = [Sim.read(Sim.dry[0], at)[0], Sim.read(Sim.wet[0], at).slice(2)];
+      return dry < 0.02 && a[0] + a[1] + a[2] + a[3] + b[0] < 0.002;
+    });
+    if (empty || some.length) return empty || some[0];
+  }
+  const spot = () => [0, 1].map(() => lerp(0.2, 0.8, Math.random()));
+  const inView = ([x, y]) => onBoard(lerp(free[0], free[2], x) * innerWidth, lerp(free[1], free[3], y) * innerHeight);
+  let tries = Array.from({ length: 24 }, close ? () => inView(spot()) : () => spot().map((v, i) => v * [w, h][i]));
+  if (close) tries = tries.filter((p) => within(p, -0.5));
+  if (!tries.length) tries = [inside(inView([0.5, 0.5]))];
   const room = (p) => Math.min(99, ...dropped.map((d, i) => Math.hypot(d[0] - p[0], d[1] - p[1]) + i * 0.6));
   return tries.reduce((a, b) => (room(b) > room(a) ? b : a));
 }
 
 /* ---- the camera ---- */
 const free = [0, 0, 1, 1]; // the part of the screen the tray leaves, left, top, right and bottom
+const CLOSE = 1.05; // zoomed in more than this, there's board out of sight
 let trayTop = -1;
 function place(dt) {
   const [W, H] = [innerWidth, innerHeight];
@@ -2450,6 +3184,16 @@ function place(dt) {
   }
   Show.resize(W, H, devicePixelRatio || 1);
   Show.aim(free, W / H);
+  const close = Eye.zoom > CLOSE;
+  if ($('map').hidden === close) $('map').hidden = !close;
+  Show.map = null;
+  if (!close) return;
+  const map = $('map').getBoundingClientRect();
+  const { clientLeft: edge, clientWidth: w, clientHeight: h } = $('map');
+  Show.map = {
+    at: [(map.left + edge) / W, 1 - (map.top + edge + h) / H, w / W, h / H],
+    free: [free[0] * 2 - 1, 1 - free[3] * 2, free[2] * 2 - 1, 1],
+  };
 }
 // Glides to right above the board, and back to wherever it was, unless you've looked round for yourself since.
 function goAbove(on) {
@@ -2464,7 +3208,36 @@ function look(az, el) {
   Eye.az = clamp(Eye.az + az, -1.2, 1.2);
   Eye.el = clamp(Eye.el + el, 0.32, 1.52);
 }
-const zoom = (by) => (Eye.zoom = clamp(Eye.zoom * by, 0.7, 4));
+// Goes along the board by so many centimetres. The closer in, the nearer to its edges you can get.
+function pan(by) {
+  const most = Sim.size.map((s) => (s / 2) * clamp(1.15 * (1 - 1 / Eye.zoom), 0, 1));
+  Eye.over = Eye.over.map((v, i) => clamp(v + by[i], -most[i], most[i]));
+}
+// Zooms, keeping whatever's at one point of the screen under it, or taking it to another. Both are in pixels.
+function zoomAt(by, from, to = from) {
+  const aim = () => Show.aim(free, innerWidth / innerHeight); // each time, as two fingers move twice a frame
+  aim();
+  const at = onBoard(...from);
+  Eye.zoom = clamp(Eye.zoom * by, 0.7, (4 * Math.max(...Sim.size)) / 28);
+  aim();
+  pan(within(at, Math.max(...Sim.size)) ? sub(at, onBoard(...to)) : [0, 0]);
+  aim();
+}
+// The same from the keyboard: where its finger is, or the middle.
+function zoom(by) {
+  const at = cursor ? Show.onScreen(cursor) : [(free[0] + free[2]) / 2, (free[1] + free[3]) / 2];
+  zoomAt(by, [at[0] * innerWidth, at[1] * innerHeight]);
+}
+// Keeps the keyboard's finger in sight, by going along with it.
+function follow(dt) {
+  if (Eye.zoom <= CLOSE) return;
+  const at = Show.onScreen(cursor);
+  const in_ = (i) => (free[i + 2] - free[i]) * 0.2;
+  const to = at.map((v, i) => clamp(v, free[i] + in_(i), free[i + 2] - in_(i)));
+  if (at.every((v, i) => v === to[i])) return;
+  const go = still.matches ? 1 : 1 - Math.exp(-dt * 10);
+  pan(sub(cursor, onBoard(to[0] * innerWidth, to[1] * innerHeight, 0)).map((v) => v * go));
+}
 
 /* ---- the phone's own tilt ---- */
 // With Tip in hand, the phone is the board: however it's really held is how the board is, with no finger on it. Flat is
@@ -2585,14 +3358,15 @@ function stayAwake(on) {
 const touching = new Map(); // each pointer that's down on the scene, by id: where it is, in pixels
 let apart = 0; // how far apart two fingers last were
 let cursor = null; // where the keyboard's finger is, or the mouse, on the board
+let mapping = null; // which finger is on the map
 let carried = null; // the glob being carried from a pot: which finger has it, and its picture over the tray
 const onBoard = (x, y, up) => Show.onBoard(x / innerWidth, y / innerHeight, up);
 const within = ([x, y], by) => x > -by && y > -by && x < Sim.size[0] + by && y < Sim.size[1] + by;
 const inside = ([x, y]) => [clamp(x, 0.3, Sim.size[0] - 0.3), clamp(y, 0.3, Sim.size[1] - 0.3)];
 
 function showRing() {
-  const on = Boolean(cursor) && !Tool.is('tip') && !Hand.is('holding', 'looking', 'pinching') && Screen.is('playing');
-  const ring = on ? [...cursor, reach(), 0.055 / Math.max(1, Eye.zoom ** 0.6)] : [0, 0, 0, 0];
+  const on = Boolean(cursor) && !Tool.is('tip') && !Hand.is('holding', 'looking', 'panning', 'pinching') && Screen.is('playing');
+  const ring = on ? [...cursor, reach(), (0.055 * Math.max(...Sim.size)) / 28 / Math.max(1, Eye.zoom ** 0.6)] : [0, 0, 0, 0];
   if (ring.some((v, i) => v !== Show.ring[i])) {
     Show.ring = ring;
     Show.stale = true;
@@ -2608,11 +3382,28 @@ function hover(at) {
 function handsOff() {
   touching.clear();
   pressing.clear();
+  mapping = null;
   if (carried) letGo(false);
   if (!Hand.is('idle')) Hand.go('idle');
 }
 
+// These take every touch themselves. Otherwise an iPhone thinks a press straight after a tap, which is what dabbing at the
+// paint is, is somebody picking out words. There are none there and none can be picked, so it picks the nearest anyway
+// and offers to search the web for them. Styles don't stop that, only this does (bugs.webkit.org/show_bug.cgi?id=240011).
+// It stops taps from being clicks too, and those are what moved the focus.
+function takeTouches(el) {
+  el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  el.addEventListener('touchend', () => el.focus({ preventScroll: true, focusVisible: false }));
+}
+
 function wire() {
+  takeTouches(view);
+  takeTouches($('map'));
+  // Whatever else gets a phone to pick out words, they're let go of again: only a sheet has any that anyone would want.
+  document.addEventListener('selectionchange', () => {
+    const words = getSelection();
+    if (!words.isCollapsed && !document.querySelector('dialog[open]')) words.removeAllRanges();
+  });
   const down = (e) => {
     if (!Screen.is('playing') || carried) return;
     view.setPointerCapture(e.pointerId);
@@ -2627,11 +3418,12 @@ function wire() {
         showUndo();
       }
       apart = gap();
+      between = halfway();
     } else if (touching.size === 1 && Hand.is('idle')) {
       const at = onBoard(e.clientX, e.clientY);
       const about = e.button === 2 || e.button === 1 || e.shiftKey || !within(at, 0.6);
       hover(e.pointerType === 'mouse' && !about ? at : null); // a finger needs no ring to show where it is
-      if (about) Hand.go('looking');
+      if (about) Hand.go(e.button === 1 && Eye.zoom > CLOSE ? 'panning' : 'looking');
       else if (Tool.is('tip')) Hand.go('tipping');
       else startWork(at);
     }
@@ -2640,6 +3432,11 @@ function wire() {
     const [a, b] = [...touching.values()];
     return Math.hypot(a[0] - b[0], a[1] - b[1]);
   };
+  const halfway = () => {
+    const [a, b] = [...touching.values()];
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  };
+  let between = [0, 0]; // where halfway between them last was
   let began = null; // where a tip started
   const move = (e) => {
     const was = touching.get(e.pointerId);
@@ -2663,20 +3460,22 @@ function wire() {
       const turn = [-by[0] * 0.0055, by[1] * 0.0055];
       look(...turn);
       Eye.spin = turn.map((v, i) => lerp(Eye.spin?.[i] || 0, v * 60, 0.4));
-    } else if (Hand.is('pinching')) {
-      const g = gap();
-      zoom(g / apart);
+    } else if (Hand.is('panning') && mapping === null) zoomAt(1, was, now);
+    else if (Hand.is('pinching')) {
+      const [g, mid] = [gap(), halfway()];
+      zoomAt(g / apart, between, mid);
+      if (Eye.zoom <= CLOSE) look(-by[0] * 0.0028, by[1] * 0.0028); // there's nowhere to go along to, so it's round
       apart = g;
-      look(-by[0] * 0.0028, by[1] * 0.0028);
+      between = mid;
     }
   };
   const up = (e) => {
     if (!touching.delete(e.pointerId)) return;
     began = null;
     if (Hand.is('pinching') && touching.size === 1) {
-      Hand.go('looking');
+      Hand.go(Eye.zoom > CLOSE ? 'panning' : 'looking');
       Eye.spin = [0, 0];
-    } else if (touching.size === 0 && Hand.is('working', 'tipping', 'looking', 'pinching')) Hand.go('idle');
+    } else if (touching.size === 0 && mapping === null && Hand.is('working', 'tipping', 'looking', 'panning', 'pinching')) Hand.go('idle');
   };
   view.addEventListener('pointerdown', down);
   view.addEventListener('pointermove', move);
@@ -2690,8 +3489,34 @@ function wire() {
   view.addEventListener('wheel', (e) => {
     e.preventDefault();
     if (!Screen.is('playing')) return;
-    zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+    zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), [e.clientX, e.clientY]);
+    if (Hand.is('idle')) hover(onBoard(e.clientX, e.clientY));
   }, { passive: false });
+
+  /* the map: press it, or drag along it, and that's the part of the board you're over */
+  const map = $('map');
+  const goTo = (e) => {
+    const { left, top, width, height } = map.getBoundingClientRect();
+    const at = [((e.clientX - left) / width - 0.5) * Sim.size[0], (0.5 - (e.clientY - top) / height) * Sim.size[1]];
+    pan(sub(at, Eye.over));
+  };
+  map.addEventListener('pointerdown', (e) => {
+    if (!Screen.is('playing') || !Hand.is('idle')) return;
+    map.setPointerCapture(e.pointerId);
+    mapping = e.pointerId;
+    Hand.go('panning');
+    goTo(e);
+  });
+  map.addEventListener('pointermove', (e) => {
+    if (mapping === e.pointerId) goTo(e);
+  });
+  for (const type of ['pointerup', 'pointercancel']) {
+    map.addEventListener(type, (e) => {
+      if (mapping !== e.pointerId) return;
+      mapping = null;
+      if (Hand.is('panning')) Hand.go('idle');
+    });
+  }
 
   /* the pots: press one, and a glob drops where there's room. Drag it, and you carry the glob to where you want it. */
   const box = $('pots');
@@ -2749,7 +3574,7 @@ function wire() {
     };
   }
   $('sizeBtn').onclick = () => {
-    S.size = (S.size + 1) % SIZES.length;
+    S.size = (S.size + 1) % sizes().length;
     changed();
   };
   $('soundBtn').onclick = () => {
@@ -2761,7 +3586,7 @@ function wire() {
     changed();
     Sound.follow();
   };
-  for (const type of ['pointerup', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
+  for (const type of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
   $('undoBtn').onclick = undo;
   $('rackBtn').onclick = showRack;
   $('rackShut').onclick = () => Rack.go('closed');
@@ -2833,6 +3658,7 @@ function letGo(meant) {
   if (meant && ok) {
     glob.at = inside(glob.at);
     drop(pot, glob.at);
+    fitIn(glob);
     if (still.matches) glob.up = glob.r * 0.5;
     glob.state.go('falling');
   } else {
@@ -2895,6 +3721,7 @@ function moveKeys(dt) {
   if (!cursor || !(way[0] || way[1])) return;
   const go = unit(way).map((v) => v * dt * 13);
   hover(inside([cursor[0] + go[0], cursor[1] + go[1]]));
+  follow(dt);
   if (Hand.is('working')) moveWork(cursor);
 }
 
@@ -2918,7 +3745,10 @@ function lookDown([w, h], take) {
   return taken;
 }
 // The board from above, on its own, as big as it's worth having.
-const wholeBoard = (take) => lookDown(Sim.size.map((s) => Math.round(((Show.soft ? 500 : 1600) * s) / Math.max(...Sim.size))), take);
+const wholeBoard = (take) => {
+  const long = Math.max(...Sim.size);
+  return lookDown(Sim.size.map((s) => Math.round(((Show.soft ? 500 : 1600) * Math.sqrt(long / 28) * s) / long)), take);
+};
 // It's a JPEG, since it's like a photo, with soft shading and grain all over: a PNG is eight times the size and looks
 // the same.
 function savePicture() {
@@ -3098,8 +3928,8 @@ async function unpack(file) {
 }
 // Looks straight down at the board, on its own, for as long as `draw` takes.
 function fromAbove(aspect, draw) {
-  const was = [{ az: Eye.az, el: Eye.el, zoom: Eye.zoom }, Show.ring, Show.tip, Show.sway];
-  Object.assign(Eye, { az: 0, el: 1.56, zoom: 1 });
+  const was = [{ az: Eye.az, el: Eye.el, zoom: Eye.zoom, over: Eye.over }, Show.ring, Show.tip, Show.sway];
+  Object.assign(Eye, { az: 0, el: 1.56, zoom: 1, over: [0, 0] });
   Show.ring = [0, 0, 0, 0];
   Show.tip = Show.sway = [0, 0];
   const leant = [...was[2], ...was[3]].some(Boolean);
@@ -3308,7 +4138,7 @@ const Keep = {
   edit() {
     this.started = true;
     this.edits++;
-    if (!Kept.is('failed')) this.wait = 1.2;
+    if (!Kept.is('failed')) this.wait = Sim.vast ? 2.5 : 1.2; // there's more to put away
     this.gap = 10;
     mine.changed = Date.now();
     this.stir();
@@ -3383,7 +4213,11 @@ const Keep = {
 };
 
 /* ---- putting another on the table ---- */
-const boardFor = () => ($('tray').getBoundingClientRect().left > innerHeight ? [28, 22] : [22, 28]); // on its side, if there's room
+// The board to start, or one of another size: on its side, if there's room.
+function boardFor(big = S.big) {
+  const { size } = BIGS[big];
+  return $('tray').getBoundingClientRect().left > innerHeight ? [...size].reverse() : size;
+}
 function clearTable(size) {
   handsOff();
   globs.length = dropped.length = 0;
@@ -3393,6 +4227,12 @@ function clearTable(size) {
     throw new Refused('');
   }
   Show.lay();
+  if (Eye.zoom > 1) Object.assign(Eye, { zoom: 1, over: [0, 0] });
+  $('map').style.aspectRatio = size.join(' / ');
+  if (S.size < sizes().length) return;
+  S.size = sizes().length - 1;
+  show();
+  save();
 }
 function putUp({ thumb, ...about }, { it, textures }, started = true) {
   clearTable(it.size);
@@ -3408,32 +4248,67 @@ function putUpLinked({ id, painting }) {
   putUp({ ...fresh(), ...markOf(painting.it), theirs: Boolean(painting.it.signature) }, painting, false);
   handy = { id, of: asItIs() };
 }
-function putUpFresh() {
+function putUpFresh(pattern = 'plain') {
   clearTable(boardFor());
-  Sim.fresh(BOARDS[S.board].rgb);
+  prime(pattern);
   Sim.forget();
   onTable(fresh());
   Keep.begin(false);
   showUndo();
 }
-// A fresh board, once the one that's there is kept. Where it can't be, undo still brings it back.
+// Paints over the board, and prints a pattern on it.
+function prime(pattern) {
+  const { rgb, ink } = BOARDS[S.board];
+  Sim.fresh(rgb, pattern === 'plain' ? null : printOf(pattern), ink);
+}
+// How much ink there is at each cell of the board, 0 to 255, for a pattern as it's shown on My paintings.
+function printOf(pattern) {
+  const { W, H, cell, size } = Sim;
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true });
+  c.setTransform(1 / cell, 0, 0, -1 / cell, 0, H); // the first row is the bottom one
+  drawPattern(c, pattern, size, seed);
+  const { data } = c.getImageData(0, 0, W, H);
+  const print = new Uint8Array(W * H);
+  let on = 0;
+  for (let i = 0; i < print.length; i++) {
+    print[i] = data[i * 4 + 3];
+    if (print[i] > 127) on++;
+  }
+  // some browsers make up what's on a canvas, to stop pages telling people apart by it
+  return on < print.length * 0.6 ? print : null;
+}
+// A fresh board, once the one that's there is kept. Where it can't be, undo still brings it back, unless the new one's
+// another size: then it asks for one more press.
+let sure = ''; // what was asked for when it said so
 async function startNew(which) {
   const had = Keep.started && !Keep.empty();
   const safe = await Keep.settle();
+  const size = boardFor();
+  const same = size.every((v, i) => v === Sim.size[i]);
+  const asked = `${which} ${size} ${mine.changed}`;
+  if (!safe && !same && sure !== asked) {
+    sure = asked;
+    return 'The painting that’s out can’t be kept, and it’ll be gone for good. Press again to start anyway.';
+  }
   S.board = which;
   remember(null);
-  if (safe) {
-    putUpFresh();
-    hint(had ? 'A fresh board. The last one’s in My paintings.' : 'A fresh board.');
-  } else {
+  if (safe || !same) putUpFresh(S.pattern);
+  else {
     Sim.keep(markOf(mine));
     globs.length = dropped.length = 0;
-    Sim.fresh(BOARDS[which].rgb);
+    prime(S.pattern);
     onTable(fresh());
     Keep.begin(false);
     showUndo();
-    hint('A fresh board. Undo brings the last one back.');
   }
+  const fingers = matchMedia('(pointer: coarse)').matches;
+  const says = [
+    safe || !same ? 'A fresh board.' : 'A fresh board. Undo brings the last one back.',
+    safe && had && 'The last one’s in My paintings.',
+    Sim.lines.id && 'Paint stays inside the lines.',
+    Sim.vast && (fingers ? 'Pinch to zoom in, and drag with two fingers to get around.' : 'Scroll to zoom in, and drag the little map to get around.'),
+  ].filter(Boolean);
+  hint(says.join(' '), says.length > 2 ? 6500 : 3500);
   changed();
 }
 async function openOne(id) {
@@ -3601,6 +4476,7 @@ function movePen(way, dt) {
 function wirePlate() {
   const pad = $('pad');
   [pad.width, pad.height] = CORNER;
+  takeTouches(pad);
   $('plateBtn').onclick = showPlate;
   $('plateShut').onclick = () => Plate.go('closed');
   // A press outside the sheet shuts it, unless it began inside: a line can run over the edge.
@@ -3789,8 +4665,28 @@ async function refresh() {
     tell('Your paintings can’t be read just now. Close this and try again.');
   }
 }
+// The patterns as they'd be printed, each time from another seed.
+let seed = 1;
+function shuffle() {
+  seed = Math.floor(Math.random() * 2 ** 32);
+  drawPrints();
+}
+function drawPrints() {
+  const size = boardFor();
+  for (const b of $('bigs').children) setText(b.lastChild, `${boardFor(b.dataset.big).join(' × ')} cm`);
+  const k = 150 / Math.max(...size);
+  for (const b of $('prints').querySelectorAll('[data-print]')) {
+    const page = b.firstChild;
+    [page.width, page.height] = size.map((v) => Math.round(v * k));
+    const c = page.getContext('2d');
+    c.setTransform(k, 0, 0, k, 0, 0);
+    drawPattern(c, b.dataset.print, size, seed);
+  }
+}
 function showRack() {
   if (!Rack.is('closed') || !Screen.is('playing') || !Hand.is('idle')) return;
+  sure = '';
+  shuffle();
   $('rack').showModal();
   Rack.go('loading');
   if (Kept.is('off')) {
@@ -3831,7 +4727,15 @@ function pressRack(e) {
   const id = pressed?.closest('li')?.dataset.id;
   if (Rack.is('asking') && !(id === doomed && pressed.dataset.do === 'delete')) Rack.go('ready');
   if (!pressed || Rack.is('busy', 'closed')) return;
-  if (pressed.dataset.board) act(() => startNew(pressed.dataset.board));
+  const { big, print } = pressed.dataset;
+  if (big || print) {
+    S.big = big || S.big;
+    S.pattern = print || S.pattern;
+    if (big) drawPrints();
+    show();
+    save();
+  } else if (pressed.id === 'shuffleBtn') shuffle();
+  else if (pressed.dataset.board) act(() => startNew(pressed.dataset.board));
   else if (pressed.dataset.do === 'open') {
     if (id === mine.id) Rack.go('closed');
     else act(() => openOne(id));
@@ -4229,7 +5133,7 @@ function advance(dt) {
 function paint(dt) {
   place(dt);
   const flying = globs.filter((g) => !g.hidden);
-  if (!Show.stale && !Sim.dirty && !globs.length) return false;
+  if (!Show.stale && !Sim.dirty && !Sim.late && !globs.length) return false;
   Show.draw(flying);
   return true;
 }
@@ -4318,7 +5222,7 @@ async function begin() {
       return;
     }
     const small = Math.min(innerWidth, innerHeight) < 620 || (navigator.maxTouchPoints > 1 && innerWidth < 1100);
-    Sim.init(Show.soft ? 7 : small ? 17 : 22, Show.soft ? 2 : small ? 4 : 6);
+    Sim.init(Show.soft ? 7 : small ? 17 : 22, Show.soft ? 2 : small ? 4 : 6, Show.soft ? 200_000 : small ? 600_000 : 1_200_000);
     Show.dark = night.matches ? 1 : 0;
     Show.build();
   } catch (e) {
@@ -4405,7 +5309,10 @@ if (DEBUG) {
       painting: { id: mine.id, rev: mine.rev, title: mine.title || '', signature: mine.signature || null, started: Keep.started, cells: [Sim.W, Sim.H], alive: Sim.alive, drying: Sim.drying },
       settings: JSON.parse(JSON.stringify(S)),
       eye: { az: Eye.az, el: Eye.el, zoom: Eye.zoom },
+      over: [...Eye.over],
+      cursor: cursor && [...cursor], // where the ring is
       board: Sim.size,
+      lined: Sim.lines.shapes.length > 0, // whether there's a pattern on it
       tip: [...Sim.tip],
       leans: [...Show.tip], // how much of that shows in the picture
       running: Tilt.running,
@@ -4426,7 +5333,7 @@ if (DEBUG) {
     glob(kind, recipe, x, y, r = 1.1) {
       const wide = r * 1.5;
       Sim.keep();
-      Sim.add([x, y], wide, (4.19 * r ** 3) / ((Math.PI / 1.75) * wide * wide), { kind, recipe });
+      Sim.add([x, y], wide, (4.19 * r ** 3) / ((Math.PI / 1.75) * wide * wide), { kind, recipe }, { shape: Sim.shapeAt([x, y]) });
       Keep.edit();
       showUndo();
     },
@@ -4448,8 +5355,8 @@ if (DEBUG) {
         colour: [r, g, b].map(toScreen),
       };
     },
-    // All the wet paint there is, in cubic centimetres, and how high the highest of it stands.
-    all() {
+    // How high the wet paint stands at every cell, a row at a time from the bottom.
+    heights() {
       const px = new Float32Array(Sim.W * Sim.H * 4);
       const sums = new Float32Array(Sim.W * Sim.H);
       gl.bindFramebuffer(gl.FRAMEBUFFER, Sim.wet[0].fbo);
@@ -4459,14 +5366,30 @@ if (DEBUG) {
         for (let j = 0; j < sums.length; j++) sums[j] += i === 2 ? px[j * 4] + px[j * 4 + 1] + px[j * 4 + 2] + px[j * 4 + 3] : px[j * 4];
       }
       gl.readBuffer(gl.COLOR_ATTACHMENT0);
+      return sums;
+    },
+    // All the wet paint there is, in cubic centimetres, and how high the highest of it stands.
+    all() {
+      const sums = this.heights();
       const covered = sums.filter((v) => v > 0.003).length;
       return { volume: sums.reduce((a, b) => a + b, 0) * Sim.cell ** 2, highest: sums.reduce((a, b) => Math.max(a, b)), covered: covered * Sim.cell ** 2 };
     },
+    // The shapes of its pattern: how many square centimetres each is, the place in it that's furthest from any line, and
+    // how many cubic centimetres of wet paint it holds. And then how much is on the lines, where there should be none.
+    shapes() {
+      const held = new Float64Array(Sim.lines.shapes.length);
+      this.heights().forEach((high, i) => (held[Sim.lines.id?.[i] ?? 0] += high * Sim.cell ** 2));
+      return { shapes: Sim.lines.shapes.slice(1).map(({ area, at }, i) => ({ area, at, paint: held[i + 1] })), onLines: held[0] };
+    },
+    // Which of those a place is in, counting from 0, or -1 if it's on a line.
+    shapeAt: (x, y) => (Sim.lines.id?.[Math.floor(y / Sim.cell) * Sim.W + Math.floor(x / Sim.cell)] ?? 0) - 1,
     // Where a place on the board is on screen, in CSS pixels.
     where(x, y) {
       const [a, b] = Show.onScreen([x, y]);
       return { x: a * innerWidth, y: b * innerHeight };
     },
+    // And the other way.
+    under: (x, y) => onBoard(x, y, 0),
     colourOf: (recipe, deep) => colourOf(recipe, deep).map(toScreen),
   };
 }

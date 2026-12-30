@@ -283,7 +283,7 @@ The machines each page keeps:
 | | `tab` (the page of controls that's up, on a phone) | weather, sky, guys |
 | | `sound` | off, waiting, playing |
 | `wet-paint.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
-| | `hand` (what the fingers on the scene are doing) | idle, holding (a glob from its pot), working, tipping, looking, pinching |
+| | `hand` (what the fingers on the scene are doing) | idle, holding (a glob from its pot), working, tipping, looking, panning (going along a board that's zoomed in), pinching |
 | | `tool` (what's in hand) | finger, brush, knife, comb, tube, dryer, tip, dropper |
 | | `tilt` (tipping the board by tilting the phone) | off, asking (whether the page may know how it's held), listening, feeling |
 | | `sound` | off, waiting, playing |
@@ -1442,6 +1442,34 @@ with WebGL 2 and no library.
   it's a recipe in `POTS`.
 - **Shaders fold constants.** `a * a - 1. + 1e-9` compiled to nothing and drew a
   black board, so keep a small number well clear of what it's added to.
+- **Boards come in three sizes** (`BIGS`), and `Sim.vast` is true of any that's
+  bigger than a regular one. All of a huge board is too much to work out at every
+  step, so on those only the box where paint could be moving is (`Sim.near`), and
+  the one where it could be drying (`Sim.damp`). A regular board has no boxes.
+  - **Anything that touches the paint says where,** with `rouse()` or `touch()`. Both
+    copies of the wet paint have to agree outside `near`, and of the dry outside
+    `damp`, or old paint flickers back.
+  - **What's out of sight is painted later** (`Sim.late`), and what's drawn is only
+    as much of the board as the screen shows (`Show.sight()`).
+  - **The view** is `Eye.over`, how far it is from the middle of the board.
+    `zoomAt()` is how a pinch, the wheel and a drag all move it, and `#map` shows
+    where that is once it's zoomed in past `CLOSE`.
+  - `MOST_CELLS` and `MOST_PAINT` in `js/wet-paint/painting.js` leave room for a huge
+    board on a computer, and the Worker keeps to them too.
+- **A pattern's lines are cells that paint can't be on** (`PATTERNS` draws them,
+  `linesOf()` finds the shapes between). They're marked in a channel of the dry
+  paint's second texture, so they're kept, undone and shared with it, and an older
+  painting has none there.
+  - **A tool or a glob touches only the shape it starts in** (`uOnly`). A shape too
+    small to put a finger in is filled in as line.
+  - **Paint is pushed against lines all the time,** and the smooth way of moving it
+    (Catmull and Rom's curve, in `MOVE`) loses some whenever it's squeezed. So with
+    a pattern each cell's paint is shared out over those it lands on instead, and
+    working it is done by `SWAP`: neither can make or lose any. That only reaches
+    the next cell, so whatever pushes paint further goes in several goes (`times()`).
+  - **A new pattern** is another entry in `PATTERNS`, drawn in centimetres from the
+    luck it's given, in one solid ink. Leave shapes big enough to paint in, and none
+    that takes up half of the board: `tests/test_wet_paint_boards.py` checks.
 - **Tipping** is `lean`, by a drag or the arrows, and `Tilt`, by the phone's own
   tilt. Both are in the screen's terms, and `tipBoard()` turns them to the board's
   and adds them up in `Sim.tip`, which is what pushes the paint.
@@ -1460,6 +1488,13 @@ with WebGL 2 and no library.
     only where a finger is the main pointer.
   - Tests are `tests/test_wet_paint_tilting.py`, which send the sensor's events
     themselves.
+- **What's painted or dragged on takes its touches** (`takeTouches()`: the board,
+  the map and the signature's pad). Without that an iPhone takes a press straight
+  after a tap for picking out words, and pops up "Search Web" over the nearest,
+  whatever `user-select` says. It means a tap there is never a `click`, so go by
+  `pointerup` or `touchend`. Anything new that's dabbed at or dragged on needs it
+  too, but nothing that's pressed, like a button. Tests are
+  `tests/test_wet_paint_touches.py`.
 - **Without graphics hardware** (`Show.soft`: a virtual machine, or the tests'
   browser) the grid is a third as fine and the picture half as sharp. Don't
   judge how it looks by a test's screenshot.

@@ -177,7 +177,7 @@ POST /v1/paintings/forget     {"pass"} → {}   everything an account has shared
   (`ACCOUNTS_URL`) for a name for that account that's good nowhere else. Only a
   hash of either is kept, as `owner` in the `paintings` table. Paintings a browser
   shared before go to the account the first time it sends both.
-- **What's kept.** `<id>.paint` (up to 4 MB, and usually well under 2) and
+- **What's kept.** `<id>.paint` (up to 8 MB, and usually well under 2) and
   `<id>.jpg` (up to 300 KB) in the `games-paintings` R2 bucket, for as long as the
   link's up: nothing expires. The row in D1 is what makes a link work, so
   without it the files can't be reached.
