@@ -3387,7 +3387,23 @@ function handsOff() {
   if (!Hand.is('idle')) Hand.go('idle');
 }
 
+// These take every touch themselves. Otherwise an iPhone thinks a press straight after a tap, which is what dabbing at the
+// paint is, is somebody picking out words. There are none there and none can be picked, so it picks the nearest anyway
+// and offers to search the web for them. Styles don't stop that, only this does (bugs.webkit.org/show_bug.cgi?id=240011).
+// It stops taps from being clicks too, and those are what moved the focus.
+function takeTouches(el) {
+  el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  el.addEventListener('touchend', () => el.focus({ preventScroll: true, focusVisible: false }));
+}
+
 function wire() {
+  takeTouches(view);
+  takeTouches($('map'));
+  // Whatever else gets a phone to pick out words, they're let go of again: only a sheet has any that anyone would want.
+  document.addEventListener('selectionchange', () => {
+    const words = getSelection();
+    if (!words.isCollapsed && !document.querySelector('dialog[open]')) words.removeAllRanges();
+  });
   const down = (e) => {
     if (!Screen.is('playing') || carried) return;
     view.setPointerCapture(e.pointerId);
@@ -3570,7 +3586,7 @@ function wire() {
     changed();
     Sound.follow();
   };
-  for (const type of ['pointerup', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
+  for (const type of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
   $('undoBtn').onclick = undo;
   $('rackBtn').onclick = showRack;
   $('rackShut').onclick = () => Rack.go('closed');
@@ -4460,6 +4476,7 @@ function movePen(way, dt) {
 function wirePlate() {
   const pad = $('pad');
   [pad.width, pad.height] = CORNER;
+  takeTouches(pad);
   $('plateBtn').onclick = showPlate;
   $('plateShut').onclick = () => Plate.go('closed');
   // A press outside the sheet shuts it, unless it began inside: a line can run over the edge.

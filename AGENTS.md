@@ -1488,6 +1488,13 @@ with WebGL 2 and no library.
     only where a finger is the main pointer.
   - Tests are `tests/test_wet_paint_tilting.py`, which send the sensor's events
     themselves.
+- **What's painted or dragged on takes its touches** (`takeTouches()`: the board,
+  the map and the signature's pad). Without that an iPhone takes a press straight
+  after a tap for picking out words, and pops up "Search Web" over the nearest,
+  whatever `user-select` says. It means a tap there is never a `click`, so go by
+  `pointerup` or `touchend`. Anything new that's dabbed at or dragged on needs it
+  too, but nothing that's pressed, like a button. Tests are
+  `tests/test_wet_paint_touches.py`.
 - **Without graphics hardware** (`Show.soft`: a virtual machine, or the tests'
   browser) the grid is a third as fine and the picture half as sharp. Don't
   judge how it looks by a test's screenshot.

@@ -6,6 +6,7 @@
   button, or the little map in the corner. It zooms in on where you're pointing.
 - Patterns to colour in: pebbles, waves, shards, rings, petals and hills, and no
   two alike. Paint won't cross the lines, however runny it is.
+- On an iPhone, dabbing quickly at the board no longer brings up "Search Web".
 
 ## 2026-12-28
 
