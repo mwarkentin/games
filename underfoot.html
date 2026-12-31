@@ -7515,6 +7515,7 @@ function begin() {
   Screen.go(document.hidden ? 'paused' : 'playing');
   readouts(1);
   setTimeout(() => {
+    if (hinting) return; // there's been something to say about what they've pressed already
     if (Screen.is('playing') && Hand.is('idle') && Tool.is('look') && Card.is('shut') && Being.is('out')) hint('Drag to look around. Tap an ant to follow it.', 6000);
   }, 1400);
 }

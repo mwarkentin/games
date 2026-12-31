@@ -5963,20 +5963,26 @@ const Photos = {
     if (!Array.isArray(kept)) return;
     for (const photo of kept.slice(0, this.MOST)) {
       if (typeof photo?.id !== 'string' || !/^[a-z0-9]{1,16}$/.test(photo.id) || !/^data:image\/jpeg;base64,/.test(photo.src)) continue;
-      const { id, src } = photo,
-        image = new Image();
+      const { id, src } = photo;
       this.made[id] = { src, round: photo.round === true };
-      image.onload = () => {
-        if (!this.has(id)) return; // it's been deleted since
-        this.finish(id, image);
-        this.onLoad();
-      };
-      image.onerror = () => {
-        delete this.made[id]; // it isn't a picture after all
-        this.onLoad();
-      };
-      image.src = src;
+      this.open(src).then(
+        (picture) => {
+          if (!this.has(id)) return; // it's been deleted since
+          this.finish(id, picture);
+          this.onLoad();
+        },
+        () => {
+          delete this.made[id]; // it isn't a picture after all
+          this.onLoad();
+        },
+      );
     }
+  },
+  // Never through an <img>, or anything else with an address. The address would be the whole photo, and a browser names
+  // what held up a slow frame by it ('IMG[src="data:..."].onload'), which telemetry.js sends on with the page's timings.
+  async open(src) {
+    const bytes = Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    return createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
   },
   // Says whether there was room for them.
   save() {

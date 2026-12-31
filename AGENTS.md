@@ -427,7 +427,8 @@ every frame can't use up the month's quota. To hide something else from replays,
 `sentry-mask` class. Anything that lets someone play as the player (a
 link code) needs it, wherever it can show, a screen reader's status included. That class only hides text: a picture, like a QR code, takes
 `sentry-block`, and an attribute is recorded as it is, so never put a code, or
-HTML that holds one, in a `data-` attribute. IP addresses aren't sent. `tests/test_telemetry.py`
+HTML that holds one, in a `data-` attribute. Never load something private through a `data:` address either: the
+page's timings can send the address of whatever was slow. IP addresses aren't sent. `tests/test_telemetry.py`
 serves the site under its real hostname to check that it reports errors
 with a replay and never sends anything from elsewhere.
 
@@ -1452,8 +1453,10 @@ it, and it's all drawn with WebGL 2 and no library.
     (`wacky-balloon-guys:photos`), a small picture of a head and nothing of the
     photo it came from. Anything that can show one has the `sentry-block` class,
     the scene's own canvas included while anybody wears one, so replays leave it
-    out. `test_replays_never_show_a_photo_somebody_put_on_a_balloon_guy` looks
-    for one in the pictures a replay sends.
+    out. Nor may one ever be an address: an `<img>`'s `src`, a `fetch()`, a
+    style. A browser names what held up a slow frame by it, the whole of a
+    `data:` address included, and Sentry's page timings send that name.
+    `test_replays_never_show_a_photo_somebody_put_on_a_balloon_guy` checks both.
   - **The camera goes off** whenever the booth isn't showing it: closed, done
     with, the tab hidden, or allowed only after the booth was shut.
   - **Tests draw their faces.** Never put a photo of a person in the repo.
