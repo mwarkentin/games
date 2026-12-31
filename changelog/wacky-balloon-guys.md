@@ -6,6 +6,8 @@
   you. He stands still while you dress him, then goes back to dancing.
 - Put a real face on one. Take a photo from the front, and the sides too if
   you like, and it wraps around his head. Photos stay on your device.
+- On an iPhone, pushing the guys with quick taps no longer brings up "Search
+  Web".
 
 ## 2026-12-27
 

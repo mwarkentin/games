@@ -108,6 +108,15 @@ utilities; games live here so they get their own origin and their own rules.
   on-screen pad, taps or swipes), and with a keyboard on a computer. No
   sideways scrolling. Inputs, textareas and selects use `font-size: 16px`
   or larger so iOS doesn't zoom.
+- A canvas that's tapped or dragged on takes its touches, and so does anything
+  else that's dabbed at or dragged, like a stick or a dial (`takeTouches()` in
+  Wet Paint, Underfoot and Wacky Balloon Guys; Letterfield's map does it by
+  hand). Without that an iPhone takes a press straight after a tap for picking
+  out words, and pops up "Search Web" over the nearest, whatever `user-select`
+  says. It means a tap there is never a `click` or a `dblclick`, so go by
+  `pointerup`, start sound by `touchend` too, and move the focus yourself. Leave
+  what's only pressed, like a button, alone. `tests/fingers.py` has real touches
+  to test it with, in each game's `tests/test_<game>_touches.py`.
 - The game owns the whole screen: use `viewport-fit=cover` and keep
   controls clear of `env(safe-area-inset-*)`.
 - Respect `prefers-reduced-motion` and `prefers-color-scheme`. Give sound an
@@ -1519,11 +1528,7 @@ with WebGL 2 and no library.
   - Tests are `tests/test_wet_paint_tilting.py`, which send the sensor's events
     themselves.
 - **What's painted or dragged on takes its touches** (`takeTouches()`: the board,
-  the map and the signature's pad). Without that an iPhone takes a press straight
-  after a tap for picking out words, and pops up "Search Web" over the nearest,
-  whatever `user-select` says. It means a tap there is never a `click`, so go by
-  `pointerup` or `touchend`. Anything new that's dabbed at or dragged on needs it
-  too, but nothing that's pressed, like a button. Tests are
+  the map and the signature's pad; see Rules for every game). Tests are
   `tests/test_wet_paint_touches.py`.
 - **Without graphics hardware** (`Show.soft`: a virtual machine, or the tests'
   browser) the grid is a third as fine and the picture half as sharp. Don't

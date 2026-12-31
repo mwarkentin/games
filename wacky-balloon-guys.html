@@ -8527,6 +8527,26 @@ const between = () => {
   const [a, b] = [...fingers.values()];
   return Math.hypot(a.x - b.x, a.y - b.y);
 };
+// These take every touch themselves. Otherwise an iPhone takes a press straight after a tap for somebody picking out words.
+// There are none in a picture, so it picks the nearest anyway, though none can be picked, and offers to search the web for
+// them. Styles don't stop that, only this does (bugs.webkit.org/show_bug.cgi?id=240011). It stops taps from being clicks
+// too, which is what moved the focus, so `to` gets it, unless the tap has already put it somewhere.
+function takeTouches(el, to = el) {
+  let had = null;
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    had = document.activeElement;
+  }, { passive: false });
+  el.addEventListener('touchend', () => {
+    if (document.activeElement === had) to.focus({ preventScroll: true, focusVisible: false });
+  });
+}
+// Whatever else gets a phone to pick out words, they're let go of again: there are none here that anyone would want.
+document.addEventListener('selectionchange', () => {
+  const words = getSelection();
+  if (!words.isCollapsed && !document.querySelector('dialog[open]')) words.removeAllRanges();
+});
+takeTouches(view);
 view.addEventListener('pointerdown', (e) => {
   if (!Screen.is('playing') || !Render.IVP) return;
   try {
@@ -8583,6 +8603,7 @@ function lift(e) {
   } else if (Hand.is('looking')) {
     if (performance.now() - f.t > 60) Eye.spinAz = Eye.spinEl = 0; // it had stopped before it let go
     Hand.go('idle');
+    if (e.type === 'pointerup' && e.pointerType !== 'mouse') tapped(f);
   } else if (Hand.is('pinching') && fingers.size < 2) {
     Hand.go(fingers.size ? 'looking' : 'idle');
   }
@@ -8598,6 +8619,15 @@ view.addEventListener(
   },
   { passive: false },
 );
+// Two taps beside the guys go back to where the view began, as a double click does: a finger's taps are never clicks here.
+let lastTap = { t: -1e9, x: 0, y: 0 };
+function tapped(f) {
+  if (Math.hypot(f.x - f.x0, f.y - f.y0) >= 8) return;
+  const now = performance.now();
+  const twice = now - lastTap.t < 330 && Math.hypot(f.x - lastTap.x, f.y - lastTap.y) < 30;
+  lastTap = { t: twice ? -1e9 : now, x: f.x, y: f.y };
+  if (twice) Object.assign(Eye, HOME);
+}
 view.addEventListener('dblclick', (e) => {
   if (Screen.is('playing') && !pick(e.clientX, e.clientY, 22)) Object.assign(Eye, HOME); // on a guy, it's two pushes
 });
@@ -9203,7 +9233,7 @@ function wireBooth() {
     const [a, b] = [...down.values()];
     return { far: Math.hypot(a.x - b.x, a.y - b.y), turn: Math.atan2(b.y - a.y, b.x - a.x) };
   };
-  box.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  takeTouches(box);
   box.addEventListener('pointerdown', (e) => {
     if (!Booth.is('placing')) return;
     try {
@@ -9357,7 +9387,7 @@ function wire() {
     changed();
     Sound.follow();
   };
-  for (const type of ['pointerup', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
+  for (const type of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
 
   // the handle folds the controls away: tap it, or drag it
   toggle('fold', 'shut');
@@ -9387,6 +9417,7 @@ function wire() {
   });
 
   const dial = $('dial');
+  takeTouches(dial);
   const blow = (e) => {
     const box = dial.getBoundingClientRect();
     const x = ((e.clientX - box.left - box.width / 2) * 138) / box.width;
@@ -9442,7 +9473,7 @@ function paint(dt) {
   Render.draw({ dancers: Sim.dancers, cam: Cam, weather: Weather, time, dt, xray: press, glow: 1 });
 }
 // What the scene writes on the page, and on the lot's letter board, each no more often than it can be read.
-const due = { gusts: 0, gauge: 0, board: 0, replay: 0 }; // seconds until the next time
+const due = { gusts: 0, gauge: 0, board: 0 }; // seconds until the next time
 const isDue = (what, every, dt) => {
   due[what] -= dt;
   if (due[what] > 0) return false;
@@ -9487,10 +9518,12 @@ function readouts(dt) {
 }
 // A picture for the session replay (telemetry.js), which would send megabytes a minute if it copied this canvas twice a
 // second as it does other games'. It has to be handed over straight after it's drawn: a WebGL canvas may be blank again
-// once the frame is over.
-function showReplay(dt) {
+// once the frame is over. It goes by the clock: a slow frame counts for less than it took in everything else here.
+let shown = -Infinity;
+function showReplay(now) {
   if (view.classList.contains('sentry-block')) return; // somebody's photo is on a guy
-  if (!isDue('replay', 2, dt) || !window.Sentry?.getReplay?.()?.getRecordingMode()) return;
+  if (now - shown < 2000 || !window.Sentry?.getReplay?.()?.getRecordingMode()) return;
+  shown = now;
   const replay = window.Sentry.getClient().getIntegrationByName('ReplayCanvas');
   replay?.snapshot(view, { skipRequestAnimationFrame: true }).catch(() => {});
 }
@@ -9538,7 +9571,7 @@ function run() {
       const room = Math.min(1, 13 / Math.max(1, Sim.cost));
       advance(Math.min(raw, 0.045) * pace * room);
       paint(raw);
-      showReplay(raw);
+      showReplay(now);
       readouts(raw);
       Sound.update(raw);
       quality(raw);
