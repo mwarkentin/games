@@ -824,6 +824,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { re
 
 // A tap on a territory names it, with a way to its page in the log.
 let down = null, chipAsk = 0;
+// Two quick taps would have an iPhone pick out the nearest words instead (see the map's touches in letterfield.html).
+canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
 canvas.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || !idx) { down = null; return; }

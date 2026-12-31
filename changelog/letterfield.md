@@ -1,3 +1,8 @@
+## 2026-12-31
+
+- On an iPhone, tapping a word's first and last letters quickly no longer brings up "Search Web".
+- The first tap on the map, before you've signed your words, now leaves your initials ready to type.
+
 ## 2026-12-27
 
 - Sign in with a passkey. Make an account under Your account, on your page in Surveyors, and signing in on any other device makes you the same surveyor there, with your initials, guilds and field notes, and no code to keep. There's no name, email or password, and it's the same account as Road trip weather's.

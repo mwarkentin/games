@@ -125,7 +125,7 @@ html:is([data-you="walking"], [data-you="riding"]) #view { cursor: move; outline
 #knob { position: absolute; inset: 34px; border-radius: 50%; background: var(--key); }
 #act { right: calc(var(--right) + 18px); bottom: calc(var(--bottom) + 98px); width: 108px; height: 108px; border-radius: 50%; background: conic-gradient(var(--mark) var(--at, 0%), var(--trough) 0); touch-action: none; }
 #actName { position: absolute; inset: 8px; display: grid; place-items: center; padding: 0 9px; border-radius: 50%; background: var(--key); color: var(--on-key); font-weight: 700; font-size: 17px; line-height: 1.12; text-align: center; }
-#act:active #actName { inset: 10px; }
+#act:is(:active, .down) #actName { inset: 10px; }
 #act[aria-disabled="true"] #actName { background: color-mix(in srgb, var(--panel) 62%, transparent); }
 #ride { right: calc(var(--right) + 18px); bottom: calc(var(--bottom) + 216px); width: 108px; height: 44px; border-radius: 22px; background: var(--panel); font-weight: 700; font-size: 14.5px; }
 #ride[aria-pressed="true"] { background: var(--mark); color: var(--on-mark); }
@@ -6481,6 +6481,26 @@ function zoomBy(by, x, y) {
   if (hit && by < 1) Eye.at = V3.mix(Eye.at, hit.p, clamp01(1 - Eye.zoom / was));
   else if (by > 1) Eye.at = V3.mix(Eye.at, HOME.at, clamp01((Eye.zoom / was - 1) * 0.6));
 }
+// These take every touch themselves. Otherwise an iPhone takes a press straight after a tap for somebody picking out words.
+// There are none in a picture, so it picks the nearest anyway, though none can be picked, and offers to search the web for
+// them. Styles don't stop that, only this does (bugs.webkit.org/show_bug.cgi?id=240011). It stops taps from being clicks
+// too, which is what moved the focus, so `to` gets it, unless the tap has already put it somewhere.
+function takeTouches(el, to = el) {
+  let had = null;
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    had = document.activeElement;
+  }, { passive: false });
+  el.addEventListener('touchend', () => {
+    if (document.activeElement === had) to.focus({ preventScroll: true, focusVisible: false });
+  });
+}
+// Whatever else gets a phone to pick out words, they're let go of again: there are none here that anyone would want.
+document.addEventListener('selectionchange', () => {
+  const words = getSelection();
+  if (!words.isCollapsed && !document.querySelector('dialog[open]')) words.removeAllRanges();
+});
+takeTouches(view);
 view.addEventListener('contextmenu', (e) => e.preventDefault());
 view.addEventListener('pointerdown', (e) => {
   if (!Screen.is('playing')) return;
@@ -7151,6 +7171,7 @@ function wireBeing() {
   });
 
   const act = $('act');
+  takeTouches(act, view);
   act.addEventListener('pointerdown', (e) => {
     e.preventDefault(); // so the keyboard's focus stays on the scene
     try {
@@ -7158,9 +7179,15 @@ function wireBeing() {
     } catch {
       /* the finger has already gone */
     }
+    act.classList.add('down'); // a touch that's been taken isn't :active
     pressAct();
   });
-  for (const type of ['pointerup', 'pointercancel']) act.addEventListener(type, () => (held = null));
+  for (const type of ['pointerup', 'pointercancel']) {
+    act.addEventListener(type, () => {
+      act.classList.remove('down');
+      held = null;
+    });
+  }
   act.addEventListener('click', (e) => {
     if (e.detail) return; // a finger or a mouse, which has had its turn above
     pressAct();
@@ -7168,6 +7195,7 @@ function wireBeing() {
   });
 
   const stick = $('stick');
+  takeTouches(stick, view);
   const push = (e) => {
     const box = stick.getBoundingClientRect();
     const r = box.width / 2;
@@ -7332,7 +7360,7 @@ function wire() {
     S.shut = Math.abs(moved) > 12 ? moved > 0 : !S.shut;
     changed();
   });
-  for (const type of ['pointerup', 'keydown']) addEventListener(type, () => Sound.tap(), { capture: true });
+  for (const type of ['pointerup', 'touchend', 'keydown']) addEventListener(type, () => Sound.tap(), { capture: true });
   wireBeing();
 }
 

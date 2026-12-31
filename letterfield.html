@@ -2857,6 +2857,7 @@ function onGesture(e) {
   if (musicOn && !musicNow) startMusic();
 }
 window.addEventListener('pointerdown', onGesture, true);
+window.addEventListener('touchend', onGesture, true);  // which is what counts as a tap on an iPhone
 window.addEventListener('keydown', onGesture, true);
 document.addEventListener('visibilitychange', () => {
   if (!ac) return;
@@ -4505,6 +4506,22 @@ function onTap(c) {
 const pointers = new Map();
 let gest = null;
 function pinchState() { const [a, b] = [...pointers.values()]; return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }; }
+// The map takes every touch itself. Otherwise an iPhone takes a press straight after a tap (a word's first letter, then its
+// last) for somebody picking out words to copy. There are none in a picture, so it picks the nearest anyway, though none
+// can be picked, and offers to search the web for them. Styles don't stop that, only this does
+// (bugs.webkit.org/show_bug.cgi?id=240011). It stops taps from being clicks too, which is what moved the focus here, so
+// that's done by hand, unless the tap has already put it somewhere (the initials, a caret's menu).
+let hadFocus = null;
+canvas.addEventListener('touchstart', e => { e.preventDefault(); hadFocus = document.activeElement; }, { passive: false });
+canvas.addEventListener('touchend', () => { if (document.activeElement === hadFocus) canvas.focus({ preventScroll: true, focusVisible: false }); });
+// Whatever else gets a phone to pick out words that can't be, they're let go of again. The notes and the Surveyors drawer
+// have words to copy, and so has a link that couldn't be.
+document.addEventListener('selectionchange', () => {
+  const words = getSelection(), at = words.anchorNode;
+  if (words.isCollapsed || !at || Panel.is('notes', 'people') || toastEl.contains(at)) return;
+  const style = getComputedStyle(at.nodeType === Node.ELEMENT_NODE ? at : at.parentElement);
+  if ((style.userSelect || style.webkitUserSelect) === 'none') words.removeAllRanges();
+});
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button > 1) return;
   try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
