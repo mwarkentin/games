@@ -281,6 +281,8 @@ The machines each page keeps:
 | `wacky-balloon-guys.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
 | | `hand` (what the fingers on the scene are doing) | idle, pulling, looking, pinching |
 | | `tab` (the page of controls that's up, on a phone) | weather, sky, guys |
+| | `design` (the designer's page that's up) | off, looks, colours, body, face, hair |
+| | `booth` (the photo booth) | closed, choosing, opening (a file), asking (for the camera), live, counting, placing |
 | | `sound` | off, waiting, playing |
 | `wet-paint.html` | `screen` | starting, playing, paused (the tab's hidden), failed |
 | | `hand` (what the fingers on the scene are doing) | idle, holding (a glob from its pot), working, tipping, looking, panning (going along a board that's zoomed in), pinching |
@@ -426,7 +428,8 @@ Wacky Balloon Guys' came to 4 to 7 MB a minute, with every player's phone
 copying the whole screen to make them. So a page like that has
 `<meta name="games:replay-canvas" content="manual">` in its `<head>`, which
 stops the copying, and hands over a picture itself every couple of seconds,
-straight after drawing it (`showReplay()` there): under 1 MB a minute.
+straight after drawing it (`showReplay()` there): under 1 MB a minute. It hands
+over nothing while a guy has somebody's photo on him (see Wacky Balloon Guys).
 
 ### Feedback
 
@@ -1418,6 +1421,33 @@ it, and it's all drawn with WebGL 2 and no library.
   a guy is.
 - **Shaders compile when they're first used,** so a mistake in the snow's only
   shows in the snow. `test_every_weather_is_drawn` goes through them all.
+- **A look** is everything a guy wears: names from the lists `PRINTS`, `EYES`,
+  `BROWS`, `MOUTHS`, `EXTRAS`, `HAIR` and `HATS`, colours, and three sizes
+  (`tall`, `wide`, `reach`). The ready-made outfits are looks too, so there's
+  one way to dress anybody (`paintOutfit()` for the cloth, `strands()` for the
+  hair, `Render` for the hat).
+  - **A new print, face, hairdo or hat** is another entry in its list, and gets
+    its tile in the designer by itself. People have looks kept by those names
+    (`mine` in the settings), so never rename one. `tidyLook()` trusts nothing
+    that was kept.
+  - **A size is sewn in,** so changing one makes a new guy (`Sim.make()`) who
+    takes over where the old one was (`takeOver()`). The limits in `SEWN` are as
+    far as the physics stays steady. Change one, then watch its corners (tall
+    and thin, short and wide) in a gale and a twister.
+  - **He's sheltered while he's designed** (`Sim.sheltered`): out of the wind,
+    with less of his air let out, so he stands still enough to see.
+- **The photo booth** puts a face on one from a photo of the front, and maybe the
+  sides, lined up with an outline (`PLATE`) and wrapped round his head
+  (`unroll()`).
+  - **A photo never leaves the device.** It's kept in `localStorage`
+    (`wacky-balloon-guys:photos`), a small picture of a head and nothing of the
+    photo it came from. Anything that can show one has the `sentry-block` class,
+    the scene's own canvas included while anybody wears one, so replays leave it
+    out. `test_replays_never_show_a_photo_somebody_put_on_a_balloon_guy` looks
+    for one in the pictures a replay sends.
+  - **The camera goes off** whenever the booth isn't showing it: closed, done
+    with, the tab hidden, or allowed only after the booth was shut.
+  - **Tests draw their faces.** Never put a photo of a person in the repo.
 
 ## Wet Paint
 

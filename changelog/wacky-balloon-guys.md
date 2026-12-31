@@ -1,3 +1,12 @@
+## 2026-12-31
+
+- Design your own guys. "Design a guy", with the outfits, has colours, prints,
+  faces, hair and hats, and how tall, how wide and how long in the arm he is.
+  Start from a clown, a bee, a pirate and a dozen others, or let it surprise
+  you. He stands still while you dress him, then goes back to dancing.
+- Put a real face on one. Take a photo from the front, and the sides too if
+  you like, and it wraps around his head. Photos stay on your device.
+
 ## 2026-12-27
 
 - Clicks and taps on a guy always reach him. On a big screen, or zoomed in

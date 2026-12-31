@@ -9,6 +9,7 @@ browser checks its integrity hashes.
 
 from __future__ import annotations
 
+import base64
 import json
 import mimetypes
 import re
@@ -174,6 +175,81 @@ def test_a_scene_thats_new_every_frame_hands_replays_a_picture_now_and_then(
     ]
     assert 1 <= len(pictures) <= 4
     assert all(len(picture) > 2_000 for picture in pictures), "a blank picture"
+    assert errors == []
+
+
+# How many of these pictures have magenta in them, lit or not, which nothing on the lot is.
+MAGENTA = """async (pictures) => {
+  let found = 0;
+  for (const picture of pictures) {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+    const c = new OffscreenCanvas(image.width, image.height), x = c.getContext('2d');
+    x.drawImage(image, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const [r, g, b, a] = d.slice(i, i + 4);
+      if (a > 200 && r > 90 && g < 0.4 * r && b > 0.88 * r && r > 0.88 * b) n++;
+    }
+    if (n > 40) found++;
+  }
+  return found;
+}"""
+
+
+def test_replays_never_show_a_photo_somebody_put_on_a_balloon_guy(page: Page, production, sentry, errors):
+    """The photo booth says photos never leave the device, so neither may a picture of the scene with one in it."""
+    page.add_init_script("Math.random = () => 0.001")  # inside every sample, so the replay is sent as it goes
+    page.goto(f"{production}/wacky-balloon-guys")
+    expect(page.locator("html")).to_have_attribute("data-screen", "playing", timeout=30_000)
+    page.wait_for_function("window.Sentry?.getReplay()?.getRecordingMode() === 'session'")
+
+    def pictures() -> list[str]:
+        """Every picture sent so far: the scene's, and any canvas or image in the page."""
+        page.evaluate("Sentry.getReplay().flush()")
+        page.wait_for_timeout(1_000)
+        sent = json.dumps(sentry.replayed())
+        return re.findall(r'(?:data:image/\w+;base64,|"base64": ")([A-Za-z0-9+/=]{100,})', sent)
+
+    for _ in range(15):
+        if pictures():
+            break
+    else:
+        pytest.fail("the scene should be in the replay until there's a photo in it")
+
+    page.click("#designBtn")
+    page.click("#faceTab")
+    page.click("#addPhoto")
+    face = page.evaluate("""() => {
+      const c = Object.assign(document.createElement('canvas'), { width: 600, height: 800 }), x = c.getContext('2d');
+      x.fillStyle = 'rgb(255, 0, 255)';
+      x.fillRect(0, 0, 600, 800);
+      return c.toDataURL('image/png').split(',')[1];
+    }""")
+    page.set_input_files("#photoFile", {"name": "a.png", "mimeType": "image/png", "buffer": base64.b64decode(face)})
+    expect(page.locator("html")).to_have_attribute("data-booth", "placing")
+    page.click("#keepShot")
+    page.locator(".enough:visible").click()
+    expect(page.locator("html")).to_have_attribute("data-booth", "closed")
+    page.click("#hairTab")
+    page.click("#looksTab")
+    page.wait_for_timeout(2_500)
+    assert page.evaluate(MAGENTA, pictures()) == 0
+    kept = page.evaluate("JSON.parse(localStorage.getItem('wacky-balloon-guys:photos'))[0].src.split(',')[1]")
+    assert page.evaluate(MAGENTA, [kept]) == 1, "it would have been noticed"
+
+    # A page that opens with one already on a guy is recorded whole as it starts.
+    page.click("#doneBtn")
+    page.wait_for_function("localStorage.getItem('wacky-balloon-guys:settings').includes('\"outfit\":\"mine\"')")
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("data-screen", "playing", timeout=30_000)
+    page.wait_for_function("window.Sentry?.getReplay()?.getRecordingMode() === 'session'")
+    page.click("#designBtn")
+    page.click("#faceTab")
+    page.wait_for_timeout(2_500)
+    assert page.evaluate(MAGENTA, pictures()) == 0
+    assert kept[:200] not in json.dumps(sentry.replayed())
+    assert not any(kept[:200].encode() in body for body in sentry.bodies)
     assert errors == []
 
 
