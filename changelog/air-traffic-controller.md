@@ -1,3 +1,7 @@
+## 2026-12-31
+
+- On an iPhone, tapping quickly on the scope no longer brings up "Search Web".
+
 ## 2026-11-14
 
 - A group's name with a rude word in it is turned away, so a class or

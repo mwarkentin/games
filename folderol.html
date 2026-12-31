@@ -841,6 +841,27 @@ const onPaper = (e) => [
   within(((e.clientX - sheet.left) * W) / sheet.width, -400, W + 400),
   within(((e.clientY - sheet.top) * W) / sheet.width, -400, game.h + 400),
 ];
+// The desk takes every touch itself. Otherwise an iPhone takes a press straight after a tap, which is what dotting an eye
+// is, for somebody picking out words. There are none on the paper, so it picks the nearest anyway, though none can be
+// picked, and offers to search the web for them. Styles don't stop that, only this does
+// (bugs.webkit.org/show_bug.cgi?id=240011). It stops taps from being clicks too, which is what moved the focus, so `to`
+// gets it, unless the tap has already put it somewhere.
+function takeTouches(el, to = el) {
+  let had = null;
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    had = document.activeElement;
+  }, { passive: false });
+  el.addEventListener('touchend', () => {
+    if (document.activeElement === had) to.focus({ preventScroll: true, focusVisible: false });
+  });
+}
+takeTouches(desk, page);
+// Whatever else gets a phone to pick out words, they're let go of again: there are none here that anyone would want.
+document.addEventListener('selectionchange', () => {
+  const words = getSelection();
+  if (!words.isCollapsed && !document.querySelector('dialog[open]')) words.removeAllRanges();
+});
 desk.addEventListener('pointerdown', (e) => {
   if (!Screen.is('drawing') || e.button !== 0) return;
   if (e.pointerType === 'pen') stylus = true;
@@ -862,7 +883,11 @@ desk.addEventListener('pointermove', (e) => {
 for (const type of ['pointerup', 'pointercancel']) {
   desk.addEventListener(type, (e) => {
     if (live?.id === e.pointerId) lift();
-    if (game?.limit) wake(); // a phone call can stop the sound, and only a touch can start it again
+  });
+}
+for (const type of ['pointerup', 'touchend']) {
+  desk.addEventListener(type, () => {
+    if (Screen.is('drawing') && game.limit) wake(); // a phone call can stop the sound, and only a touch can start it again
   });
 }
 

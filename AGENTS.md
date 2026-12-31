@@ -110,8 +110,8 @@ utilities; games live here so they get their own origin and their own rules.
   or larger so iOS doesn't zoom.
 - A canvas that's tapped or dragged on takes its touches, and so does anything
   else that's dabbed at or dragged, like a stick or a dial (`takeTouches()` in
-  Wet Paint, Underfoot and Wacky Balloon Guys; Letterfield's map does it by
-  hand). Without that an iPhone takes a press straight after a tap for picking
+  Wet Paint, Underfoot, Wacky Balloon Guys and Folderol; Letterfield's map and
+  Air Traffic Controller's scope do it by hand). Without that an iPhone takes a press straight after a tap for picking
   out words, and pops up "Search Web" over the nearest, whatever `user-select`
   says. It means a tap there is never a `click` or a `dblclick`, so go by
   `pointerup`, start sound by `touchend` too, and move the focus yourself. Leave
