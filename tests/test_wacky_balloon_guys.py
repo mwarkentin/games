@@ -506,6 +506,26 @@ def test_without_webgl_2_a_card_says_so_and_takes_the_feedback_link(page: Page, 
     assert errors == []
 
 
+def test_a_slow_screen_still_gets_a_picture_into_the_replay(page: Page, site_url, errors):
+    """One is due every two seconds. Counted in the scene's time, which slow frames hold back, that came to ten or more."""
+    page.add_init_script(
+        "const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => setTimeout(() => raf(f), 500)"
+    )
+    start(page, site_url, at="")
+    page.wait_for_timeout(1_000)
+    pictures = page.evaluate(
+        """async () => {
+          let pictures = 0;
+          const canvas = { snapshot: async () => void pictures++ };
+          window.Sentry = { getReplay: () => ({ getRecordingMode: () => 'session' }), getClient: () => ({ getIntegrationByName: () => canvas }) };
+          await new Promise((done) => setTimeout(done, 5000));
+          return pictures;
+        }"""
+    )
+    assert 2 <= pictures <= 4
+    assert errors == []
+
+
 def test_losing_the_graphics_offers_to_start_again(page: Page, site_url):
     start(page, site_url, {"wx": CALM, "count": 1})
     page.evaluate(

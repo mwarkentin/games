@@ -7274,7 +7274,7 @@ function paint(dt) {
   Render.draw({ dancers: Sim.dancers, cam: Cam, weather: Weather, time, dt, xray: press, glow: 1 });
 }
 // What the scene writes on the page, and on the lot's letter board, each no more often than it can be read.
-const due = { gusts: 0, gauge: 0, board: 0, replay: 0 }; // seconds until the next time
+const due = { gusts: 0, gauge: 0, board: 0 }; // seconds until the next time
 const isDue = (what, every, dt) => {
   due[what] -= dt;
   if (due[what] > 0) return false;
@@ -7319,9 +7319,11 @@ function readouts(dt) {
 }
 // A picture for the session replay (telemetry.js), which would send megabytes a minute if it copied this canvas twice a
 // second as it does other games'. It has to be handed over straight after it's drawn: a WebGL canvas may be blank again
-// once the frame is over.
-function showReplay(dt) {
-  if (!isDue('replay', 2, dt) || !window.Sentry?.getReplay?.()?.getRecordingMode()) return;
+// once the frame is over. It goes by the clock: a slow frame counts for less than it took in everything else here.
+let shown = -Infinity;
+function showReplay(now) {
+  if (now - shown < 2000 || !window.Sentry?.getReplay?.()?.getRecordingMode()) return;
+  shown = now;
   const replay = window.Sentry.getClient().getIntegrationByName('ReplayCanvas');
   replay?.snapshot(view, { skipRequestAnimationFrame: true }).catch(() => {});
 }
@@ -7365,7 +7367,7 @@ function run() {
       const room = Math.min(1, 13 / Math.max(1, Sim.cost));
       advance(Math.min(raw, 0.045) * pace * room);
       paint(raw);
-      showReplay(raw);
+      showReplay(now);
       readouts(raw);
       Sound.update(raw);
       quality(raw);
