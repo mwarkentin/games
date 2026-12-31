@@ -6976,6 +6976,26 @@ const between = () => {
   const [a, b] = [...fingers.values()];
   return Math.hypot(a.x - b.x, a.y - b.y);
 };
+// These take every touch themselves. Otherwise an iPhone takes a press straight after a tap for somebody picking out words.
+// There are none in a picture, so it picks the nearest anyway, though none can be picked, and offers to search the web for
+// them. Styles don't stop that, only this does (bugs.webkit.org/show_bug.cgi?id=240011). It stops taps from being clicks
+// too, which is what moved the focus, so `to` gets it, unless the tap has already put it somewhere.
+function takeTouches(el, to = el) {
+  let had = null;
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    had = document.activeElement;
+  }, { passive: false });
+  el.addEventListener('touchend', () => {
+    if (document.activeElement === had) to.focus({ preventScroll: true, focusVisible: false });
+  });
+}
+// Whatever else gets a phone to pick out words, they're let go of again: there are none here that anyone would want.
+document.addEventListener('selectionchange', () => {
+  const words = getSelection();
+  if (!words.isCollapsed && !document.querySelector('dialog[open]')) words.removeAllRanges();
+});
+takeTouches(view);
 view.addEventListener('pointerdown', (e) => {
   if (!Screen.is('playing') || !Render.IVP) return;
   try {
@@ -7029,6 +7049,7 @@ function lift(e) {
   } else if (Hand.is('looking')) {
     if (performance.now() - f.t > 60) Eye.spinAz = Eye.spinEl = 0; // it had stopped before it let go
     Hand.go('idle');
+    if (e.type === 'pointerup' && e.pointerType !== 'mouse') tapped(f);
   } else if (Hand.is('pinching') && fingers.size < 2) {
     Hand.go(fingers.size ? 'looking' : 'idle');
   }
@@ -7044,6 +7065,15 @@ view.addEventListener(
   },
   { passive: false },
 );
+// Two taps beside the guys go back to where the view began, as a double click does: a finger's taps are never clicks here.
+let lastTap = { t: -1e9, x: 0, y: 0 };
+function tapped(f) {
+  if (Math.hypot(f.x - f.x0, f.y - f.y0) >= 8) return;
+  const now = performance.now();
+  const twice = now - lastTap.t < 330 && Math.hypot(f.x - lastTap.x, f.y - lastTap.y) < 30;
+  lastTap = { t: twice ? -1e9 : now, x: f.x, y: f.y };
+  if (twice) Object.assign(Eye, HOME);
+}
 view.addEventListener('dblclick', (e) => {
   if (Screen.is('playing') && !pick(e.clientX, e.clientY, 22)) Object.assign(Eye, HOME); // on a guy, it's two pushes
 });
@@ -7158,7 +7188,7 @@ function wire() {
     changed();
     Sound.follow();
   };
-  for (const type of ['pointerup', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
+  for (const type of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(type, () => Sound.tap(), true);
 
   // the handle folds the controls away: tap it, or drag it
   toggle('fold', 'shut');
@@ -7188,6 +7218,7 @@ function wire() {
   });
 
   const dial = $('dial');
+  takeTouches(dial);
   const blow = (e) => {
     const box = dial.getBoundingClientRect();
     const x = ((e.clientX - box.left - box.width / 2) * 138) / box.width;

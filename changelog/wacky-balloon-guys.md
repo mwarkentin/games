@@ -1,3 +1,8 @@
+## 2026-12-31
+
+- On an iPhone, pushing the guys with quick taps no longer brings up "Search
+  Web".
+
 ## 2026-12-27
 
 - Clicks and taps on a guy always reach him. On a big screen, or zoomed in

@@ -1,3 +1,8 @@
+## 2026-12-31
+
+- On an iPhone, tapping quickly on the garden, the stick or the ant's button no
+  longer brings up "Search Web".
+
 ## 2026-12-28
 
 - Be an ant. Press "Be an ant", or tap one and press "Be this ant", and see
