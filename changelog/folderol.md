@@ -1,3 +1,8 @@
+## 2027-01-01
+
+- On an iPhone, dotting with quick taps as you draw no longer brings up "Search
+  Web".
+
 ## 2026-12-29
 
 - Choose which way the picture unfolds: down, up, left or right. Or pick

@@ -1818,6 +1818,16 @@ $('#lbJoinForm').addEventListener('submit', joinGroup);
 $('#lbCreateForm').addEventListener('submit', createGroup);
 
 /* ---------- Input ---------- */
+// The scope takes every touch itself. Otherwise an iPhone takes a press straight after a tap, as when picking one
+// aircraft and then another, for somebody picking out words. There are none on the scope, so it picks the nearest anyway,
+// though none can be picked, and offers to search the web for them. Styles don't stop that, only this does
+// (bugs.webkit.org/show_bug.cgi?id=240011).
+cv.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+// Whatever else gets a phone to pick out words during a shift, they're let go of again. The cards' words can be copied.
+document.addEventListener('selectionchange', () => {
+  const words = getSelection();
+  if (!words.isCollapsed && Screen.is('playing')) words.removeAllRanges();
+});
 cv.addEventListener('pointerdown', (e) => {
   if (!Screen.is('playing')) return;
   const r = cv.getBoundingClientRect();

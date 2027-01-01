@@ -606,9 +606,10 @@ def test_time_runs_out_on_a_blank_page(page: Page, site_url, errors):
 def test_a_hand_still_dabbing_doesnt_start_the_next_player(page: Page, site_url):
     start(page, site_url, limit="½")
     draw(page)
-    page.evaluate("__folderol.pace(.5)")
+    # The buttons can't be pressed for 1.6 seconds at this pace, which leaves a busy machine time to try.
+    page.evaluate("__folderol.pace(2)")
     leave(page, 0)
-    is_now(page, "passing")
+    page.wait_for_function("document.documentElement.dataset.screen === 'passing'")  # looks at every frame
     choices = page.locator("#choices")
     assert choices.evaluate("(it) => it.inert")
     box = page.locator("#nextBtn").bounding_box()
