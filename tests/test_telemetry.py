@@ -9,6 +9,7 @@ browser checks its integrity hashes.
 
 from __future__ import annotations
 
+import base64
 import json
 import mimetypes
 import re
@@ -174,6 +175,89 @@ def test_a_scene_thats_new_every_frame_hands_replays_a_picture_now_and_then(
     ]
     assert 1 <= len(pictures) <= 4
     assert all(len(picture) > 2_000 for picture in pictures), "a blank picture"
+    assert errors == []
+
+
+def test_replays_never_show_a_photo_somebody_put_on_a_balloon_guy(page: Page, production, sentry, errors):
+    """The photo booth says photos never leave the device. So from when a photo's put on until it's deleted, a replay gets
+    no pictures: not of the scene, nor of any tile that shows him, whatever they'd turn out to have in them."""
+    page.add_init_script("Math.random = () => 0.001")  # inside every sample, so the replay is sent as it goes
+
+    def pictures() -> dict[str, str]:
+        """Every picture sent so far, the scene's and any canvas or image in the page, and how what it came in begins."""
+        page.evaluate("Sentry.getReplay().flush()")
+        page.wait_for_timeout(1_000)
+        return {
+            picture: event[:200]
+            for event in map(json.dumps, sentry.replayed())
+            for picture in re.findall(r'(?:data:image/\w+;base64,|"base64": ")([A-Za-z0-9+/=]{100,})', event)
+        }
+
+    def since(before: dict[str, str]) -> list[str]:
+        return [event for picture, event in pictures().items() if picture not in before]
+
+    def wait_for_more(before: dict[str, str]) -> None:
+        for _ in range(20):
+            if since(before):
+                return
+        pytest.fail("the scene should be in the replay while there's no photo in it")
+
+    def opened() -> None:
+        expect(page.locator("html")).to_have_attribute("data-screen", "playing", timeout=30_000)
+        page.wait_for_function("window.Sentry?.getReplay()?.getRecordingMode() === 'session'")
+
+    page.goto(f"{production}/wacky-balloon-guys")
+    opened()
+    wait_for_more({})
+    page.click("#designBtn")
+    page.click("#faceTab")
+    page.click("#addPhoto")
+    # The scene waits behind the booth. A picture taken just before can be a while on its way, so let them all arrive.
+    before: dict[str, str] = {}
+    while (now := pictures()) != before:
+        before = now
+
+    face = page.evaluate("""() => {
+      const c = Object.assign(document.createElement('canvas'), { width: 600, height: 800 }), x = c.getContext('2d');
+      x.fillStyle = 'rgb(255, 0, 255)';
+      x.fillRect(0, 0, 600, 800);
+      return c.toDataURL('image/png').split(',')[1];
+    }""")
+    page.set_input_files("#photoFile", {"name": "a.png", "mimeType": "image/png", "buffer": base64.b64decode(face)})
+    expect(page.locator("html")).to_have_attribute("data-booth", "placing")
+    page.click("#keepShot")
+    page.locator(".enough:visible").click()
+    expect(page.locator("html")).to_have_attribute("data-booth", "closed")
+    page.click("#hairTab")
+    page.click("#looksTab")
+    page.wait_for_timeout(2_500)  # a picture's due every two seconds
+    assert since(before) == []
+    kept = page.evaluate("JSON.parse(localStorage.getItem('wacky-balloon-guys:photos'))[0].src.split(',')[1]")
+
+    # A page that opens with one already on a guy is recorded whole as it starts.
+    page.click("#doneBtn")
+    page.wait_for_function("localStorage.getItem('wacky-balloon-guys:settings').includes('\"outfit\":\"mine\"')")
+    # Bringing the photo back holds up a frame here, as it can on a slow phone. The page's timings say what held it up, in
+    # the browser's words for it, which for a picture's onload are its whole address.
+    page.add_init_script("""{
+      const { getImageData } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.getImageData = function (...args) {
+        for (const until = performance.now() + 200; args[3] === 1 && performance.now() < until; );
+        return getImageData.apply(this, args);
+      };
+    }""")
+    page.reload()
+    opened()
+    page.evaluate("Sentry.getActiveSpan()?.end()")
+    page.click("#designBtn")
+    page.click("#faceTab")
+    page.wait_for_timeout(2_500)
+    assert since(before) == []
+    assert not any(kept[:200].encode() in body for body in sentry.bodies)
+    assert kept[:200] not in json.dumps(sentry.replayed())
+
+    page.click("#binPhoto")
+    wait_for_more(before)  # so it was being recorded all along
     assert errors == []
 
 

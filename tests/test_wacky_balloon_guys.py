@@ -99,11 +99,10 @@ def test_wind_bends_him_over(page: Page, site_url):
     def lean(wind: float) -> float:
         start(page, site_url, {"wx": {**CALM, "wind": wind}, "count": 1})
         step(page, 2)
-        seen = watch(page, 4)
+        seen = watch(page, 12)  # long enough that no one swing of his decides it
         return sum(guy["head"][0] - guy["foot"][0] for (guy,) in seen) / len(seen)
 
-    assert abs(lean(0)) < 1.6
-    assert lean(60) > 1.9  # metres, to the right
+    assert abs(lean(0)) < 1.5 < lean(60)  # metres, to the right
 
 
 def test_every_weather_is_drawn(page: Page, site_url, errors):

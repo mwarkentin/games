@@ -226,6 +226,20 @@ def test_a_visitor_comes_and_goes(page: Page, site_url, errors, event, machine, 
     assert errors == []
 
 
+def test_the_opening_hint_never_covers_an_answer(page: Page, site_url, errors):
+    # The opening hint comes 1.4 seconds in, which a slow machine takes to press two buttons: here it waits to be called.
+    page.add_init_script("""{
+      const later = window.setTimeout;
+      window.setTimeout = (what, ms, ...rest) => (ms === 1400 ? ((window.opening = what), 0) : later(what, ms, ...rest));
+    }""")
+    start(page, site_url)
+    for _ in range(2):
+        page.click("#events [data-event=ladybug]")
+    page.evaluate("opening()")
+    expect(page.locator("#hint")).to_have_text("There’s one here already.")
+    assert errors == []
+
+
 def test_red_ants_raid_and_are_met(page: Page, site_url, errors):
     start(page, site_url)
     calm = state(page)["raid"]

@@ -49,5 +49,5 @@ Some useful tools live next door at
 ## Toys
 
 - [Underfoot](https://games.michaelwarkentin.com/underfoot): a living ant colony in 3D, cut open so you can watch them dig, forage and raise their young, and feed them, flood them, wipe out their trails, set a spider on them or become one of them
-- [Wacky Balloon Guys](https://games.michaelwarkentin.com/wacky-balloon-guys): inflatable tube men dancing outside a car lot in 3D, simulated as real cloth on a real blower, with the wind, rain, snow, lightning and a twister in your hands
+- [Wacky Balloon Guys](https://games.michaelwarkentin.com/wacky-balloon-guys): inflatable tube men dancing outside a car lot in 3D, simulated as real cloth on a real blower, with the wind, rain, snow, lightning and a twister in your hands, and a designer for making your own
 - [Wet Paint](https://games.michaelwarkentin.com/wet-paint): grab globs of paint, drop them on a board in 3D and mix them with your finger, a brush, a knife or a comb, in oil, acrylic, watercolour, pouring or puffy paint that each move, mix and dry their own way, on a bare board or a random pattern to colour in

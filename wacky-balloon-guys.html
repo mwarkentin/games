@@ -105,7 +105,7 @@ html[data-screen="failed"] :is(#view, #tools, #hint, #gauge, #panel) { display: 
 /* the controls */
 #panel { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; padding-bottom: calc(var(--bottom) + 2px); border-radius: 20px 20px 0 0; background: var(--panel); transition: transform .32s cubic-bezier(.3, .8, .3, 1); }
 #panel.shut { transform: translateY(calc(100% - 82px - var(--bottom))); }
-#panel.shut > :is(.pane, #tabs) { visibility: hidden; transition: visibility 0s .32s; } /* out of reach, once it's folded */
+#panel.shut :is(.pane, #tabs, #leaves, #designTabs) { visibility: hidden; transition: visibility 0s .32s; } /* out of reach, once it's folded */
 #fold { position: relative; display: block; width: 100%; height: 24px; touch-action: none; }
 #fold::before { content: ""; position: absolute; left: 50%; top: 9px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: var(--text); opacity: .35; }
 #presets { display: flex; gap: 7px; overflow-x: auto; padding: 2px calc(var(--right) + 14px) 10px calc(var(--left) + 14px); scrollbar-width: none; scroll-snap-type: x proximity; }
@@ -144,26 +144,105 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .step { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; text-align: center; }
 .step b { font: 800 24px/1 var(--cond); }
 .label { display: block; margin: 5px 0 4px; font: 600 17px/1.15 var(--cond); }
-#outfits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+#outfits { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; }
 #outfits button { display: flex; align-items: center; justify-content: center; gap: 3px; height: 46px; border: 3px solid transparent; border-radius: 11px; background: var(--key); }
 #outfits button[aria-pressed="true"] { border-color: var(--mark); }
 #outfits i { width: 13px; height: 24px; border-radius: 7px; }
-#word { width: 100%; height: 46px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--key); font: 700 18px/1 var(--cond); text-transform: uppercase; -webkit-user-select: text; user-select: text; }
-#word::placeholder { color: var(--faint); opacity: 1; text-transform: none; }
+#word, #ownWord { width: 100%; height: 46px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--key); font: 700 18px/1 var(--cond); text-transform: uppercase; -webkit-user-select: text; user-select: text; }
+:is(#word, #ownWord)::placeholder { color: var(--faint); opacity: 1; text-transform: none; }
 #feedback { margin: 9px 0 1px; font-size: 15px; line-height: 1.3; }
 #feedback a { color: inherit; }
-#tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 4px; border-top: 2px solid var(--rule); }
-#tabs button { height: 46px; font: 700 18px/1 var(--cond); opacity: .72; }
-#tabs button[aria-selected="true"] { opacity: 1; box-shadow: inset 0 4px 0 var(--mark); }
+:is(#tabs, #designTabs) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 4px; border-top: 2px solid var(--rule); }
+:is(#tabs, #designTabs) button { height: 46px; font: 700 18px/1 var(--cond); opacity: .72; }
+:is(#tabs, #designTabs) button[aria-selected="true"] { opacity: 1; box-shadow: inset 0 4px 0 var(--mark); }
+.split { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 5px; }
+#designBtn { display: flex; align-items: center; gap: 6px; height: 40px; margin-bottom: 5px; padding: 0 13px 0 10px; border-radius: 11px; background: var(--red); color: #fff; font: 700 17px/1 var(--cond); }
+#designBtn svg { width: 19px; height: 19px; }
+
+/* the designer: the same sheet, with pages of its own */
+html[data-design="off"] #designer, html:not([data-design="off"]) #panel > :is(#presets, .pane, #tabs) { display: none; }
+#designer { display: flex; flex-direction: column; }
+#crew { display: flex; align-items: center; gap: 5px; padding: 0 calc(var(--right) + 14px) 7px calc(var(--left) + 14px); }
+#chips { flex: 1; display: flex; gap: 4px; }
+#chips button { flex: 0 1 46px; aspect-ratio: 1; border: 3px solid transparent; border-radius: 50%; overflow: hidden; background: var(--key); }
+#chips button[aria-pressed="true"] { border-color: var(--mark); }
+#chips canvas { display: block; width: 100% !important; height: 100% !important; }
+#another, #undoBtn { flex: none; display: grid; place-items: center; width: 42px; height: 44px; border-radius: 11px; font: 800 26px/1 var(--cond); }
+#another { background: var(--key); }
+#undoBtn { width: 36px; }
+#undoBtn:disabled { opacity: .35; }
+#undoBtn svg { width: 24px; height: 24px; }
+#doneBtn { flex: none; height: 44px; padding: 0 15px; border-radius: 11px; background: var(--mark); color: var(--on-mark); font: 700 18px/1 var(--cond); }
+#leaves { height: clamp(150px, 31vh, 240px); overflow: hidden auto; overscroll-behavior: contain; padding: 0 calc(var(--right) + 14px) 6px calc(var(--left) + 14px); scrollbar-width: none; }
+.leaf { display: none; }
+html[data-design="looks"] #looksLeaf, html[data-design="colours"] #coloursLeaf, html[data-design="body"] #bodyLeaf, html[data-design="face"] #faceLeaf, html[data-design="hair"] #hairLeaf { display: block; }
+.label small { margin-left: 4px; font: 600 15px/1 var(--cond); opacity: .75; }
+.tiles { display: flex; gap: 6px; margin: 0 -14px; padding: 1px 14px 5px; overflow-x: auto; scrollbar-width: none; }
+:is(.tiles, #parts)::-webkit-scrollbar { display: none; }
+.tiles button { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 3px solid transparent; border-radius: 13px; overflow: hidden; background: var(--key); }
+.tiles button[aria-pressed="true"] { border-color: var(--mark); }
+.tiles canvas { display: block; border-radius: 9px; }
+.tiles span { display: grid; place-items: center; min-height: 24px; padding: 0 3px 3px; font: 700 15px/1 var(--cond); white-space: nowrap; }
+#dice, #addPhoto { justify-content: center; gap: 5px; min-width: 78px; background: var(--red); color: #fff; }
+#dice svg { width: 40px; height: 40px; stroke-width: 1.8; }
+#dice path { stroke-width: 3.4; }
+#addPhoto svg { width: 28px; height: 28px; }
+#parts { display: flex; gap: 6px; margin: 0 -14px; padding: 1px 14px 9px; overflow-x: auto; scrollbar-width: none; }
+#parts button { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 11px 0 8px; border-radius: 11px; background: var(--key); font: 700 17px/1 var(--cond); }
+#parts button[aria-pressed="true"] { background: var(--mark); color: var(--on-mark); }
+#parts button:disabled { opacity: .4; }
+#parts i { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(128, 120, 105, .6); }
+#swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; }
+#swatches > :is(button, label) { height: 40px; border-radius: 11px; box-shadow: inset 0 0 0 1.5px rgba(128, 120, 105, .5); }
+#swatches > :is(button[aria-pressed="true"], label.on) { box-shadow: inset 0 0 0 3px var(--mark), inset 0 0 0 5px var(--panel); }
+#bestInk { grid-column: 1 / -1; background: var(--key); font: 700 17px/1 var(--cond); }
+#dyeLabel { position: relative; cursor: pointer; background: conic-gradient(#ff4d4d, #ffd93d, #5ae05a, #35c9ff, #6a5cff, #ff5ad0, #ff4d4d); }
+#dyeLabel:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+#dye { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#binPhoto { height: 40px; margin: 2px 0 4px; padding: 0 13px; border-radius: 11px; background: var(--key); font: 700 17px/1 var(--cond); }
+
+/* the photo booth */
+#booth { width: min(400px, calc(100% - 20px)); max-width: none; max-height: calc(100% - 20px); margin: auto; padding: 10px 14px calc(var(--bottom) + 12px); border: 0; border-radius: 18px; background: var(--panel); color: var(--text); overflow-y: auto; }
+#booth::backdrop { background: rgba(12, 11, 9, .72); }
+#booth header { display: flex; align-items: center; justify-content: space-between; }
+#booth h2 { margin: 0; font: 800 22px/1 var(--cond); }
+#booth svg { display: block; }
+#shutBooth { width: 44px; height: 44px; margin-right: -8px; display: grid; place-items: center; }
+#shutBooth svg { width: 24px; height: 24px; }
+#plateBox { position: relative; height: clamp(190px, 46vh, 400px); aspect-ratio: 3 / 4; margin: 0 auto; border-radius: 13px; overflow: hidden; background: #0c0b09; touch-action: none; }
+html[data-booth="placing"] #plateBox { cursor: grab; }
+#plateBox > :not(#ticker) { position: absolute; inset: 0; width: 100%; height: 100%; }
+#plateBox.mirror > :not(#ticker) { transform: scaleX(-1); }
+#lens { object-fit: cover; }
+html:not([data-booth="live"], [data-booth="counting"]) #lens, html:not([data-booth="placing"]) #plate { visibility: hidden; }
+#guide { stroke: #fff; stroke-width: 3.5; stroke-dasharray: 9 8; filter: drop-shadow(0 0 2px #000); }
+#ticker { position: absolute; inset: 0; display: none; place-items: center; color: #fff; font: 800 120px/1 var(--cond); text-shadow: 0 2px 14px #000; }
+html[data-booth="counting"] #ticker { display: grid; }
+#boothSays { min-height: 42px; margin: 8px 0; font-weight: 600; line-height: 1.3; text-align: center; }
+#booth div[class^="when"] { display: none; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+html:is([data-booth="choosing"], [data-booth="asking"], [data-booth="opening"]) .when-choosing, html:is([data-booth="live"], [data-booth="counting"]) .when-live, html[data-booth="placing"] .when-placing { display: grid !important; }
+html:is([data-booth="asking"], [data-booth="opening"], [data-booth="counting"]) #boothSide > div { visibility: hidden; } /* nothing to press, but nothing jumps */
+#boothSide button { grid-column: span 2; height: 46px; border-radius: 11px; background: var(--key); font: 700 18px/1 var(--cond); }
+#boothSide button.go { background: var(--red); color: #fff; }
+.when-choosing button { grid-column: 1 / -1 !important; }
+.when-live button, .when-placing .row { grid-column: span 3 !important; }
+#private { margin: 9px 0 0; font-size: 14.5px; line-height: 1.3; text-align: center; }
 
 /* a computer or a big tablet: a panel with everything in it */
 @media (min-width: 900px) and (min-height: 560px) {
-  #panel.shut > .pane { visibility: visible; transition: none; }
+  #panel.shut :is(.pane, #leaves, #designTabs) { visibility: visible; transition: none; }
   #panel { left: auto; right: 14px; top: 14px; bottom: auto; width: 326px; max-height: calc(100% - 28px); overflow-y: auto; padding: 12px 0 6px; border-radius: 18px; scrollbar-width: thin; scrollbar-color: var(--rest) transparent; }
   #panel.shut { transform: none; }
   #fold, #tabs { display: none; }
   #presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-bottom: 12px; }
   #presets button { flex-direction: column; justify-content: center; gap: 4px; height: 58px; padding: 0 2px; font-size: 15.5px; }
+  #designTabs { order: -1; margin: 0 0 8px; border: 0; }
+  #crew { order: -2; }
+  #leaves { height: auto; overflow: visible; }
+  #designTabs button[aria-selected="true"] { box-shadow: inset 0 -4px 0 var(--mark); }
+  #parts { flex-wrap: wrap; margin: 0; padding: 1px 0 9px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); margin: 0; padding: 1px 0 8px; overflow: visible; }
+  .tiles canvas { width: 100% !important; height: auto !important; }
   html[data-tab] .pane { display: block; padding-top: 12px; padding-bottom: 12px; border-top: 2px solid var(--rule); }
   .pane h2 { display: block; }
   #top { top: 14px; left: 14px; right: 354px; }
@@ -173,12 +252,19 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 }
 /* a phone on its side: the sheet stands up along the right */
 @media (max-height: 559px) and (min-width: 560px) {
-  #panel.shut > :is(.pane, #tabs) { visibility: visible; transition: none; }
+  #panel.shut :is(.pane, #tabs, #leaves, #designTabs) { visibility: visible; transition: none; }
   #panel { left: auto; right: 0; top: 0; width: min(330px, 46vw); overflow-y: auto; padding: 10px 0 calc(var(--bottom) + 4px); border-radius: 18px 0 0 18px; scrollbar-width: none; display: flex; flex-direction: column; }
   #panel.shut { transform: none; }
   #fold { display: none; }
   #tabs { order: -1; flex: none; margin: 0 0 8px; border: 0; }
-  #tabs button { height: 40px; }
+  #designTabs { order: -1; margin: 0 0 6px; border: 0; }
+  #designTabs button[aria-selected="true"] { box-shadow: inset 0 -4px 0 var(--mark); }
+  #crew { order: -2; }
+  #leaves { height: auto; overflow: visible; }
+  :is(#tabs, #designTabs) button { height: 40px; }
+  #booth[open] { width: min(620px, calc(100% - 20px)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; }
+  #booth header { grid-column: 2; }
+  #plateBox { grid-row: 1 / 3; height: min(320px, calc(100vh - 46px)); }
   #presets { flex: none; }
   #top { right: calc(min(330px, 46vw) + 12px); }
   #wind { grid-template-columns: 108px minmax(0, 1fr); gap: 4px 12px; }
@@ -188,7 +274,7 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 }
 @media (max-height: 640px) and (max-width: 559px) {
   .acts button { height: 40px; }
-  #tabs button { height: 42px; }
+  :is(#tabs, #designTabs) button { height: 42px; }
   .row { padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -266,8 +352,11 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
       </div>
       <label for="word"><span class="label">Chest lettering</span><input id="word" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="Blank"></label>
     </div>
-    <span class="label">Outfits</span>
-    <div id="outfits" role="group" aria-label="Outfits"></div>
+    <div class="split">
+      <span class="label">Outfits</span>
+      <button id="designBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4.2L16.3 4.5l3.2 3.2L8.7 18.5zM13.8 7l3.2 3.2"/></svg>Design a guy</button>
+    </div>
+    <div id="outfits" role="group" aria-label="Outfits"><button id="yours" data-outfit="mine" aria-label="Your own designs" aria-pressed="false" hidden><i></i><i></i><i></i></button></div>
     <p id="feedback">Found a bug or have an idea? <a href="https://github.com/mwarkentin/games/issues/new/choose" target="_blank" rel="noopener" data-feedback>Send feedback</a></p>
   </div>
 
@@ -276,7 +365,88 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
     <button id="skyTab" role="tab" aria-selected="false" aria-controls="skyPane">Sky</button>
     <button id="guysTab" role="tab" aria-selected="false" aria-controls="guysPane">The guys</button>
   </div>
+
+  <div id="designer" role="group" aria-label="Design a guy">
+    <div id="crew">
+      <div id="chips" role="group" aria-label="Which guy"></div>
+      <button id="another" aria-label="Put out another guy">+</button>
+      <button id="undoBtn" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5.5 5.5 0 0 1 0 11h-3.5"/></svg></button>
+      <button id="doneBtn">Done</button>
+    </div>
+    <div id="leaves">
+      <div class="leaf" id="looksLeaf" role="tabpanel" aria-labelledby="looksTab">
+        <span class="label">Start from</span>
+        <div class="tiles" id="lookTiles" role="group" aria-label="Looks to start from"><button id="dice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.2 8.2h.01M15.8 8.2h.01M12 12h.01M8.2 15.8h.01M15.8 15.8h.01"/></svg><span>Surprise me</span></button></div>
+      </div>
+      <div class="leaf" id="coloursLeaf" role="tabpanel" aria-labelledby="coloursTab">
+        <div id="parts" role="group" aria-label="What to colour"></div>
+        <div id="swatches" role="group" aria-label="Colours"><button id="bestInk" data-colour="" aria-pressed="false">Easiest to read</button><label id="dyeLabel"><input type="color" id="dye" aria-label="Any colour"></label></div>
+      </div>
+      <div class="leaf" id="bodyLeaf" role="tabpanel" aria-labelledby="bodyTab">
+        <div id="printRow"></div>
+        <div class="duo">
+          <label for="ownWord"><span class="label">His lettering</span><input id="ownWord" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="Blank"></label>
+          <label class="row" for="tall"><span>Height <output id="tallOut" for="tall"></output></span><input type="range" id="tall"></label>
+          <label class="row" for="wide"><span>Width <output id="wideOut" for="wide"></output></span><input type="range" id="wide"></label>
+          <label class="row" for="reach"><span>Arms <output id="reachOut" for="reach"></output></span><input type="range" id="reach"></label>
+        </div>
+      </div>
+      <div class="leaf" id="faceLeaf" role="tabpanel" aria-labelledby="faceTab">
+        <span class="label">Face <small id="photoName"></small></span>
+        <div class="tiles" id="photoTiles" role="group" aria-label="Face"><button id="addPhoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.3l1.4-2h5.6l1.4 2h2.3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.8" r="3.6"/></svg><span>Use a photo</span></button></div>
+        <button id="binPhoto" hidden>Delete this photo</button>
+        <div id="eyesRow"></div>
+        <div id="browsRow"></div>
+        <div id="mouthRow"></div>
+        <div id="extrasRow"></div>
+      </div>
+      <div class="leaf" id="hairLeaf" role="tabpanel" aria-labelledby="hairTab">
+        <div id="hairdoRow"></div>
+        <div id="hatRow"></div>
+      </div>
+    </div>
+    <div id="designTabs" role="tablist" aria-label="Designing">
+      <button id="looksTab" role="tab" aria-selected="true" aria-controls="looksLeaf">Looks</button>
+      <button id="coloursTab" role="tab" aria-selected="false" aria-controls="coloursLeaf">Colours</button>
+      <button id="bodyTab" role="tab" aria-selected="false" aria-controls="bodyLeaf">Body</button>
+      <button id="faceTab" role="tab" aria-selected="false" aria-controls="faceLeaf">Face</button>
+      <button id="hairTab" role="tab" aria-selected="false" aria-controls="hairLeaf">Hair</button>
+    </div>
+  </div>
 </section>
+
+<dialog id="booth" class="sentry-block" aria-labelledby="boothTitle">
+  <header><h2 id="boothTitle"></h2><button id="shutBooth" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div id="plateBox" tabindex="0" role="group" aria-label="The photo. Drag it to line the head up with the outline, or use the arrow keys.">
+    <video id="lens" playsinline muted></video>
+    <canvas id="plate" width="360" height="480"></canvas>
+    <svg id="guide" viewBox="0 0 360 480" aria-hidden="true"></svg>
+    <b id="ticker" aria-live="assertive"></b>
+  </div>
+  <div id="boothSide">
+    <p id="boothSays" role="status"></p>
+    <div class="when-choosing">
+      <button class="go" id="useCamera">Use the camera</button>
+      <button class="go pickPhoto">Choose a photo</button>
+      <button class="enough"></button>
+    </div>
+    <div class="when-live">
+      <button class="go" id="snapBtn">Take it</button>
+      <button id="turnCamera">Turn camera</button>
+      <button class="pickPhoto">Choose a photo</button>
+      <button class="enough"></button>
+    </div>
+    <div class="when-placing">
+      <label class="row" for="photoSize"><span>Size</span><input type="range" id="photoSize" min="-100" max="300"></label>
+      <label class="row" for="photoTilt"><span>Tilt</span><input type="range" id="photoTilt" min="-45" max="45"></label>
+      <button id="retake">Again</button>
+      <button id="flipPhoto">Flip</button>
+      <button class="go" id="keepShot"></button>
+    </div>
+    <p id="private">Photos stay on this device. They’re never sent anywhere.</p>
+  </div>
+  <input type="file" id="photoFile" accept="image/*" hidden>
+</dialog>
 
 <script>
 (() => {
@@ -527,17 +697,32 @@ class Dancer {
 
     // hair and fingers: ribbons of light fabric
     this.ribbons = [];
-    const ribbon = (root, dir, len, n, kind, w) => {
+    const ribbon = (root, dir, len, n, kind, w, more) => {
       const ids = [root];
       const p = local[root];
       for (let i = 1; i <= n; i++)
         ids.push(add(p[0] + (dir[0] * len * i) / n, p[1] + (dir[1] * len * i) / n, p[2] + (dir[2] * len * i) / n));
-      this.ribbons.push({ ids, kind, len, w, n });
+      this.ribbons.push({ ids, kind, len, w, n, blown: 1, twist: 0, ...more });
     };
     const rnd = mulberry(o.seed * 977 + 5);
-    for (let j = 0; j < NU; j += 2) {
-      const a = (2 * Math.PI * (j + 0.5)) / NU;
-      ribbon(B(NB - 1, j), [Math.cos(a) * 0.5, 0.85, Math.sin(a) * 0.5], 0.5 + 0.25 * rnd(), 5, 0, 0.055);
+    const { at, long, more, wide, links, out, blown = 1 } = o.hair; // from HAIR
+    for (const j of at) {
+      const a = (2 * Math.PI * (j + 0.5)) / NU,
+        crown = j < 0; // sewn to the middle of the top, not the rim
+      ribbon(
+        crown ? this.capTop : B(NB - 1, j),
+        crown ? [0, 0.95, 0] : [Math.cos(a) * out, 0.85, Math.sin(a) * out],
+        (long + more * rnd()) * (R / 0.25),
+        links,
+        0,
+        wide,
+        {
+          blown,
+          along: at.includes(-1) ? 0 : j, // the column of the rim that its width runs along
+          twist: blown < 0.3 ? (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd()) : 0, // turned from there, so that it shows from any side
+          loft: 1.1 + 0.32 * rnd(), // how far out from the middle of his head it hangs, next to his cloth
+        },
+      );
     }
     for (let s = 0; s < 2; s++)
       for (let j = 0; j < NA; j += 2) {
@@ -1464,7 +1649,7 @@ class Dancer {
         l2 = l * l,
         ph = ids[1] * 1.11;
       const p = pres[r.kind === 0 ? NB - 2 : node],
-        uj = p > 0 ? Math.sqrt((2 * p) / rho) * (r.kind === 0 ? 0.42 : 0.5) : 0;
+        uj = p > 0 ? Math.sqrt((2 * p) / rho) * (r.kind === 0 ? 0.42 * r.blown : 0.5) : 0;
       const tx = T[n3],
         ty = T[n3 + 1],
         tz = T[n3 + 2],
@@ -1525,6 +1710,7 @@ class Dancer {
             X[b + 2] -= dz * s;
           }
         }
+      if (r.blown < 0.3) this.drape(r, n3);
       for (let i = 1; i <= r.n; i++) {
         const q = ids[i] * 3;
         if (X[q + 1] < 0.03) X[q + 1] = 0.03;
@@ -1533,6 +1719,80 @@ class Dancer {
         V[q + 2] = (X[q + 2] - P[q + 2]) * idt;
       }
     }
+  }
+
+  // Hair that hangs lies on the outside of his head, not in it.
+  drape(r, top) {
+    const { X, C, T } = this,
+      R = this.o.radius * r.loft,
+      root = r.ids[0] * 3;
+    for (let i = 1; i <= r.n; i++) {
+      const q = r.ids[i] * 3;
+      let x = X[q] - C[top],
+        y = X[q + 1] - C[top + 1],
+        z = X[q + 2] - C[top + 2];
+      const up = x * T[top] + y * T[top + 1] + z * T[top + 2];
+      if (up > 0.02) continue;
+      x += (X[root] - C[top]) * 0.2 - up * T[top];
+      y += (X[root + 1] - C[top + 1]) * 0.2 - up * T[top + 1];
+      z += (X[root + 2] - C[top + 2]) * 0.2 - up * T[top + 2];
+      const d = Math.sqrt(x * x + y * y + z * z) + 1e-6;
+      if (d >= R) continue;
+      const s = ((R - d) / d) * 0.6;
+      X[q] += x * s;
+      X[q + 1] += y * s;
+      X[q + 2] += z * s;
+    }
+  }
+
+  // Takes over from a guy sewn to another size, or with other hair, in the middle of his dance, so that he grows or
+  // shrinks into this one. Everything's found as far along the old tubes as it is along these.
+  takeOver(d) {
+    const { NB, NR, X, V, rest } = this;
+    const between = (k, n, m) => {
+      const t = (k * (m - 1)) / (n - 1),
+        i = Math.min(m - 2, Math.floor(t));
+      return [i, t - i];
+    };
+    const point = (to, a, b, t) => {
+      for (let c = 0; c < 3; c++) {
+        X[to * 3 + c] = d.X[a * 3 + c] * (1 - t) + d.X[b * 3 + c] * t;
+        V[to * 3 + c] = d.V[a * 3 + c] * (1 - t) + d.V[b * 3 + c] * t;
+      }
+    };
+    const node = (to, a, b, t) => {
+      for (const k of ['sq', 'pres', 'Q', 'phase', 'snowAmt', 'shake']) this[k][to] = d[k][a] * (1 - t) + d[k][b] * t;
+      this.airN[to] = this.vol0[to] * ((d.airN[a] / d.vol0[a]) * (1 - t) + (d.airN[b] / d.vol0[b]) * t);
+      for (let c = 0; c < 3; c++) this.lastV[to * 3 + c] = d.lastV[a * 3 + c] * (1 - t) + d.lastV[b * 3 + c] * t;
+    };
+    for (let k = 0; k < NB; k++) {
+      const [i, t] = between(k, NB, d.NB);
+      node(k, i, i + 1, t);
+      if (k > 0) for (let j = 0; j < NU; j++) point(this.B(k, j), d.B(i, j), d.B(i + 1, j), t); // his foot stays strapped down
+    }
+    for (let s = 0; s < 2; s++) {
+      for (let m = 1; m < NR; m++) {
+        const [i, t] = between(m, NR, d.NR);
+        for (let j = 0; j < NA; j++) point(this.A(s, m, j), d.A(s, i, j), d.A(s, i + 1, j), t);
+      }
+      for (let m = 0; m < NR - 1; m++) {
+        const [i, t] = between(m, NR - 1, d.NR - 1),
+          from = d.NB + s * (d.NR - 1) + i;
+        node(NB + s * (NR - 1) + m, from, from + 1, t);
+      }
+      point(this.capArm[s], d.capArm[s], d.capArm[s], 0);
+    }
+    point(this.capTop, d.capTop, d.capTop, 0);
+    for (const { ids } of this.ribbons)
+      for (const i of ids.slice(1))
+        for (let c = 0; c < 3; c++) {
+          X[i * 3 + c] = X[ids[0] * 3 + c] + rest[i * 3 + c] - rest[ids[0] * 3 + c];
+          V[i * 3 + c] = V[ids[0] * 3 + c];
+        }
+    this.P.set(X);
+    this.armQ = d.armQ.slice();
+    for (const k of ['fanQ', 'fanS', 'time', 'wet', 'ventQ', 'hot']) this[k] = d[k];
+    this.ringGeometry();
   }
 
   // One row of threads between points a, a+step, ... and b, b+step, ...
@@ -2016,6 +2276,9 @@ const V3 = {
   },
   sub(a, b) {
     return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  },
+  add(a, b) {
+    return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   },
   mix(a, b, t) {
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -4649,6 +4912,823 @@ function paintReader(lines) {
   return true;
 }
 
+/* ---- what a guy can wear ---- */
+// A look is everything about one guy that can be chosen: his colours, print, face, hair and hat, how he's sewn, and
+// what it says on his chest. Every drawing here is in metres, x across him from the middle of his front as we see him
+// and y up, so the same ones make the print on his cloth and the pictures on the designer's buttons.
+const INK = '#141414';
+const lum = (colour) => {
+  const [r, g, b] = rgb(colour);
+  return r * 0.3 + g * 0.59 + b * 0.11;
+};
+const starPath = (x, cx, cy, r) => {
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 + Math.PI / 2,
+      q = i % 2 ? r * 0.45 : r;
+    x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * q, cy + Math.sin(a) * q);
+  }
+  x.closePath();
+};
+const heartPath = (x, cx, cy, r) => {
+  x.moveTo(cx, cy - r);
+  x.bezierCurveTo(cx - r * 1.7, cy + r * 0.1, cx - r * 0.9, cy + r * 1.35, cx, cy + r * 0.45);
+  x.bezierCurveTo(cx + r * 0.9, cy + r * 1.35, cx + r * 1.7, cy + r * 0.1, cx, cy - r);
+};
+// A pen for a canvas that's been turned to metres. Lines are light on a guy too dark for ink.
+const penFor = (x, look) => ({
+  x,
+  look,
+  ink: lum(look.body) < 60 ? '#f3e7cf' : INK,
+  oval(px, py, rx, ry, colour, turn = 0) {
+    x.beginPath();
+    x.ellipse(px, py, rx, ry, turn, 0, 7);
+    x.fillStyle = colour;
+    x.fill();
+  },
+  shape(colour, draw) {
+    x.beginPath();
+    draw(x);
+    x.fillStyle = colour;
+    x.fill();
+  },
+  line(width, colour, draw) {
+    x.beginPath();
+    draw(x);
+    x.lineWidth = width;
+    x.strokeStyle = colour;
+    x.lineCap = x.lineJoin = 'round';
+    x.stroke();
+  },
+});
+
+// Prints. `cut` is the cloth it goes on: C metres round, and up to his neck, above which he's plain so that his face
+// shows. h is how that compares with an ordinary guy's. Each meets itself where the cloth is sewn up, round the back.
+const PRINTS = {
+  plain: ['Plain', () => {}],
+  dipped: ['Dipped', ({ x }, { C, h }) => x.fillRect(-C / 2, 0, C, 1.35 * h)],
+  rings: [
+    'Rings',
+    ({ x }, { C, h }) => {
+      for (const y of [2.05, 2.5]) x.fillRect(-C / 2, y * h, C, 0.22 * h);
+    },
+  ],
+  bands: [
+    'Bands',
+    ({ x }, { C, neck }) => {
+      for (let y = 0.5; y < Math.min(3.4, neck - 0.3); y += 1.05) x.fillRect(-C / 2, y, C, 0.5);
+    },
+  ],
+  hoops: [
+    'Hoops',
+    ({ x }, { C, neck }) => {
+      for (let y = 0.2; y < neck - 0.1; y += 0.4) x.fillRect(-C / 2, y, C, 0.17);
+    },
+  ],
+  stripes: [
+    'Stripes',
+    ({ x }, { C, h }) => {
+      x.fillRect(-C / 2, 0, C, 0.8 * h);
+      for (const u of [-0.375, -0.125, 0.125, 0.375]) x.fillRect(C * (u - 0.0275), 0.7 * h, C * 0.055, 2.3 * h);
+    },
+  ],
+  spiral: [
+    'Barber’s pole',
+    ({ x }, { C, neck }) => {
+      const rise = 0.95;
+      x.beginPath();
+      for (let y = -rise; y < neck; y += rise) {
+        x.moveTo(-C / 2, y);
+        x.lineTo(C / 2, y + rise);
+        x.lineTo(C / 2, y + rise * 1.45);
+        x.lineTo(-C / 2, y + rise * 0.45);
+      }
+      x.fill();
+    },
+  ],
+  dots: ['Spots', (p, cut) => scatter(cut, 6, (cx, cy, d) => p.oval(cx, cy, d * 0.3, d * 0.3, p.x.fillStyle))],
+  stars: ['Stars', (p, cut) => scatter(cut, 5, (cx, cy, d) => p.shape(p.x.fillStyle, (x) => starPath(x, cx, cy, d * 0.38)))],
+  hearts: ['Hearts', (p, cut) => scatter(cut, 5, (cx, cy, d) => p.shape(p.x.fillStyle, (x) => heartPath(x, cx, cy, d * 0.26)))],
+  checks: [
+    'Checks',
+    ({ x }, { C, neck }) => {
+      const d = C / 8;
+      for (let r = 0; r * d < neck; r++) for (let c = r % 2; c < 8; c += 2) x.fillRect(c * d - C / 2, r * d, d, d);
+    },
+  ],
+  diamonds: [
+    'Diamonds',
+    ({ x }, { C, neck }) => {
+      const d = C / 6;
+      x.beginPath();
+      for (let y = 0; y < neck + d; y += d * 1.7)
+        for (let c = 0; c <= 6; c++) {
+          const cx = c * d - C / 2;
+          x.moveTo(cx, y - d * 0.85);
+          x.lineTo(cx + d / 2, y);
+          x.lineTo(cx, y + d * 0.85);
+          x.lineTo(cx - d / 2, y);
+        }
+      x.fill();
+    },
+  ],
+  zigzag: [
+    'Zigzag',
+    ({ x }, { C, neck }) => {
+      const d = C / 12;
+      x.beginPath();
+      for (let y = 0.3; y < neck; y += 0.62) {
+        for (let c = 0; c <= 12; c++) x[c ? 'lineTo' : 'moveTo'](c * d - C / 2, y + (c % 2) * 0.2);
+        for (let c = 12; c >= 0; c--) x.lineTo(c * d - C / 2, y + (c % 2) * 0.2 + 0.24);
+      }
+      x.fill();
+    },
+  ],
+  flames: [
+    'Flames',
+    ({ x }, { C, h }) => {
+      const tips = [2.5, 1.7, 2.15, 1.55, 2.35, 1.8],
+        d = C / tips.length;
+      x.beginPath();
+      x.moveTo(-C / 2, 0);
+      x.lineTo(-C / 2, 0.95 * h);
+      tips.forEach((tip, i) => {
+        const at = i * d - C / 2;
+        x.bezierCurveTo(at + d * 0.1, 1.5 * h, at + d * 0.75, 1.4 * h, at + d * 0.42, tip * h);
+        x.bezierCurveTo(at + d * 1.15, 1.75 * h, at + d * 0.85, 1.1 * h, at + d, 0.95 * h);
+      });
+      x.lineTo(C / 2, 0);
+      x.fill();
+    },
+  ],
+  cow: [
+    'Cow',
+    (p, { C, neck }) => {
+      const luck = mulberry(11);
+      for (let y = 0.3; y < neck; y += 0.42)
+        for (let c = 0; c < 3; c++) {
+          const cx = ((c + (Math.round(y / 0.42) % 2) * 0.5 + luck() * 0.45) / 3) * C - C / 2,
+            r = 0.1 + luck() * 0.09;
+          for (const s of [-1, 0, 1]) {
+            p.oval(cx + s * C, y, r * 1.2, r, p.x.fillStyle);
+            p.oval(cx + s * C + r * 0.7, y + r * 0.55, r * 0.7, r * 0.75, p.x.fillStyle);
+          }
+        }
+    },
+  ],
+  fade: [
+    'Fade',
+    ({ x, look }, { C, neck }) => {
+      const blend = x.createLinearGradient(0, 0, 0, neck);
+      blend.addColorStop(0.08, look.trim);
+      blend.addColorStop(0.95, look.body);
+      x.fillStyle = blend;
+      x.fillRect(-C / 2, 0, C, neck);
+    },
+  ],
+  suit: [
+    'Suit',
+    (p, { C, neck, k }) => {
+      const { x } = p,
+        deep = neck - 1.35;
+      x.fillRect(-C / 2, 0, C, neck);
+      p.shape('#fbf9f2', () => {
+        x.moveTo(-0.2 * k, neck);
+        x.lineTo(0, deep);
+        x.lineTo(0.2 * k, neck);
+      });
+      for (const s of [-1, 1])
+        p.shape('rgba(255,255,255,.2)', () => {
+          x.moveTo(s * 0.2 * k, neck);
+          x.lineTo(0, deep);
+          x.lineTo(s * 0.25 * k, neck - 0.6);
+          x.lineTo(s * 0.31 * k, neck);
+        });
+      for (const y of [0.3, 0.62]) p.oval(0, neck - y, 0.022, 0.022, INK);
+    },
+  ],
+};
+// Rows of something round him, `across` to a row, each row between the last one's.
+function scatter({ C, neck }, across, draw) {
+  const d = C / across;
+  for (let r = 0, y = d * 0.8; y < neck - d * 0.3; r++, y += d * 0.95)
+    for (let c = 0; c <= across; c++) draw((c + (r % 2) / 2) * d - C / 2, y, d);
+}
+
+// Eyes and brows are drawn from between his eyes, mouths from the middle of his mouth.
+const each = (draw) => (p) => {
+  for (const s of [-1, 1]) draw(p, s);
+};
+function eyeball(p, at, { r = 0.145, tall = 1, px = 0.02, py = -0.02 } = {}) {
+  p.oval(at, 0, r + 0.018, (r + 0.03) * tall, INK);
+  p.oval(at, 0, r, (r + 0.012) * tall, '#fff');
+  p.oval(at + px, py, 0.062, 0.075, INK);
+  p.oval(at + px - 0.02, py + 0.03, 0.02, 0.022, '#fff');
+}
+const EYES = {
+  round: ['Round', each((p, s) => eyeball(p, s * 0.155))],
+  tall: ['Tall', each((p, s) => eyeball(p, s * 0.155, { tall: 1.15 }))],
+  googly: ['Googly', each((p, s) => eyeball(p, s * 0.155, { r: s < 0 ? 0.115 : 0.145, px: s * -0.045, py: 0.03 * s }))],
+  wink: [
+    'Winking',
+    (p) => {
+      eyeball(p, -0.155);
+      p.line(0.045, p.ink, (x) => {
+        x.moveTo(0.06, 0.02);
+        x.quadraticCurveTo(0.16, 0.12, 0.27, 0.01);
+      });
+    },
+  ],
+  sleepy: [
+    'Sleepy',
+    each((p, s) => {
+      const { x } = p;
+      eyeball(p, s * 0.155, { py: -0.045 });
+      p.shape(p.look.body, () => x.ellipse(s * 0.155, 0, 0.146, 0.158, 0, 0, Math.PI));
+      p.shape('rgba(0,0,0,.14)', () => x.ellipse(s * 0.155, 0, 0.146, 0.158, 0, 0, Math.PI));
+      p.line(0.03, p.ink, () => {
+        x.moveTo(s * 0.155 - 0.15, 0);
+        x.lineTo(s * 0.155 + 0.15, 0);
+      });
+    }),
+  ],
+  happy: [
+    'Happy',
+    each((p, s) =>
+      p.line(0.045, p.ink, (x) => {
+        x.moveTo(s * 0.155 - 0.11, -0.05);
+        x.quadraticCurveTo(s * 0.155, 0.17, s * 0.155 + 0.11, -0.05);
+      }),
+    ),
+  ],
+  dots: [
+    'Button',
+    each((p, s) => {
+      p.oval(s * 0.13, 0, 0.055, 0.085, p.ink);
+      if (p.ink === INK) p.oval(s * 0.13 - 0.018, 0.035, 0.018, 0.022, '#fff');
+    }),
+  ],
+  lashes: [
+    'Lashes',
+    each((p, s) => {
+      for (const [a, b] of [
+        [0.35, 0.3],
+        [0.75, 0.31],
+        [1.15, 0.3],
+      ])
+        p.line(0.026, p.ink, (x) => {
+          x.moveTo(s * (0.155 + Math.cos(a) * 0.14), Math.sin(a) * 0.15);
+          x.lineTo(s * (0.155 + Math.cos(a) * b * 0.8), Math.sin(a) * b * 0.8);
+        });
+      eyeball(p, s * 0.155, { r: 0.13 });
+    }),
+  ],
+  shades: [
+    'Sunglasses',
+    (p) => {
+      const { x } = p;
+      for (const s of [-1, 1]) {
+        const lens = () => {
+          x.moveTo(s * 0.02, 0.12);
+          x.lineTo(s * 0.3, 0.13);
+          x.quadraticCurveTo(s * 0.33, -0.16, s * 0.17, -0.16);
+          x.quadraticCurveTo(s * 0.03, -0.15, s * 0.02, 0.12);
+        };
+        if (p.ink !== INK) p.line(0.03, p.ink, lens);
+        p.shape(INK, lens);
+      }
+      x.fillStyle = p.ink;
+      x.fillRect(-0.05, 0.05, 0.1, 0.06);
+      for (const s of [-1, 1])
+        p.shape('rgba(255,255,255,.75)', () => {
+          x.moveTo(s * 0.17 - 0.09, 0.08);
+          x.lineTo(s * 0.17 - 0.03, 0.08);
+          x.lineTo(s * 0.17 - 0.1, -0.06);
+        });
+    },
+  ],
+  stars: [
+    'Starry',
+    each((p, s) => {
+      p.line(0.04, INK, (x) => starPath(x, s * 0.16, 0, 0.16));
+      p.shape('#ffd23f', (x) => starPath(x, s * 0.16, 0, 0.16));
+    }),
+  ],
+  hearts: [
+    'Smitten',
+    each((p, s) => {
+      p.line(0.04, INK, (x) => heartPath(x, s * 0.16, -0.01, 0.12));
+      p.shape('#ff2d55', (x) => heartPath(x, s * 0.16, -0.01, 0.12));
+      p.oval(s * 0.16 - 0.055, 0.055, 0.02, 0.026, 'rgba(255,255,255,.8)');
+    }),
+  ],
+  crossed: [
+    'Knocked out',
+    each((p, s) =>
+      p.line(0.05, p.ink, (x) => {
+        for (const d of [-1, 1]) {
+          x.moveTo(s * 0.155 - 0.09, d * -0.09);
+          x.lineTo(s * 0.155 + 0.09, d * 0.09);
+        }
+      }),
+    ),
+  ],
+  cyclops: [
+    'Just the one',
+    (p) => {
+      p.oval(0, 0, 0.228, 0.236, INK);
+      p.oval(0, 0, 0.208, 0.214, '#fff');
+      p.oval(0.02, -0.02, 0.112, 0.118, '#1a8f5a');
+      p.oval(0.02, -0.02, 0.068, 0.078, INK);
+      p.oval(-0.012, 0.022, 0.026, 0.03, '#fff');
+    },
+  ],
+  robot: [
+    'Robot',
+    (p) => {
+      const { x } = p;
+      p.line(0.05, INK, () => x.rect(-0.27, -0.09, 0.54, 0.18));
+      p.shape('#10242b', () => x.rect(-0.27, -0.09, 0.54, 0.18));
+      for (const s of [-1, 1]) p.shape('#3df0ff', () => x.rect(s * 0.145 - 0.07, -0.045, 0.14, 0.09));
+    },
+  ],
+};
+const brow = (width, from, to, bow = 0) => each((p, s) => {
+  p.line(width, p.ink, (x) => {
+    x.moveTo(s * from[0], from[1]);
+    x.quadraticCurveTo((s * (from[0] + to[0])) / 2, (from[1] + to[1]) / 2 + bow, s * to[0], to[1]);
+  });
+});
+const BROWS = {
+  none: ['None', () => {}],
+  raised: ['Raised', brow(0.04, [0.06, 0.235], [0.28, 0.225], 0.08)],
+  worried: ['Worried', brow(0.045, [0.08, 0.29], [0.25, 0.25])],
+  cross: ['Cross', brow(0.055, [0.05, 0.185], [0.29, 0.285])],
+  one: [
+    'One up',
+    (p) => {
+      p.line(0.045, p.ink, (x) => {
+        x.moveTo(-0.27, 0.21);
+        x.lineTo(-0.06, 0.2);
+        x.moveTo(0.06, 0.27);
+        x.quadraticCurveTo(0.19, 0.39, 0.29, 0.24);
+      });
+    },
+  ],
+  bushy: ['Bushy', brow(0.1, [0.075, 0.25], [0.25, 0.25], 0.05)],
+};
+// the open grin, and what's in it
+function grin(p, teeth) {
+  const { x } = p;
+  const lips = () => {
+    x.moveTo(-0.26, 0.12);
+    x.quadraticCurveTo(0, 0.02, 0.26, 0.12);
+    x.quadraticCurveTo(0.2, -0.23, 0, -0.23);
+    x.quadraticCurveTo(-0.2, -0.23, -0.26, 0.12);
+  };
+  p.shape(INK, lips);
+  x.save();
+  x.beginPath();
+  lips();
+  x.clip();
+  p.oval(0, -0.22, 0.14, 0.1, '#ff6b7d');
+  teeth();
+  x.restore();
+  p.line(0.022, p.ink, lips);
+}
+const upperTeeth = (x) => {
+  x.moveTo(-0.24, 0.14);
+  x.quadraticCurveTo(0, 0.02, 0.24, 0.14);
+  x.lineTo(0.22, 0.04);
+  x.quadraticCurveTo(0, -0.04, -0.22, 0.04);
+};
+const curve = (p, a, b, c, width = 0.045) =>
+  p.line(width, p.ink, (x) => {
+    x.moveTo(...a);
+    x.quadraticCurveTo(...b, ...c);
+  });
+const MOUTHS = {
+  grin: ['Big grin', (p) => grin(p, () => p.shape('#fff', upperTeeth))],
+  gap: [
+    'Gappy grin',
+    (p) =>
+      grin(p, () => {
+        p.shape('#fff', upperTeeth);
+        p.shape(INK, (x) => x.rect(-0.03, -0.1, 0.085, 0.3));
+      }),
+  ],
+  smile: ['Smile', (p) => curve(p, [-0.22, 0.05], [0, -0.17], [0.22, 0.05])],
+  smirk: ['Smirk', (p) => curve(p, [-0.16, 0.02], [0.04, -0.14], [0.21, 0.1])],
+  tongue: [
+    'Tongue out',
+    (p) => {
+      const tongue = (x) => {
+        x.moveTo(0.02, -0.03);
+        x.quadraticCurveTo(0.03, -0.24, 0.11, -0.23);
+        x.quadraticCurveTo(0.19, -0.22, 0.16, 0.01);
+      };
+      curve(p, [-0.24, 0.06], [0, -0.12], [0.24, 0.08]);
+      p.shape('#ff5d74', tongue);
+      p.line(0.02, p.ink, tongue);
+    },
+  ],
+  oh: [
+    'Oh!',
+    (p) => {
+      if (p.ink !== INK) p.oval(0, -0.03, 0.155, 0.195, p.ink);
+      p.oval(0, -0.03, 0.135, 0.175, INK);
+      p.oval(0, -0.11, 0.08, 0.07, '#ff6b7d');
+    },
+  ],
+  teeth: [
+    'Gritted teeth',
+    (p) => {
+      const { x } = p;
+      const box = () => x.roundRect(-0.23, -0.1, 0.46, 0.2, 0.07);
+      p.line(0.045, p.ink, box);
+      p.shape('#fff', box);
+      p.line(0.016, INK, () => {
+        x.moveTo(-0.22, 0);
+        x.lineTo(0.22, 0);
+        for (let i = -2; i <= 2; i++) {
+          x.moveTo(i * 0.078, -0.095);
+          x.lineTo(i * 0.078, 0.095);
+        }
+      });
+    },
+  ],
+  fangs: [
+    'Fangs',
+    (p) => {
+      for (const s of [-1, 1]) {
+        const fang = (x) => {
+          x.moveTo(s * 0.075, -0.045);
+          x.lineTo(s * 0.115, -0.2);
+          x.lineTo(s * 0.16, -0.015);
+        };
+        p.line(0.024, p.ink, fang);
+        p.shape('#fff', fang);
+      }
+      curve(p, [-0.24, 0.06], [0, -0.14], [0.24, 0.06]);
+    },
+  ],
+  lips: [
+    'Kiss',
+    (p) => {
+      const { x } = p;
+      const pout = () => {
+        x.moveTo(-0.17, 0);
+        x.quadraticCurveTo(-0.08, 0.14, 0, 0.07);
+        x.quadraticCurveTo(0.08, 0.14, 0.17, 0);
+        x.quadraticCurveTo(0, -0.21, -0.17, 0);
+      };
+      p.line(0.03, INK, pout);
+      p.shape('#e8173e', pout);
+      p.line(0.02, '#7d0a22', () => {
+        x.moveTo(-0.15, 0);
+        x.quadraticCurveTo(0, -0.05, 0.15, 0);
+      });
+    },
+  ],
+  wobble: [
+    'Queasy',
+    (p) =>
+      p.line(0.045, p.ink, (x) => {
+        x.moveTo(-0.24, -0.02);
+        for (let i = 0; i < 4; i++) x.quadraticCurveTo(-0.18 + i * 0.12, i % 2 ? -0.13 : 0.09, -0.12 + i * 0.12, -0.02);
+      }),
+  ],
+  frown: ['Frown', (p) => curve(p, [-0.2, -0.09], [0, 0.14], [0.2, -0.09])],
+  flat: ['Unmoved', (p) => curve(p, [-0.18, 0], [0, 0], [0.18, 0])],
+};
+// Extras are drawn from the top of his head, down past his chin; he can have any number of them. Those listed before
+// `blush` go under his eyes and mouth, the rest over them.
+const EXTRAS = {
+  beard: [
+    'Beard',
+    (p) => {
+      const { x } = p;
+      p.shape(p.look.hair, () => {
+        x.moveTo(-0.39, -0.8);
+        x.quadraticCurveTo(-0.3, -0.98, -0.2, -0.95);
+        x.quadraticCurveTo(0, -0.9, 0.2, -0.95);
+        x.quadraticCurveTo(0.3, -0.98, 0.39, -0.8);
+        x.lineTo(0.37, -1.3);
+        for (let i = 0; i < 6; i++) {
+          const at = 0.37 - (i + 1) * 0.1233,
+            low = -1.3 - 0.24 * Math.sin(((i + 1) / 6) * Math.PI);
+          x.quadraticCurveTo(at + 0.09, low - 0.13, at, low);
+        }
+      });
+    },
+  ],
+  blush: ['Blush', each((p, s) => p.oval(s * 0.27, -0.93, 0.05, 0.04, 'rgba(255,90,90,.38)'))],
+  freckles: [
+    'Freckles',
+    each((p, s) => {
+      for (const [x, y] of [
+        [0.2, -0.86],
+        [0.27, -0.835],
+        [0.31, -0.9],
+        [0.235, -0.925],
+      ])
+        p.oval(s * x, y, 0.014, 0.014, p.ink === INK ? 'rgba(70,25,10,.6)' : p.ink);
+    }),
+  ],
+  plaster: [
+    'Plaster',
+    ({ x }) => {
+      x.save();
+      x.translate(-0.26, -0.9);
+      x.rotate(0.6);
+      x.fillStyle = '#f0c391';
+      x.beginPath();
+      x.roundRect(-0.12, -0.04, 0.24, 0.08, 0.04);
+      x.fill();
+      x.fillStyle = '#d99f66';
+      x.fillRect(-0.04, -0.04, 0.08, 0.08);
+      x.restore();
+    },
+  ],
+  nose: [
+    'Red nose',
+    (p) => {
+      p.oval(0, -0.85, 0.1, 0.1, INK);
+      p.oval(0, -0.85, 0.084, 0.084, '#f0202c');
+      p.oval(-0.03, -0.818, 0.022, 0.018, 'rgba(255,255,255,.85)');
+    },
+  ],
+  moustache: [
+    'Moustache',
+    (p) => {
+      const half = (s) => (x) => {
+        x.moveTo(0, -0.95);
+        x.bezierCurveTo(s * 0.08, -0.88, s * 0.2, -0.93, s * 0.24, -1);
+        x.quadraticCurveTo(s * 0.29, -1.04, s * 0.33, -0.95);
+        x.bezierCurveTo(s * 0.34, -1.12, s * 0.12, -1.14, 0, -1.01);
+      };
+      for (const s of [-1, 1]) p.line(0.03, p.ink, half(s));
+      for (const s of [-1, 1]) p.shape(p.look.hair, half(s));
+    },
+  ],
+  specs: [
+    'Glasses',
+    (p) =>
+      p.line(0.034, p.ink === INK ? '#26211c' : p.ink, (x) => {
+        for (const s of [-1, 1]) {
+          x.moveTo(s * 0.17 + 0.165, -0.62);
+          x.ellipse(s * 0.17, -0.62, 0.165, 0.18, 0, 0, 7);
+          x.moveTo(s * 0.335, -0.6);
+          x.lineTo(s * 0.52, -0.55);
+        }
+        x.moveTo(-0.01, -0.6);
+        x.lineTo(0.01, -0.6);
+      }),
+  ],
+  patch: [
+    'Eye patch',
+    (p) => {
+      const far = Math.PI * 0.25;
+      const cloth = p.ink === INK ? '#1b1712' : '#b3202a';
+      p.line(0.035, cloth, (x) => {
+        x.moveTo(-far, -0.24);
+        x.lineTo(0.155, -0.56);
+        x.lineTo(far, -0.4);
+      });
+      p.shape(cloth, (x) => {
+        x.moveTo(-0.02, -0.5);
+        x.lineTo(0.34, -0.45);
+        x.quadraticCurveTo(0.34, -0.83, 0.17, -0.84);
+        x.quadraticCurveTo(0.0, -0.82, -0.02, -0.5);
+      });
+    },
+  ],
+  bowtie: [
+    'Bow tie',
+    (p) => {
+      const wings = (x) => {
+        for (const s of [-1, 1]) {
+          x.moveTo(0, -1.5);
+          x.lineTo(s * 0.23, -1.38);
+          x.quadraticCurveTo(s * 0.27, -1.5, s * 0.23, -1.62);
+          x.lineTo(0, -1.5);
+        }
+      };
+      const colour = p.look.print === 'suit' ? INK : p.look.trim;
+      p.line(0.035, lum(colour) < 60 ? '#f3e7cf' : INK, wings);
+      p.shape(colour, wings);
+      p.oval(0, -1.5, 0.05, 0.06, INK);
+      p.oval(0, -1.5, 0.036, 0.046, colour);
+    },
+  ],
+};
+const UNDER = ['beard'];
+
+// Hair is ribbons sewn round the rim of his head. Each style says which of the rim's NU columns have one, counting round
+// from his left side past his face (-1 is the middle of the top), and for each: how long, how wide, how many links, and
+// how far out it leans. `blown` is how much of the air from his vent it catches: with little, it hangs down over his
+// head instead. `scalp` is how far down his head is printed to match, in front and behind.
+const all = Array.from({ length: NU }, (_, j) => j);
+const beside = all.filter((j) => j < 1 || j > 8); // all of them that keep out of his eyes
+const HAIR = {
+  tufts: ['Tufts', { at: all.filter((j) => j % 2 === 0), long: 0.5, more: 0.25, wide: 0.055, links: 5, out: 0.5 }],
+  none: ['Bald', { at: [] }],
+  big: ['Big hair', { at: all, long: 0.5, more: 0.15, wide: 0.1, links: 4, out: 1.5, blown: 0.75, scalp: [0.2, 0.5] }],
+  spikes: ['Spikes', { at: all.filter((j) => j % 2 === 0), long: 0.3, more: 0.06, wide: 0.12, links: 2, out: 0.35, scalp: [0.17, 0.4] }],
+  mohawk: ['Mohawk', { at: [4, 5, -1, -1, -1, 14, 15], long: 0.62, more: 0.12, wide: 0.17, links: 4, out: 0.1 }],
+  long: ['Long', { at: [...beside, ...beside], long: 1.15, more: 0.3, wide: 0.1, links: 7, out: 1.2, blown: 0.05, scalp: [0.25, 1] }],
+  bunches: ['Bunches', { at: [19, 19, 0, 0, 1, 8, 9, 9, 10, 10], long: 0.75, more: 0.15, wide: 0.1, links: 5, out: 2.4, blown: 0.12, scalp: [0.25, 0.75] }],
+  streamers: ['Streamers', { at: [1, 5, 8, 11, 15, 18], long: 1.9, more: 0.5, wide: 0.07, links: 9, out: 0.4 }],
+};
+// Under a hat, hair that would stand up is squashed out sideways, clear of his face.
+function hairOf(look) {
+  const hair = HAIR[look.hairdo][1];
+  if (!HATS[look.hat][1]?.covers || !hair.at.length || hair.blown < 0.3) return hair;
+  return { ...hair, at: hair.at.filter((j) => beside.includes(j)), long: Math.min(0.5, hair.long), out: 1.6, blown: 0.12 };
+}
+const shade = (colour, by) => `#${rgb(colour).map((v) => Math.min(255, Math.round(v * by)).toString(16).padStart(2, '0')).join('')}`;
+// The colours its ribbons take in turn: his own among them, or, once his head's printed to match, shades of the one.
+const strands = ({ hairdo, hair, body }) => [hair, HAIR[hairdo][1].scalp ? shade(hair, 0.8) : hair, HAIR[hairdo][1].scalp ? shade(hair, 1.15) : body];
+
+// Hats are triangles sitting on the rim of his head, y up and z the way he faces, spun like pots on a wheel.
+class Hat {
+  constructor(make) {
+    this.at = [];
+    this.normal = [];
+    this.paint = []; // per corner: 0, the hat's own colour, or 1, its trimmings'
+    this.tri = [];
+    this.spins = Infinity; // corners from here on turn round: a propeller
+    this.covers = false; // whether his hair's under it
+    make(this);
+  }
+  // The outline, [radius, height] from the bottom up, turned round. `bend` moves a corner once it's there.
+  spin(outline, paint, { n = 16, bend = (q) => q } = {}) {
+    const point = ([r, h], a) => bend([r * Math.cos(a), h, r * Math.sin(a)], a, r);
+    for (let k = 0; k < outline.length - 1; k++) {
+      const from = this.at.length / 3,
+        wide = outline[k][0] > outline[k + 1][0] ? outline[k] : outline[k + 1];
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * 2 * Math.PI,
+          low = point(outline[k], a),
+          high = point(outline[k + 1], a),
+          round = V3.sub(point(wide, a + 0.05), point(wide, a - 0.05)),
+          up = V3.sub(high, low),
+          out = V3.norm([
+            up[1] * round[2] - up[2] * round[1],
+            up[2] * round[0] - up[0] * round[2],
+            up[0] * round[1] - up[1] * round[0],
+          ]);
+        for (const q of [low, high]) {
+          this.at.push(...q);
+          this.normal.push(...out);
+          this.paint.push(typeof paint === 'function' ? paint(k, i) : paint);
+        }
+        const c = from + i * 2;
+        if (i < n) this.tri.push(c, c + 1, c + 2, c + 2, c + 1, c + 3);
+      }
+    }
+    return this;
+  }
+  ball(x, y, z, r, paint) {
+    const outline = [-1, -0.7, 0, 0.7, 1].map((h) => [r * Math.sqrt(1 - h * h), r * h]);
+    return this.spin(outline, paint, { n: 8, bend: ([a, b, c]) => [a + x, b + y, c + z] });
+  }
+}
+const HATS = {
+  none: ['None'],
+  party: [
+    'Party hat',
+    new Hat((hat) => {
+      hat.covers = true;
+      const rows = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => [0.2 * (1 - t) + 0.004, 0.52 * t - 0.03]);
+      hat.spin(rows, (k) => k % 2).ball(0, 0.52, 0, 0.055, 1);
+    }),
+  ],
+  topper: [
+    'Top hat',
+    new Hat((hat) => {
+      hat.covers = true;
+      const curl = ([x, y, z], a, r) => [x, y + (r > 0.25 ? 0.05 * Math.cos(a) ** 2 : 0), z];
+      hat.spin([[0.18, -0.01], [0.34, -0.005], [0.34, 0.02], [0.18, 0.025]], 0, { bend: curl, n: 20 });
+      hat.spin([[0.2, 0.01], [0.2, 0.1]], 1);
+      hat.spin([[0.197, 0.1], [0.215, 0.42], [0, 0.43]], 0);
+    }),
+  ],
+  crown: [
+    'Crown',
+    new Hat((hat) => {
+      const point = (a) => Math.abs((((a / (2 * Math.PI)) * 6 + 0.25) % 1) * 2 - 1);
+      hat.spin([[0.205, -0.06], [0.215, 0.02]], 1);
+      hat.spin([[0.213, 0.02], [0.24, 0.2]], 0, {
+        n: 36,
+        bend: ([x, y, z], a, r) => [x, r > 0.23 ? 0.09 + 0.16 * point(a) : y, z],
+      });
+      for (let i = 0; i < 6; i++) {
+        const a = ((i + 0.25) / 6) * 2 * Math.PI;
+        hat.ball(0.24 * Math.cos(a), 0.26, 0.24 * Math.sin(a), 0.028, 1);
+      }
+    }),
+  ],
+  cowboy: [
+    'Cowboy hat',
+    new Hat((hat) => {
+      hat.covers = true;
+      const curl = ([x, y, z], a, r) => [x * (r > 0.25 ? 1.05 : 1), y + 0.19 * Math.max(0, r - 0.2) * 5 * Math.cos(a) ** 2, z * (r > 0.25 ? 0.95 : 1)];
+      hat.spin([[0.18, 0], [0.3, -0.01], [0.42, 0], [0.42, 0.015], [0.18, 0.02]], 0, { bend: curl, n: 24 });
+      hat.spin([[0.205, 0.01], [0.202, 0.07]], 1);
+      const pinch = ([x, y, z], a, r) => [x * (y > 0.2 ? 0.8 : 1), r < 0.05 ? y - 0.07 : y, z];
+      hat.spin([[0.2, 0.07], [0.19, 0.24], [0.13, 0.3], [0, 0.3]], 0, { bend: pinch });
+    }),
+  ],
+  propeller: [
+    'Propeller cap',
+    new Hat((hat) => {
+      hat.covers = true;
+      const dome = [[0.205, -0.05], [0.2, 0.05], [0.15, 0.14], [0.08, 0.185], [0, 0.2]];
+      hat.spin(dome, (k, i) => Math.floor(i / 3) % 2, { n: 18 });
+      hat.spin([[0.012, 0.19], [0.012, 0.27]], 1, { n: 6 });
+      hat.spins = hat.at.length / 3;
+      for (const s of [-1, 1])
+        hat.spin([[0.09, -0.004], [0.09, 0.004], [0, 0.005]], 0, {
+          n: 10,
+          bend: ([x, y, z]) => [x * 1.35 + s * 0.13, 0.27 + y + z * s * 0.35, z * 0.55],
+        });
+      hat.ball(0, 0.275, 0, 0.025, 1);
+    }),
+  ],
+  ears: [
+    'Bunny ears',
+    new Hat((hat) => {
+      const ear = [[0.03, 0], [0.065, 0.15], [0.075, 0.32], [0.05, 0.47], [0, 0.54]];
+      for (const s of [-1, 1]) {
+        const lean = ([x, y, z]) => [x + s * (0.095 + y * 0.22), y - 0.02, z * 0.4 - y * 0.12];
+        hat.spin(ear, 0, { n: 10, bend: lean });
+        const inside = ear.map(([r, h]) => [r * 0.6, h * 0.8 + 0.05]);
+        hat.spin(inside, 1, { n: 8, bend: (q) => V3.add(lean(q), [0, 0, 0.024]) });
+      }
+    }),
+  ],
+  horns: [
+    'Horns',
+    new Hat((hat) => {
+      const horn = [[0.075, -0.04], [0.068, 0.06], [0.05, 0.16], [0.028, 0.25], [0, 0.33]];
+      for (const s of [-1, 1])
+        hat.spin(horn, (k) => (k > 2 ? 1 : 0), { n: 10, bend: ([x, y, z]) => [x + s * (0.13 + 0.5 * y - 1.3 * y * y), y, z] });
+    }),
+  ],
+  antennae: [
+    'Antennae',
+    new Hat((hat) => {
+      for (const s of [-1, 1]) {
+        hat.spin([[0.011, -0.02], [0.011, 0.16], [0.011, 0.36]], 1, { n: 6, bend: ([x, y, z]) => [x + s * (0.06 + y * 0.45), y, z] });
+        hat.ball(s * 0.225, 0.38, 0, 0.055, 0);
+      }
+    }),
+  ],
+  halo: [
+    'Halo',
+    new Hat((hat) => {
+      const ring = Array.from({ length: 9 }, (_, i) => {
+        const a = (-i / 8) * 2 * Math.PI;
+        return [0.2 + 0.026 * Math.cos(a), 0.3 + 0.026 * Math.sin(a)];
+      });
+      hat.spin(ring, 0, { n: 24 });
+    }),
+  ],
+};
+
+// Everything that's chosen from a list, by its name in a look
+const CHOICES = { print: PRINTS, eyes: EYES, brows: BROWS, mouth: MOUTHS, hairdo: HAIR, hat: HATS };
+const PAINTS = ['body', 'trim', 'arms', 'hair', 'hatC', 'ink']; // his colours; ink, for his letters, can be '': whichever reads best
+const SEWN = { tall: [0.72, 1.15], wide: [0.8, 1.3], reach: [0.5, 1.4] }; // his height, width and sleeves, next to an ordinary guy's
+
+const PLAIN = {
+  body: '#e2201c',
+  trim: '#ffc313',
+  arms: '#ffc313',
+  hair: '#ffc313',
+  hatC: '#ffc313',
+  ink: '',
+  print: 'plain',
+  eyes: 'round',
+  brows: 'none',
+  mouth: 'grin',
+  extras: ['blush'],
+  hairdo: 'tufts',
+  hat: 'none',
+  tall: 1,
+  wide: 1,
+  reach: 1,
+  word: null, // his own lettering; null for whatever the lot's is
+  photo: '', // or the id of one of Photos, in place of his eyes, brows and mouth
+};
+const FACES = [
+  { brows: 'raised' },
+  { print: 'dipped', eyes: 'googly', mouth: 'tongue' },
+  { print: 'stripes', eyes: 'tall', brows: 'worried', mouth: 'oh', ink: '#1a1a1a' },
+  { print: 'bands', eyes: 'shades', mouth: 'smirk', extras: [], ink: '#1b2a6b' },
+  { print: 'rings', eyes: 'wink' },
+];
+// The ready-made outfits: a body, what goes with it, and one of the faces, for each place on the lot
 const OUTFITS = {
   lot: [
     ['#e2201c', '#ffc313', 0],
@@ -4679,199 +5759,512 @@ const OUTFITS = {
     ['#e2201c', '#0b7a3b', 3],
   ],
 };
-// The print on the body: colour panels, face and chest lettering, laid out in metres.
-function paintOutfit(d, body, arm, face, word) {
-  const W = 768,
-    H = 2048,
-    Ht = d.texH,
-    c = mkCanvas(W, H),
-    x = c.getContext('2d'),
-    sx = W / (2 * Math.PI * d.o.radius),
-    sy = H / Ht,
-    top = d.o.height;
-  const rel = rgb(body),
-    dk = 'rgba(0,0,0,.20)',
-    lum = rel[0] * 0.3 + rel[1] * 0.59 + rel[2] * 0.11,
-    ink = '#141414',
-    light = lum > 150 ? '#1a1a1a' : '#ffffff';
-  x.fillStyle = body;
-  x.fillRect(0, 0, W, H);
-  const yy = (m) => H - m * sy;
-  if (face === 3) {
-    x.fillStyle = arm;
-    for (let m = 0.5; m < 3.4; m += 1.05) x.fillRect(0, yy(m + 0.5), W, 0.5 * sy);
-  }
-  if (face === 1) {
-    x.fillStyle = arm;
-    x.fillRect(0, yy(1.35), W, 1.35 * sy);
-  }
-  if (face === 4) {
-    x.fillStyle = arm;
-    x.fillRect(0, yy(2.5), W, 0.22 * sy);
-    x.fillRect(0, yy(2.05), W, 0.22 * sy);
-  }
-  if (face === 2) {
-    x.fillStyle = arm;
-    x.fillRect(0, yy(0.8), W, 0.8 * sy);
-    for (let k = 0; k < 4; k++) x.fillRect(W * (k / 4 + 0.05), yy(3.0), W * 0.055, 2.3 * sy);
-  }
-  // seams
-  x.fillStyle = dk;
-  for (const m of [0.8, 1.35, 3.35, top - 0.35]) x.fillRect(0, yy(m) - 2, W, 3);
-  x.fillRect(W * 0.725 - 1, 0, 3, H);
-  const u0 = 0.225 * W; // the front of the tube
-  for (const cx of [u0, u0 + W]) {
-    x.save();
-    x.translate(cx, H);
-    x.scale(-sx, -sy); // now +x is his left-to-right as we see him, +y is up, in metres
-    const el = (px, py, rx, ry, f, rot = 0) => {
-      x.beginPath();
-      x.ellipse(px, py, rx, ry, rot, 0, 7);
-      x.fillStyle = f;
-      x.fill();
-    };
-    const line = (w, f, fn) => {
-      x.beginPath();
-      fn();
-      x.lineWidth = w;
-      x.strokeStyle = f;
-      x.lineCap = 'round';
-      x.lineJoin = 'round';
-      x.stroke();
-    };
-    const ey = top - 0.62,
-      my = top - 1.13;
-    if (face === 3) {
-      // sunglasses
-      x.fillStyle = ink;
-      for (const s of [-1, 1]) {
-        x.beginPath();
-        x.moveTo(s * 0.02, ey + 0.12);
-        x.lineTo(s * 0.3, ey + 0.13);
-        x.quadraticCurveTo(s * 0.33, ey - 0.16, s * 0.17, ey - 0.16);
-        x.quadraticCurveTo(s * 0.03, ey - 0.15, s * 0.02, ey + 0.12);
-        x.fill();
-      }
-      x.fillRect(-0.05, ey + 0.05, 0.1, 0.06);
-      x.fillStyle = 'rgba(255,255,255,.75)';
-      for (const s of [-1, 1]) {
-        x.beginPath();
-        x.moveTo(s * 0.17 - 0.09, ey + 0.08);
-        x.lineTo(s * 0.17 - 0.03, ey + 0.08);
-        x.lineTo(s * 0.17 - 0.1, ey - 0.06);
-        x.fill();
-      }
-      line(0.045, ink, () => {
-        x.moveTo(-0.16, my + 0.02);
-        x.quadraticCurveTo(0.04, my - 0.14, 0.21, my + 0.1);
-      });
-    } else {
-      const wide = face === 2 ? 1.15 : 1;
-      for (const s of [-1, 1]) {
-        if (face === 4 && s > 0) {
-          line(0.045, ink, () => {
-            x.moveTo(0.06, ey + 0.02);
-            x.quadraticCurveTo(0.16, ey + 0.12, 0.27, ey + 0.01);
-          });
-          continue;
+const OUTFIT_NAMES = { lot: 'Car lot', sherbet: 'Sherbet', neon: 'Neon', winter: 'Holiday' };
+const inTrim = (body, trim) => ({ body, trim, arms: trim, hair: trim, hatC: trim });
+const readyMade = (outfit, slot) => {
+  const [body, trim, face] = OUTFITS[outfit][slot];
+  return { ...PLAIN, ...inTrim(body, trim), ...FACES[face] };
+};
+// Characters to start a design from
+const CAST = {
+  Clown: { ...inTrim('#fff6e8', '#28b8d5'), arms: '#ffc40c', hair: '#e2201c', hatC: '#7a4be0', print: 'dots', brows: 'raised', extras: ['blush', 'nose', 'bowtie'], hairdo: 'big', hat: 'party' },
+  Bee: { ...inTrim('#ffc40c', '#1c1c20'), print: 'hoops', eyes: 'googly', mouth: 'smile', hairdo: 'none', hat: 'antennae', arms: '#f4f6fa', tall: 0.85, wide: 1.2, reach: 0.8 },
+  Pirate: { ...inTrim('#f4f6fa', '#c4161c'), arms: '#1c1c20', hair: '#3b2416', print: 'hoops', mouth: 'gap', brows: 'bushy', extras: ['beard', 'patch'], hairdo: 'long' },
+  Count: { ...inTrim('#b9aee0', '#1c1c20'), hair: '#1c1c20', print: 'suit', eyes: 'sleepy', brows: 'cross', mouth: 'fangs', extras: ['bowtie'], hairdo: 'spikes', tall: 1.1, wide: 0.88 },
+  Groom: { ...inTrim('#ff9f7a', '#1c1c20'), hair: '#3b2416', print: 'suit', eyes: 'hearts', mouth: 'smile', extras: ['blush', 'bowtie'], hat: 'topper', hairdo: 'none' },
+  Cow: { ...inTrim('#fff6e8', '#1c1c20'), arms: '#fff6e8', hatC: '#d8b98a', print: 'cow', eyes: 'lashes', mouth: 'tongue', hat: 'horns', hairdo: 'none', wide: 1.2, tall: 0.92 },
+  Bunny: { ...inTrim('#f4f6fa', '#ff8fc0'), arms: '#f4f6fa', hatC: '#f4f6fa', print: 'hearts', eyes: 'round', mouth: 'gap', extras: ['blush', 'freckles'], hat: 'ears', hairdo: 'none', tall: 0.88 },
+  Rocker: { ...inTrim('#1c1c20', '#ff6a10'), hair: '#ff2d9b', print: 'flames', eyes: 'shades', mouth: 'teeth', extras: [], hairdo: 'mohawk', reach: 1.25 },
+  Robot: { ...inTrim('#9aa1ab', '#1460d2'), hatC: '#e2201c', print: 'checks', eyes: 'robot', mouth: 'teeth', extras: [], hairdo: 'none', hat: 'antennae', wide: 1.15 },
+  Grandpa: { ...inTrim('#d9a47c', '#0b7a3b'), hair: '#f4f6fa', print: 'diamonds', eyes: 'dots', brows: 'bushy', mouth: 'smile', extras: ['moustache', 'specs'], hairdo: 'none', tall: 0.8, reach: 0.9 },
+  Cowboy: { ...inTrim('#e08a4a', '#1460d2'), hair: '#7a4426', hatC: '#7a4426', print: 'checks', eyes: 'happy', mouth: 'smirk', extras: ['moustache'], hat: 'cowboy', hairdo: 'none' },
+  Alien: { ...inTrim('#7bd600', '#7a4be0'), print: 'stars', eyes: 'cyclops', mouth: 'oh', extras: ['freckles'], hairdo: 'none', hat: 'antennae', tall: 1.12, wide: 0.82, reach: 1.3 },
+};
+for (const name in CAST) CAST[name] = { ...PLAIN, ...CAST[name] };
+
+// What's kept, or anything else that says it's a look, put right: whatever makes no sense is as it is in `other`.
+function tidyLook(kept, other) {
+  const look = { ...other };
+  if (!kept || typeof kept !== 'object') return look;
+  for (const k of PAINTS) if (/^#[0-9a-f]{6}$/i.test(kept[k]) || (k === 'ink' && kept[k] === '')) look[k] = kept[k];
+  for (const k in CHOICES) if (Object.keys(CHOICES[k]).includes(kept[k])) look[k] = kept[k];
+  for (const k in SEWN) if (Number.isFinite(kept[k])) look[k] = Math.min(SEWN[k][1], Math.max(SEWN[k][0], kept[k]));
+  if (Array.isArray(kept.extras)) look.extras = Object.keys(EXTRAS).filter((k) => kept.extras.includes(k));
+  if (Photos.has(kept.photo)) look.photo = kept.photo;
+  if (typeof kept.word === 'string' || kept.word === null) look.word = kept.word?.slice(0, 8) ?? null;
+  return look;
+}
+
+/* ---- a face from photos ---- */
+// Photos never leave the device. The pictures taken in the booth are unrolled into one, the way his cloth goes round
+// his head, and that's all that's kept: in this browser, apart from the settings. Session replays never see one either
+// (showReplay, and .sentry-block on whatever can show it).
+const PLATE = { w: 360, h: 480, top: 48, chin: 400 }; // a photo, once it's lined up: where the head is on it, in pixels
+const headY = (t) => PLATE.top + t * (PLATE.chin - PLATE.top); // t is 0 at the top of the head, 1 at the chin
+// Half as wide as the head is there. From the side a head is deeper than it is wide from the front.
+const headHalf = (t, side) => {
+  const most = (PLATE.chin - PLATE.top) * (side ? 0.43 : 0.36);
+  if (t <= 0) return 0;
+  if (t < 0.5) return most * Math.pow(1 - Math.pow(1 - 2 * t, 2.6), 1 / 2.6);
+  return most * (1 - 0.42 * Math.pow(Math.min(1, 2 * t - 1), 2.2));
+};
+const NECK = 1.2; // as far down as a photo's used, on the same scale
+const UNROLLED = { w: 512, h: 416, from: 0.07, tall: 1.27 }; // pixels, and where it goes on his head, in metres
+// How far to either side a photo's used: a little inside the outline, less at the crown, and only as wide as a neck below
+// the chin, or below the ears at the back, so that what was behind him stays out of it.
+const usedHalf = (t, side, back) => {
+  const neck = back ? smooth(0.6, 0.85, t) : smooth(0.84, 1.02, t);
+  return headHalf(t, side) * (0.6 + 0.3 * smooth(0.05, 0.3, t)) * (1 - neck) + (PLATE.chin - PLATE.top) * 0.13 * neck;
+};
+// Makes one picture of photos lined up on plates: `front`, and maybe `left` and `right`, his left and right sides. A
+// head is taken to be round, so a photo is stretched toward its edges, where the head turns away from it.
+function unroll(shots) {
+  const { w: W, h: H } = UNROLLED,
+    pixels = (c) => c.getContext('2d').getImageData(0, 0, PLATE.w, PLATE.h).data,
+    front = pixels(shots.front),
+    sides = [shots.left, shots.right].map((c) => c && pixels(c)),
+    round = !!(sides[0] || sides[1]);
+  // The colour of a head at an angle from the middle of a photo of it
+  const look = (data, t, sin, side, out, back = false) => {
+    const x = PLATE.w / 2 + usedHalf(t, side, back) * sin,
+      y = Math.min(PLATE.h - 1.01, headY(t)),
+      x0 = Math.floor(x),
+      y0 = Math.floor(y),
+      fx = x - x0,
+      fy = y - y0,
+      i = (y0 * PLATE.w + x0) * 4,
+      j = i + PLATE.w * 4;
+    for (let c = 0; c < 3; c++)
+      out[c] = (data[i + c] * (1 - fx) + data[i + 4 + c] * fx) * (1 - fy) + (data[j + c] * (1 - fx) + data[j + 4 + c] * fx) * fy;
+  };
+  // his left is on our right; with a photo of only one side, the other's the same the other way round
+  const beside = (left, t, cos, out) => {
+    const own = sides[left ? 0 : 1];
+    look(own || sides[left ? 1 : 0], t, left === !!own ? -cos : cos, true, out, cos < 0);
+  };
+  const a = [0, 0, 0],
+    b = [0, 0, 0],
+    gain = [
+      [1, 1, 1],
+      [1, 1, 1],
+    ];
+  // Two photos are never lit quite the same: match each side to the front where they meet.
+  if (round)
+    for (const left of [true, false]) {
+      const sum = [0, 0, 0, 0, 0, 0];
+      for (let t = 0.3; t < 0.9; t += 0.02)
+        for (let q = 0.75; q < 1.2; q += 0.05) {
+          look(front, t, left ? Math.sin(q) : -Math.sin(q), false, a);
+          beside(left, t, Math.cos(q), b);
+          for (let c = 0; c < 3; c++) {
+            sum[c] += a[c];
+            sum[c + 3] += b[c];
+          }
         }
-        const r = face === 1 && s < 0 ? 0.115 : 0.145;
-        el(s * 0.155, ey, r + 0.018, (r + 0.03) * wide, ink);
-        el(s * 0.155, ey, r, (r + 0.012) * wide, '#fff');
-        const px = face === 1 ? s * -0.045 : 0.02,
-          py = face === 1 ? 0.03 * s : -0.02;
-        el(s * 0.155 + px, ey + py, 0.062, 0.075, ink);
-        el(s * 0.155 + px - 0.02, ey + py + 0.03, 0.02, 0.022, '#fff');
-      }
-      if (face === 0)
-        for (const s of [-1, 1])
-          line(0.04, ink, () => {
-            x.moveTo(s * 0.06, ey + 0.235);
-            x.quadraticCurveTo(s * 0.17, ey + 0.31, s * 0.28, ey + 0.225);
-          });
-      if (face === 2)
-        for (const s of [-1, 1])
-          line(0.045, ink, () => {
-            x.moveTo(s * 0.08, ey + 0.29);
-            x.lineTo(s * 0.25, ey + 0.25);
-          });
-      if (face === 0 || face === 4) {
-        // wide open grin
-        x.beginPath();
-        x.moveTo(-0.26, my + 0.12);
-        x.quadraticCurveTo(0, my + 0.02, 0.26, my + 0.12);
-        x.quadraticCurveTo(0.2, my - 0.23, 0, my - 0.23);
-        x.quadraticCurveTo(-0.2, my - 0.23, -0.26, my + 0.12);
-        x.closePath();
-        x.fillStyle = ink;
-        x.fill();
-        x.save();
-        x.clip();
-        el(0, my - 0.22, 0.14, 0.1, '#ff6b7d');
-        x.fillStyle = '#fff';
-        x.beginPath();
-        x.moveTo(-0.24, my + 0.14);
-        x.quadraticCurveTo(0, my + 0.02, 0.24, my + 0.14);
-        x.lineTo(0.22, my + 0.04);
-        x.quadraticCurveTo(0, my - 0.04, -0.22, my + 0.04);
-        x.fill();
-        x.restore();
-        line(0.022, ink, () => {
-          x.moveTo(-0.26, my + 0.12);
-          x.quadraticCurveTo(0, my + 0.02, 0.26, my + 0.12);
-          x.quadraticCurveTo(0.2, my - 0.23, 0, my - 0.23);
-          x.quadraticCurveTo(-0.2, my - 0.23, -0.26, my + 0.12);
-        });
-      }
-      if (face === 1) {
-        line(0.045, ink, () => {
-          x.moveTo(-0.24, my + 0.06);
-          x.quadraticCurveTo(0, my - 0.12, 0.24, my + 0.08);
-        });
-        x.beginPath();
-        x.moveTo(0.02, my - 0.03);
-        x.quadraticCurveTo(0.03, my - 0.24, 0.11, my - 0.23);
-        x.quadraticCurveTo(0.19, my - 0.22, 0.16, my + 0.01);
-        x.fillStyle = '#ff5d74';
-        x.fill();
-        line(0.02, ink, () => {
-          x.moveTo(0.02, my - 0.03);
-          x.quadraticCurveTo(0.03, my - 0.24, 0.11, my - 0.23);
-          x.quadraticCurveTo(0.19, my - 0.22, 0.16, my + 0.01);
-        });
-      }
-      if (face === 2) {
-        el(0, my - 0.03, 0.135, 0.175, ink);
-        el(0, my - 0.11, 0.08, 0.07, '#ff6b7d');
-      }
-      if (face !== 3) for (const s of [-1, 1]) el(s * 0.27, my + 0.2, 0.05, 0.04, 'rgba(255,90,90,.38)');
+      gain[left ? 0 : 1] = [0, 1, 2].map((c) => Math.min(1.6, Math.max(0.6, (sum[c] + 1) / (sum[c + 3] + 1))));
     }
-    const t = (word || '').toUpperCase().slice(0, 8);
-    if (t) {
-      // letters stacked down the front
-      const y1 = 3.3,
-        y0 = face === 1 ? 1.45 : 0.95,
-        h = Math.min(0.56, (y1 - y0) / t.length);
-      for (let i = 0; i < t.length; i++) {
-        x.save();
-        x.translate(0, y1 - h * (i + 0.5));
-        x.scale(1, -1);
-        x.scale(0.01, 0.01);
-        x.lineJoin = 'round';
-        x.textAlign = 'center';
-        const fs = h * 100 * 1.02;
-        x.font = `${fs}px ${DISPLAY}`;
-        const m = x.measureText(t[i]),
-          k = Math.min(1, 50 / Math.max(1, m.width));
-        x.scale(k, 1);
-        x.fillStyle = face === 3 || face === 2 ? (face === 2 ? '#1a1a1a' : '#1b2a6b') : light;
-        x.fillText(t[i], 0, fs * 0.36);
-        x.restore();
+  const c = mkCanvas(W, H),
+    x = c.getContext('2d'),
+    picture = x.createImageData(W, H),
+    D = picture.data;
+  for (let v = 0, o = 0; v < H; v++) {
+    const t = Math.max(0.07, (v / (H - 1)) * NECK); // the top of his head is all one colour
+    for (let u = 0; u < W; u++, o += 4) {
+      const q = ((u + 0.5) / W - 0.5) * 2 * Math.PI,
+        sin = Math.sin(q),
+        cos = Math.cos(q),
+        ahead = round ? smooth(0.25, 0.65, cos) : 1;
+      let red = 0,
+        green = 0,
+        blue = 0;
+      const mix = (k, from, by) => {
+        red += from[0] * k * by[0];
+        green += from[1] * k * by[1];
+        blue += from[2] * k * by[2];
+      };
+      if (ahead > 0) {
+        look(front, t, cos > 0 ? sin : Math.sign(sin), false, a);
+        mix(ahead, a, [1, 1, 1]);
       }
+      if (ahead < 1) {
+        const leftward = smooth(-0.4, 0.4, sin);
+        for (const left of [true, false]) {
+          const k = (left ? leftward : 1 - leftward) * (1 - ahead);
+          if (k <= 0) continue;
+          beside(left, t, cos, b);
+          mix(k, b, gain[left ? 0 : 1]);
+        }
+      }
+      D[o] = red;
+      D[o + 1] = green;
+      D[o + 2] = blue;
+      D[o + 3] = 255;
     }
+  }
+  x.putImageData(picture, 0, 0);
+  return { canvas: c, round };
+}
+const Photos = {
+  KEY: 'wacky-balloon-guys:photos',
+  MOST: 8,
+  // By id: src, the picture; round, whether it goes all the way round; and once it's loaded, cloth, ready to print, and
+  // crown, the colour of the very top of his head.
+  made: {},
+  onLoad() {},
+  has(id) {
+    return Object.keys(this.made).includes(id);
+  },
+  ready(id) {
+    return this.has(id) && !!this.made[id].cloth;
+  },
+  add({ canvas, round }) {
+    const id = Date.now().toString(36);
+    this.made[id] = { src: canvas.toDataURL('image/jpeg', 0.88), round };
+    this.finish(id, canvas);
+    return id;
+  },
+  // Fades its edges into the cloth: down to his neck, and round the sides if it's only of the front.
+  finish(id, picture) {
+    const { w, h } = UNROLLED,
+      c = mkCanvas(w, h),
+      x = c.getContext('2d'),
+      photo = this.made[id];
+    x.drawImage(picture, 0, 0, w, h);
+    const row = x.getImageData(0, 0, w, 1).data;
+    photo.crown = `rgb(${[0, 1, 2].map((c) => Math.round(row.reduce((sum, q, i) => (i % 4 === c ? sum + q : sum), 0) / w)).join()})`;
+    x.globalCompositeOperation = 'destination-in';
+    const fade = (gradient, stops) => {
+      for (const [at, alpha] of stops) gradient.addColorStop(at, `rgba(0,0,0,${alpha})`);
+      x.fillStyle = gradient;
+      x.fillRect(0, 0, w, h);
+    };
+    fade(x.createLinearGradient(0, 0, 0, h), [
+      [0, photo.round ? 1 : 0],
+      [0.07, 1],
+      [0.82, 1],
+      [0.95, 0],
+    ]);
+    if (!photo.round)
+      fade(x.createLinearGradient(0, 0, w, 0), [
+        [0.26, 0],
+        [0.35, 1],
+        [0.65, 1],
+        [0.74, 0],
+      ]);
+    photo.cloth = c;
+  },
+  restore() {
+    let kept = null;
+    try {
+      kept = JSON.parse(localStorage.getItem(this.KEY));
+    } catch (e) {
+      /* storage unavailable, or what's there isn't ours */
+    }
+    if (!Array.isArray(kept)) return;
+    for (const photo of kept.slice(0, this.MOST)) {
+      if (typeof photo?.id !== 'string' || !/^[a-z0-9]{1,16}$/.test(photo.id) || !/^data:image\/jpeg;base64,/.test(photo.src)) continue;
+      const { id, src } = photo;
+      this.made[id] = { src, round: photo.round === true };
+      this.open(src).then(
+        (picture) => {
+          if (!this.has(id)) return; // it's been deleted since
+          this.finish(id, picture);
+          this.onLoad();
+        },
+        () => {
+          delete this.made[id]; // it isn't a picture after all
+          this.onLoad();
+        },
+      );
+    }
+  },
+  // Never through an <img>, or anything else with an address. The address would be the whole photo, and a browser names
+  // what held up a slow frame by it ('IMG[src="data:..."].onload'), which telemetry.js sends on with the page's timings.
+  async open(src) {
+    const bytes = Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    return createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+  },
+  // Says whether there was room for them.
+  save() {
+    const list = Object.entries(this.made).map(([id, { src, round }]) => ({ id, src, round }));
+    try {
+      if (list.length) localStorage.setItem(this.KEY, JSON.stringify(list));
+      else localStorage.removeItem(this.KEY);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+};
+// Prints a photo on his head, with his extras to be drawn from its eyes. Photos keep nearer to a head's own shape than
+// drawn faces do, so everything's closer together.
+function drawPhoto(p, { C, k }) {
+  const { x, look } = p,
+    { cloth, round, crown } = Photos.made[look.photo],
+    w = C / k;
+  if (round) {
+    x.fillStyle = crown;
+    x.fillRect(-w / 2, -UNROLLED.from - 0.02, w, 1);
+  }
+  x.save();
+  x.scale(1, -1);
+  x.drawImage(cloth, -w / 2, UNROLLED.from, w, UNROLLED.tall);
+  x.restore();
+}
+
+/* ---- dressing him ---- */
+// The cloth: R metres in radius and `top` tall. His face is as wide as he is, unless he's too short for one so big.
+const cutFor = (R, top) => {
+  const k = Math.min(R / 0.25, 0.25 + top / 5),
+    neck = top - 1.45 * k;
+  return { C: 2 * Math.PI * R, top, k, neck, h: neck / 4.1 };
+};
+function drawPrint(p, cut) {
+  const { x, look } = p;
+  x.save();
+  x.beginPath();
+  x.rect(-cut.C / 2, 0, cut.C, cut.neck);
+  x.clip();
+  x.fillStyle = look.trim;
+  PRINTS[look.print][1](p, cut);
+  x.restore();
+}
+// Something of his face, drawn from `y` metres below the top of his head
+function drawAt(p, y, draw) {
+  p.x.save();
+  p.x.translate(0, y);
+  draw(p);
+  p.x.restore();
+}
+function drawFace(p, cut) {
+  const { x, look } = p,
+    { top, k } = cut;
+  const extras = (under) => {
+    for (const e of look.extras) if (UNDER.includes(e) === under) drawAt(p, 0, EXTRAS[e][1]);
+  };
+  x.save();
+  x.translate(0, top);
+  x.scale(k, k);
+  if (Photos.ready(look.photo)) {
+    drawPhoto(p, cut);
+    x.transform(0.7, 0, 0, 0.7, 0, -0.17);
+    extras(true);
+  } else {
+    const { scalp } = HAIR[look.hairdo][1];
+    if (scalp)
+      p.shape(look.hair, () => {
+        const [front, behind] = scalp,
+          half = cut.C / k / 2;
+        x.moveTo(-half, 0.5);
+        for (let i = -30; i <= 30; i++) x.lineTo((i / 30) * half, -front - (behind - front) * smooth(0.38, 0.62, Math.abs(i) / 30));
+        x.lineTo(half, 0.5);
+      });
+    extras(true);
+    drawAt(p, -0.62, EYES[look.eyes][1]);
+    drawAt(p, -0.62, BROWS[look.brows][1]);
+    drawAt(p, -1.13, MOUTHS[look.mouth][1]);
+  }
+  extras(false);
+  x.restore();
+}
+// letters stacked down his front
+function drawWord({ x, look }, { neck, k, h }, word) {
+  const t = word.toUpperCase().slice(0, 8);
+  if (!t.trim()) return;
+  const under = look.print === 'suit' ? look.trim : look.body,
+    ink = look.ink || (lum(under) > 150 ? '#1a1a1a' : '#ffffff'),
+    y1 = Math.min(3.3, neck - 0.25),
+    y0 = look.print === 'dipped' && !look.ink ? 1.45 * h : Math.min(0.95, y1 * 0.35),
+    tall = Math.min(0.56 * k, (y1 - y0) / t.length),
+    lost = look.print !== 'plain' && look.print !== 'suit' && Math.abs(lum(ink) - lum(look.trim)) < 90; // on the print's colour
+  for (let i = 0; i < t.length; i++) {
+    x.save();
+    x.translate(0, y1 - tall * (i + 0.5));
+    x.scale(0.01, -0.01);
+    x.lineJoin = 'round';
+    x.textAlign = 'center';
+    const size = tall * 100 * 1.02;
+    x.font = `${size}px ${DISPLAY}`;
+    x.scale(Math.min(1, (50 * k) / Math.max(1, x.measureText(t[i]).width)), 1);
+    if (lost) {
+      x.strokeStyle = under;
+      x.lineWidth = size * 0.24;
+      x.strokeText(t[i], 0, size * 0.36);
+    }
+    x.fillStyle = ink;
+    x.fillText(t[i], 0, size * 0.36);
     x.restore();
   }
+}
+// The print on the whole of his body: colours, face and lettering.
+function paintOutfit(d, look, word) {
+  const W = 768,
+    H = 2048,
+    c = mkCanvas(W, H),
+    x = c.getContext('2d'),
+    cut = cutFor(d.o.radius, d.o.height),
+    sx = W / cut.C,
+    sy = H / d.texH,
+    p = penFor(x, look),
+    u0 = 0.225 * W; // the front of the tube
+  x.fillStyle = look.body;
+  x.fillRect(0, 0, W, H);
+  const twice = (draw) => {
+    // the cloth is cut round the back, a little to one side, so what crosses the cut is finished on the other side
+    for (const cx of [u0, u0 + W]) {
+      x.save();
+      x.translate(cx, H);
+      x.scale(-sx, -sy);
+      draw();
+      x.restore();
+    }
+  };
+  twice(() => drawPrint(p, cut));
+  x.fillStyle = 'rgba(0,0,0,.20)'; // seams
+  for (const m of [0.8 * cut.h, 1.35 * cut.h, 3.35 * cut.h, cut.top - 0.35 * cut.k]) x.fillRect(0, H - m * sy - 2, W, 3);
+  x.fillRect(W * 0.725 - 1, 0, 3, H);
+  twice(() => {
+    drawFace(p, cut);
+    drawWord(p, cut, word);
+  });
   return c;
+}
+// A hat's two colours: its own, and its trimmings', which are the print's unless that's the same.
+const hatColours = (look) => [look.hatC, look.trim !== look.hatC ? look.trim : lum(look.hatC) > 170 ? '#3a342c' : '#fffaf0'];
+
+/* ---- pictures of him, for the designer's buttons ---- */
+// A canvas turned to metres: `tall` of them from top to bottom, with y0 at the bottom and x 0 in the middle.
+function inMetres(c, y0, tall, draw) {
+  const x = c.getContext('2d'),
+    s = c.height / tall;
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(0, 0, c.width, c.height);
+  x.setTransform(s, 0, 0, -s, c.width / 2, c.height + y0 * s);
+  draw(x);
+  x.setTransform(1, 0, 0, 1, 0, 0);
+}
+// His hair, from `y` up. Air holds most of it up, and what it doesn't hangs.
+function drawHair(p, y, front) {
+  const { x, look } = p,
+    { at, long, more, wide, out, blown = 1 } = hairOf(look),
+    colours = strands(look),
+    luck = mulberry(9);
+  at.forEach((j, i) => {
+    const len = Math.min(long + more * luck(), 1.1),
+      a = (2 * Math.PI * (j + 0.5)) / NU,
+      across = j < 0 ? (i - 3) * 0.12 : -Math.cos(a),
+      toward = j < 0 ? 0 : Math.sin(a);
+    if (toward > 0.3 !== front) return;
+    const lean = across * out * 0.5 * len + (luck() - 0.5) * 0.12,
+      colour = colours[i % 3];
+    const lock = () => {
+      x.moveTo(across * 0.33, y - 0.02);
+      if (blown > 0.3) x.quadraticCurveTo(across * 0.36, y + len * 0.6, across * 0.36 + lean, y + len);
+      else x.bezierCurveTo(across * 0.42, y + 0.16, Math.sign(across) * 0.46 + across * 0.12, y + 0.1, Math.sign(across) * 0.45 + across * 0.05, y - len * 0.75);
+    };
+    p.line(wide * 1.5 + 0.03, 'rgba(0,0,0,.35)', lock);
+    p.line(wide * 1.5, colour, lock);
+  });
+}
+function drawHat(p, y) {
+  const hat = HATS[p.look.hat][1];
+  if (!hat) return;
+  const { x } = p,
+    paint = hatColours(p.look).map(rgb),
+    k = 1.7, // his head's drawn flat here, so it's wider than it would look
+    faces = [];
+  for (let i = 0; i < hat.tri.length; i += 3) {
+    const c = hat.tri.slice(i, i + 3);
+    faces.push({ c, z: c.reduce((sum, q) => sum + hat.at[q * 3 + 2] + hat.at[q * 3 + 1] * 0.02, 0) });
+  }
+  faces.sort((a, b) => a.z - b.z);
+  x.lineWidth = 0.006;
+  for (const { c } of faces) {
+    const [nx, ny, nz] = hat.normal.slice(c[0] * 3, c[0] * 3 + 3),
+      flip = nz < 0 ? -1 : 1,
+      light = 0.72 + 0.3 * Math.max(0, (-nx * 0.5 + ny * 0.6 + nz * 0.5) * flip);
+    x.fillStyle = x.strokeStyle = `rgb(${paint[hat.paint[c[0]]].map((v) => Math.min(255, Math.round(v * light))).join()})`;
+    x.beginPath();
+    for (const q of c) x.lineTo(-hat.at[q * 3] * k, y + (hat.at[q * 3 + 1] + hat.at[q * 3 + 2] * -0.12) * k);
+    x.closePath();
+    x.fill();
+    x.stroke();
+  }
+}
+// Head and shoulders, as if his cloth were laid flat.
+function portrait(c, look, tall = 2) {
+  const cut = cutFor(0.25, 5.5),
+    top = cut.top;
+  inMetres(c, top + 0.62 - tall, tall, (x) => {
+    const p = penFor(x, look);
+    drawHair(p, top, false);
+    x.save();
+    x.beginPath();
+    x.moveTo(-0.4, 0);
+    x.lineTo(-0.4, top - 0.2);
+    x.quadraticCurveTo(-0.39, top, -0.24, top);
+    x.lineTo(0.24, top);
+    x.quadraticCurveTo(0.39, top, 0.4, top - 0.2);
+    x.lineTo(0.4, 0);
+    x.clip();
+    x.fillStyle = look.body;
+    x.fillRect(-1, 0, 2, top);
+    drawPrint(p, cut);
+    drawFace(p, cut);
+    const round = x.createLinearGradient(-0.4, 0, 0.4, 0);
+    round.addColorStop(0, 'rgba(0,0,0,.3)');
+    round.addColorStop(0.25, 'rgba(0,0,0,0)');
+    round.addColorStop(0.75, 'rgba(0,0,0,0)');
+    round.addColorStop(1, 'rgba(0,0,0,.3)');
+    x.fillStyle = round;
+    x.fillRect(-1, 0, 2, top);
+    x.restore();
+    drawHair(p, top, true);
+    drawHat(p, top);
+  });
+}
+// One choice from a list, on him.
+const PICTURES = {
+  print(c, look) {
+    const cut = { C: 1.5, top: 3.2, k: 1, neck: 2.5, h: 0.61 };
+    inMetres(c, 0, 2.7, (x) => {
+      x.beginPath();
+      x.roundRect(-0.62, -0.3, 1.24, 2.9, 0.22);
+      x.clip();
+      x.fillStyle = look.body;
+      x.fillRect(-1, 0, 2, 3);
+      drawPrint(penFor(x, look), cut);
+    });
+  },
+  eyes: (c, look) => feature(c, look, 0.72, (p) => EYES[look.eyes][1](p)),
+  brows: (c, look) =>
+    feature(c, look, 0.8, (p) => {
+      p.x.translate(0, -0.12);
+      EYES[look.eyes === 'cyclops' || look.eyes === 'lashes' ? 'round' : look.eyes][1](p);
+      BROWS[look.brows][1](p);
+    }),
+  mouth: (c, look) => feature(c, look, 0.66, (p) => drawAt(p, 0.05, MOUTHS[look.mouth][1])),
+  hairdo(c, look) {
+    portrait(c, { ...look, hat: 'none' }, 1.75);
+  },
+  hat(c, look) {
+    portrait(c, { ...look, hairdo: 'none' }, 1.5);
+  },
+  extras: (c, look, name) =>
+    feature(c, look, 1.32, (p) => {
+      p.x.translate(0, 0.98);
+      if (UNDER.includes(name)) EXTRAS[name][1](p);
+      drawAt(p, -0.62, EYES[look.eyes][1]);
+      drawAt(p, -1.13, MOUTHS[look.mouth][1]);
+      if (!UNDER.includes(name)) EXTRAS[name][1](p);
+    }),
+};
+function feature(c, look, tall, draw) {
+  inMetres(c, -tall / 2, tall, (x) => {
+    x.fillStyle = look.body;
+    x.fillRect(-3, -3, 6, 6);
+    draw(penFor(x, look));
+  });
 }
 
 /* ---- noise and crease maps ---- */
@@ -5301,12 +6694,13 @@ const Render = {
       { loc: 0, n: 2, buf: qc },
       { loc: 1, n: 4, buf: this.lampB, div: 1 },
     ]);
-    // ribbons for hair and fingers
-    this.ribMax = 5 * 20 * 22;
+    // ribbons for hair and fingers, and hats
+    this.ribMax = 5 * 1800;
     this.ribD = new Float32Array(this.ribMax * 10);
     this.ribB = buffer(this.ribD, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
     this.ribI = gl.createBuffer();
     this.ribN = 0;
+    this.ribStale = false; // somebody's hair or hat has changed
     this.ribIx = new Uint16Array(this.ribMax * 6);
     this.ribV = vao(
       [
@@ -5545,9 +6939,8 @@ const Render = {
         // width runs along the rim it is sewn to
         let a, b;
         if (r.kind === 0) {
-          const j = r.ids[0] - (NB - 1) * NU;
-          a = d.B(NB - 1, j - 1) * 3;
-          b = d.B(NB - 1, j + 1) * 3;
+          a = d.B(NB - 1, r.along - 1) * 3;
+          b = d.B(NB - 1, r.along + 1) * 3;
         } else {
           const s = r.kind - 1,
             j = r.ids[0] - d.armBase[s] - (NR - 2) * NA;
@@ -5589,7 +6982,7 @@ const Render = {
             ny = tz * sx - tx * sz,
             nz = tx * sy - ty * sx,
             w = r.w * 0.5 * (k === m ? 0.55 : 1),
-            tw = (Math.sin(ri * 2.1 + k * 0.5) * 0.3 * k) / m;
+            tw = r.twist + (Math.sin(ri * 2.1 + k * 0.5) * 0.3 * k) / m;
           for (const s of [-1, 1]) {
             let q = v * 10;
             D[q++] = x + (sx + nx * tw) * w * s;
@@ -5615,11 +7008,42 @@ const Render = {
           I[ni++] = q + 3;
         }
       });
+      const { hat } = d.look;
+      if (!hat) continue;
+      // It sits square on the rim of his head: `up` out of the top, `side` to his left and `ahead` of his face.
+      const top = (NB - 1) * 3,
+        [a, b] = [d.B(NB - 1, 0) * 3, d.B(NB - 1, -1) * 3],
+        k = d.o.radius / 0.25,
+        up = [d.T[top], d.T[top + 1], d.T[top + 2]],
+        out = [0, 1, 2].map((c) => (X[a + c] + X[b + c]) / 2 - d.C[top + c]),
+        lean = V3.dot(out, up),
+        side = V3.norm(out.map((q, c) => q - up[c] * lean)),
+        ahead = V3.cross(side, up),
+        [cos, sin] = [Math.cos(d.spun), Math.sin(d.spun)],
+        start = v;
+      for (let i = 0; i < hat.at.length; i += 3, v++) {
+        let [x, y, z] = [hat.at[i], hat.at[i + 1], hat.at[i + 2]],
+          [nx, ny, nz] = [hat.normal[i], hat.normal[i + 1], hat.normal[i + 2]];
+        if (i / 3 >= hat.spins) {
+          [x, z] = [x * cos - z * sin, x * sin + z * cos];
+          [nx, nz] = [nx * cos - nz * sin, nx * sin + nz * cos];
+        }
+        const q = v * 10,
+          col = d.look.hatC[hat.paint[i / 3]];
+        for (let c = 0; c < 3; c++) {
+          D[q + c] = d.C[top + c] + (side[c] * x + up[c] * y + ahead[c] * z) * k;
+          D[q + 3 + c] = side[c] * nx + up[c] * ny + ahead[c] * nz;
+          D[q + 6 + c] = col[c];
+        }
+        D[q + 9] = 0;
+      }
+      for (const i of hat.tri) I[ni++] = start + i;
     }
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ribB);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, D, 0, v * 10);
-    if (ni !== this.ribN) {
+    if (ni !== this.ribN || this.ribStale) {
+      this.ribStale = false;
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ribI);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I.subarray(0, ni), gl.STATIC_DRAW);
       this.ribN = ni;
@@ -6072,12 +7496,15 @@ const BUILD = [
   { height: 5.2, vent: 0.073, arm: 1.65 },
   { height: 5.45, vent: 0.078, arm: 1.7 },
 ];
+// what of a look is sewn into him, and not just put on
+const sewing = (look) => [look.tall, look.wide, look.reach, look.hairdo, HATS[look.hat][1]?.covers].join();
 const Sim = {
   dancers: [],
   fan: 1, // how hard the blowers run, as a share of full
   wacky: 1, // how big the vents are, next to how they're sewn: the more air gets out, the more often he folds
-  outfit: 'lot',
-  word: 'SALE',
+  worn: [], // for each guy who's out, his look, and what his chest says
+  sheltered: false, // whether they're to stand still, to be dressed
+  calm: 0, // and how still they stand so far, 0 to 1: the wind's kept off them and their vents are all but closed
   outage: 0, // seconds until the power's back
   acc: 0, // time that's passed but isn't simulated yet, less than a step
   cost: 0, // milliseconds of work a frame, lately
@@ -6090,55 +7517,76 @@ const Sim = {
     wet: 0,
     snowfall: 0,
     melt: 0,
-    windAt: (x, y, z, w) => Weather.at(x, y, z, w),
+    windAt(x, y, z, w) {
+      Weather.at(x, y, z, w);
+      for (let c = 0; c < 3; c++) w[c] *= 1 - Sim.calm;
+    },
   },
-  make(i) {
+  // A new guy for a place on the lot, or, given the one who's there, the same guy sewn again
+  make(i, old) {
     const [x, z, yaw] = SPOTS[i],
       b = BUILD[i],
+      { look } = this.worn[i],
+      radius = 0.25 * look.wide,
       d = new Dancer({
         x,
         z,
         yaw,
-        seed: i * 3 + 1 + ((Math.random() * 1000) | 0),
-        height: b.height,
-        arm: b.arm,
-        radius: 0.25,
-        flare: 0.4, // how much wider he is at the foot
+        seed: old ? old.o.seed : i * 3 + 1 + ((Math.random() * 1000) | 0),
+        height: b.height * look.tall,
+        arm: b.arm * look.reach,
+        radius,
+        flare: 0.35 / radius - 1, // how much wider he is at the foot, to fit the blower
         added: 1, // the air that has to move when he does, inside and out, as a share of what he holds
         cd: 0.5, // how well the wind gets hold of him
         surge: 0.2, // how unevenly his blower runs
+        hair: hairOf(look),
       });
-    d.ventTop = b.vent;
+    // A short guy stands stiffly with an ordinary guy's vent and a tall or a wide one hardly gets up, so each has one
+    // that lets him dance.
+    d.vent = Math.pow(look.tall, -2.5) * (look.wide > 1 ? Math.pow(look.wide, -2) : 1);
     d.slot = i;
+    d.sewn = sewing(look);
+    d.spun = 0; // how far round the propeller on his cap is
     d.fanS = 0.9;
     for (let k = 0; k < d.N; k++) d.V[k * 3] = Math.sin(k * 0.01 + i) * 0.3; // a nudge to start him off
+    if (old) d.takeOver(old);
     return d;
   },
-  setCount(n) {
-    while (this.dancers.length > n) {
+  // Puts out a guy for each of these, dressed in it: { look, word }.
+  wear(worn) {
+    this.worn = worn;
+    while (this.dancers.length > worn.length) {
       const d = this.dancers.pop();
       if (d.look && d.look.tex) gl.deleteTexture(d.look.tex);
+      Render.ribStale = true;
     }
-    while (this.dancers.length < n) {
-      const d = this.make(this.dancers.length);
-      this.dancers.push(d);
-      this.dress(d);
-    }
+    worn.forEach(({ look }, i) => {
+      const old = this.dancers[i];
+      if (!old || old.sewn !== sewing(look)) {
+        this.dancers[i] = this.make(i, old);
+        this.dancers[i].look = old?.look;
+      }
+      this.dress(this.dancers[i]);
+    });
   },
-  // One word goes on the guy in the middle; several are shared out among them all.
-  dress(d) {
-    const o = OUTFITS[this.outfit][d.slot],
-      old = d.look && d.look.tex,
-      words = this.word.trim().split(/\s+/),
-      w = words[d.slot % words.length] || '';
+  dress(d, again = false) {
+    const { look, word } = this.worn[d.slot],
+      rest = { ...look, arms: 0, hairdo: 0, hat: 0, hatC: 0, reach: 0 }, // what isn't printed on him
+      print = JSON.stringify([rest, word, Photos.ready(look.photo)]), // painting it is slow, so only when it's changed
+      old = d.look;
     d.look = {
-      tex: canvasTexture(paintOutfit(d, o[0], o[1], o[2], words.length > 1 || d.slot === 0 ? w : ''), old),
-      armC: srgb(o[1]),
-      hair: [srgb(o[1]), srgb(o[1]), srgb(o[0])],
+      print,
+      tex: old?.print === print && !again ? old.tex : canvasTexture(paintOutfit(d, look, word), old?.tex),
+      armC: srgb(look.arms),
+      hair: strands(look).map(srgb),
+      hat: HATS[look.hat][1],
+      hatC: hatColours(look).map(srgb),
     };
+    Render.ribStale = true;
   },
   dressAll() {
-    this.dancers.forEach((d) => this.dress(d));
+    this.dancers.forEach((d) => this.dress(d, true));
   },
 
   update(dt) {
@@ -6149,6 +7597,9 @@ const Sim = {
     this.outage = Math.max(0, this.outage - dt);
     const on = this.outage > 0.5 ? 0 : this.outage > 0 ? (Math.sin(this.outage * 60) > 0 ? 0.8 : 0.1) : 1;
     W.power += (on - W.power) * Math.min(1, dt * 30); // lights flicker back
+    this.calm += ((this.sheltered ? 1 : 0) - this.calm) * (1 - Math.exp(-dt * 3));
+    if (!this.sheltered && this.calm < 0.001) this.calm = 0;
+    E.turb = 0.6 * (1 - 0.8 * this.calm);
     E.rho = (0.9 * W.airDensity()) / 1.2;
     E.wet = W.wet;
     E.snowfall = n.rain * sn;
@@ -6160,9 +7611,13 @@ const Sim = {
     const t0 = performance.now(),
       D = this.dancers; // everyone moves a few steps at a time, then they're kept out of each other
     for (const d of D) {
-      d.fan = this.outage > 0 ? 0 : this.fan * (1 + 0.06 * Math.sin(d.time * 0.31 + d.slot * 2));
-      d.ventTop = BUILD[d.slot].vent * this.wacky;
-      d.ventArm = 0.0085 * this.wacky;
+      const fan = this.fan + (1 - this.fan) * this.calm,
+        open = this.wacky * d.vent * (1 - 0.93 * this.calm);
+      d.fan = this.outage > 0 ? 0 : fan * (1 + 0.06 * Math.sin(d.time * 0.31 + d.slot * 2));
+      d.ventTop = BUILD[d.slot].vent * open;
+      d.ventArm = 0.0085 * open;
+      d.o.surge = 0.2 * (1 - this.calm);
+      d.spun = (d.spun + steps * DT * Math.min(28, d.pres[d.NB - 2] / 14)) % (2 * Math.PI); // by the air from his vent
       d.prepare(E, steps * DT);
     }
     while (steps > 0) {
@@ -6384,11 +7839,12 @@ const Cam = {
   eye: [0, 1.7, 18],
   ox: 0,
   oy: 0,
+  stand: 1.75, // how high the eye is, looking straight ahead
   update() {
     const c = Math.cos(this.el),
       e = this.eye;
     e[0] = this.at[0] + Math.sin(this.az) * c * this.dist;
-    e[1] = Math.max(0.35, 1.75 + Math.sin(this.el) * this.dist);
+    e[1] = Math.max(0.35, this.stand + Math.sin(this.el) * this.dist);
     e[2] = this.at[2] + Math.cos(this.az) * c * this.dist;
   },
 };
@@ -6638,6 +8094,51 @@ const Tab = machine('tab', { weather: ['sky', 'guys'], sky: ['weather', 'guys'],
   },
 });
 
+// The designer: which page of it is up, if it's open.
+const PAGES = { looks: 'Looks', colours: 'Colours', body: 'Body', face: 'Face', hair: 'Hair' };
+const Design = machine(
+  'design',
+  Object.fromEntries(['off', ...Object.keys(PAGES)].map((k, _, every) => [k, every.filter((other) => other !== k)])),
+  'off',
+  {
+    onMove(to, from) {
+      if (from === 'off') faceHim();
+      if (to === 'off') turnTo(before.eye);
+      Sim.sheltered = to !== 'off';
+      $('hint').classList.add('off');
+      S.shut = false;
+      changed();
+      $('leaves').scrollTop = $('panel').scrollTop = 0;
+      if (to !== 'off') showChosen();
+    },
+  },
+);
+// The photo booth in it. choosing: the camera, or a photo that's already there. opening: reading that photo. asking: for
+// the camera. live: it's on. counting: down to the picture. placing: lining the picture up with a head.
+const Booth = machine(
+  'booth',
+  {
+    closed: ['choosing'],
+    choosing: ['asking', 'opening', 'closed'],
+    opening: ['placing', 'choosing', 'closed'],
+    asking: ['live', 'choosing', 'closed'],
+    live: ['asking', 'opening', 'counting', 'placing', 'choosing', 'closed'],
+    counting: ['live', 'placing', 'choosing', 'closed'],
+    placing: ['live', 'choosing', 'closed'],
+  },
+  'closed',
+  {
+    onMove(to, from, note) {
+      if (to === 'closed') {
+        cameraOff();
+        snap = null;
+        shots = {};
+        plateNow().clearRect(0, 0, PLATE.w, PLATE.h);
+      } else showBooth(note);
+    },
+  },
+);
+
 /* ---- settings ---- */
 const ICON = {
   sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.7M12 18.8v2.7M2.5 12h2.7M18.8 12h2.7M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M18.7 5.3l-1.9 1.9M7.2 16.8l-1.9 1.9"/>',
@@ -6693,7 +8194,8 @@ const S = {
   fan: 1,
   wacky: 0.35,
   count: 3,
-  outfit: 'lot',
+  outfit: 'lot', // or 'mine'
+  mine: null, // the player's own designs, once there are any: a look for each place on the lot
   word: 'SALE',
   press: false, // the pressure view
   slow: false, // slow motion
@@ -6718,7 +8220,8 @@ function restore() {
   S.fan = number(kept.fan, [0, 1.4], S.fan);
   S.wacky = number(kept.wacky, [0, 1], S.wacky);
   S.count = Math.round(number(kept.count, [1, MOST_GUYS], S.count));
-  if (Object.keys(OUTFITS).includes(kept.outfit)) S.outfit = kept.outfit;
+  if (Array.isArray(kept.mine)) S.mine = SPOTS.map((_, i) => tidyLook(kept.mine[i], readyMade('lot', i)));
+  if (Object.keys(OUTFITS).includes(kept.outfit) || (kept.outfit === 'mine' && S.mine)) S.outfit = kept.outfit;
   S.word = String(kept.word ?? S.word).slice(0, 24);
   for (const k of ['press', 'sound', 'shut']) S[k] = kept[k] === true;
   if (TABS.includes(kept.tab) && !Tab.is(kept.tab)) Tab.go(kept.tab);
@@ -6769,6 +8272,11 @@ const degrees = (v) => `${v < -0.5 ? '−' : ''}${Math.abs(Math.round(v))} °C`;
 
 // Each slider: how it reads its setting, how it changes it, and what it says.
 const part = (of, key, say) => ({ get: () => of[key] * 100, set: (v) => (of[key] = v / 100), say: () => say(of[key]) });
+const sewn = (key, say) => ({
+  get: () => wearing(slot)[key] * 100,
+  set: (v) => restyle(key, { [key]: v / 100 }),
+  say: () => say(wearing(slot)[key]),
+});
 const SLIDERS = {
   gust: part(S.wx, 'gust', (v) => (v < 0.12 ? 'Steady' : percent(v))),
   rain: part(S.wx, 'rain', (v) => falling(v, Weather.snowiness(S.wx.temp) > 0.5)),
@@ -6779,6 +8287,9 @@ const SLIDERS = {
   storm: part(S.wx, 'storm', (v) => (v < 0.16 ? 'None' : v < 0.5 ? 'Distant' : v < 0.8 ? 'Rolling' : 'Violent')),
   fan: part(S, 'fan', (v) => (v < 0.03 ? 'Off' : percent(v))),
   wacky: part(S, 'wacky', (v) => (v < 0.15 ? 'Dignified' : v < 0.45 ? 'Normal' : v < 0.75 ? 'Wild' : 'Unhinged')),
+  tall: sewn('tall', (v) => `${(BUILD[slot].height * v).toFixed(1)} m`),
+  wide: sewn('wide', (v) => `${Math.round(50 * v)} cm`),
+  reach: sewn('reach', (v) => `${(BUILD[slot].arm * v).toFixed(1)} m`),
 };
 
 /* ---- settings -> controls ---- */
@@ -6792,6 +8303,14 @@ const setAttr = (el, name, value) => {
 };
 const setHidden = (el, hidden) => {
   if (el.hidden !== hidden) el.hidden = hidden;
+};
+
+// an outfit's button has three of its guys on it
+const paintSwatch = (el, { body, trim }) => {
+  const colours = `linear-gradient(${body} 58%, ${trim} 58%)`;
+  if (el.dataset.colours === colours) return;
+  el.dataset.colours = colours;
+  el.style.background = colours;
 };
 
 function show() {
@@ -6808,6 +8327,8 @@ function show() {
   setText($('rainName'), snow > 0.9 ? 'Snow' : snow > 0.1 ? 'Sleet' : 'Rain');
   for (const b of $('presets').children) setAttr(b, 'aria-pressed', b.dataset.preset === S.preset);
   for (const b of $('outfits').children) setAttr(b, 'aria-pressed', b.dataset.outfit === S.outfit);
+  setHidden($('yours'), !S.mine);
+  if (S.mine) $('yours').querySelectorAll('i').forEach((el, i) => paintSwatch(el, S.mine[i]));
   setText($('count'), String(S.count));
   $('fewer').disabled = S.count <= 1;
   $('more').disabled = S.count >= MOST_GUYS;
@@ -6821,20 +8342,23 @@ function show() {
   setAttr($('fold'), 'aria-expanded', !S.shut);
   for (const t of TABS) setAttr($(`${t}Tab`), 'aria-selected', Tab.is(t));
   showWind();
+  showDesigner();
 }
 
 /* ---- settings -> simulation ---- */
+let dressed = ''; // what the guys were last put out in
 function apply() {
   if (Screen.is('starting', 'failed')) return; // begin() does this once there's a simulation to change
   Object.assign(Weather.want, S.wx);
   Sim.fan = S.fan;
   Sim.wacky = 0.72 + 0.8 * S.wacky;
-  if (Sim.outfit !== S.outfit || Sim.word !== S.word) {
-    Sim.outfit = S.outfit;
-    Sim.word = S.word;
-    Sim.dressAll();
-  }
-  if (Sim.dancers.length !== S.count) Sim.setCount(S.count);
+  const next = worn(),
+    now = JSON.stringify(next);
+  if (now === dressed) return;
+  dressed = now;
+  Sim.wear(next);
+  // A replay of the session never has a photo in it (showReplay).
+  view.classList.toggle('sentry-block', next.some(({ look }) => look.photo));
 }
 function changed() {
   show();
@@ -6871,7 +8395,23 @@ function showGusts() {
 
 /* ---- camera ---- */
 const HOME = { az: 0.12, el: 0.035, zoom: 1 };
-const Eye = { ...HOME, spinAz: 0, spinEl: 0, below: 320, beside: 0, wide: false, fresh: true };
+const Eye = { ...HOME, spinAz: 0, spinEl: 0, below: 320, beside: 0, wide: false, fresh: true, goal: null };
+// Where the eye's drawn to in the designer: how far it's gone there, 0 to 1, what it looks at, from how high, and how
+// many metres of him it takes in.
+const Close = { near: 0, at: [0, 3.25, -0.9], stand: 1.75, span: 8.9 };
+function closeIn(ease) {
+  const guy = Design.is('off') ? null : Sim.dancers[slot];
+  Close.near = guy || Close.near > 0.002 ? Close.near + ((guy ? 1 : 0) - Close.near) * ease : 0;
+  if (!guy) return;
+  const { height, x, z } = guy.o,
+    top = (guy.NB - 1) * 3,
+    head = Design.is('face', 'hair'), // for those, just his head
+    goal = head ? [guy.C[top], guy.C[top + 1] - 0.5, guy.C[top + 2]] : [x, height / 2 + 0.55, z],
+    by = Close.near < 0.02 ? 1 : ease;
+  for (let c = 0; c < 3; c++) Close.at[c] += (goal[c] - Close.at[c]) * by;
+  Close.stand += ((head ? goal[1] : 1.75) - Close.stand) * by;
+  Close.span += ((head ? 3 : height + 2.6) - Close.span) * by;
+}
 let panelTop = -1; // how high the controls reach, for what floats above them
 // Keeps the guys in the middle of whatever the controls leave free.
 function frameView(dt) {
@@ -6879,6 +8419,7 @@ function frameView(dt) {
   const panel = $('panel').getBoundingClientRect();
   const wide = (Eye.wide = panel.left > W * 0.4); // the controls are beside the scene, not under it
   const ease = Eye.fresh ? 1 : 1 - Math.exp(-dt * 7);
+  closeIn(Eye.fresh || still.matches ? 1 : 1 - Math.exp(-dt * 4.5));
   Eye.fresh = false;
   Eye.beside += ((wide ? W - panel.left : 0) - Eye.beside) * ease;
   Eye.below += ((wide ? 0 : Math.max(0, H - panel.top) + (S.press ? 84 : 0)) - Eye.below) * ease;
@@ -6892,10 +8433,25 @@ function frameView(dt) {
   const seen = 2 * Math.tan(Cam.fov / 2);
   const across = free[0] > free[1] ? (S.count > 3 ? 14.2 : 10) : 5.7;
   const fit = Math.max((8.9 * H) / (seen * free[1]), (across * H) / (seen * free[0]));
-  Cam.dist = Math.min(44, fit * Eye.zoom);
-  Cam.oy = Eye.below / H;
+  const mix = (far, close) => far + (close - far) * Close.near;
+  const lid = wide ? 0 : 56; // the designer keeps his hat clear of the title, too
+  const fitHim = Math.max((Close.span * H) / (seen * (free[1] - lid)), (Math.min(3.4, Close.span) * H) / (seen * free[0]));
+  Cam.dist = Math.min(44, mix(fit, fitHim) * Eye.zoom);
+  Cam.oy = (Eye.below - lid * Close.near) / H;
   Cam.ox = -Eye.beside / W;
-  Cam.at[1] = 3.45 - 0.35 * smooth(0.9, 0.3, Eye.zoom);
+  Cam.at[0] = mix(0, Close.at[0]);
+  Cam.at[1] = mix(3.45 - 0.35 * smooth(0.9, 0.3, Eye.zoom), Close.at[1]);
+  Cam.at[2] = mix(-0.9, Close.at[2]);
+  Cam.stand = mix(1.75, Close.stand);
+  if (!Hand.is('idle')) Eye.goal = null;
+  if (Eye.goal) {
+    const by = still.matches ? 1 : ease;
+    const { az, el, zoom } = Eye.goal;
+    Eye.az += Math.atan2(Math.sin(az - Eye.az), Math.cos(az - Eye.az)) * by;
+    Eye.el += (el - Eye.el) * by;
+    Eye.zoom += (zoom - Eye.zoom) * by;
+    if (Math.abs(Math.sin((az - Eye.az) / 2)) + Math.abs(el - Eye.el) + Math.abs(zoom - Eye.zoom) < 0.002) Eye.goal = null;
+  }
   if (Hand.is('idle')) {
     // a flick carries on for a moment
     Eye.az += Eye.spinAz * dt;
@@ -6910,6 +8466,7 @@ function frameView(dt) {
   Cam.update();
 }
 const zoom = (by) => {
+  Eye.goal = null;
   Eye.zoom = Math.max(0.16, Math.min(2.1, Eye.zoom * by));
 };
 
@@ -7044,7 +8601,10 @@ function lift(e) {
   fingers.delete(e.pointerId);
   if (Hand.is('pulling')) {
     // a tap, not a drag, is a push
-    if (Math.hypot(f.x - f.x0, f.y - f.y0) < 8) shove(held.guy, held.i, ray(f.x, f.y));
+    if (Math.hypot(f.x - f.x0, f.y - f.y0) < 8) {
+      shove(held.guy, held.i, ray(f.x, f.y));
+      if (!Design.is('off')) choose(held.guy.slot);
+    }
     Hand.go('idle');
   } else if (Hand.is('looking')) {
     if (performance.now() - f.t > 60) Eye.spinAz = Eye.spinEl = 0; // it had stopped before it let go
@@ -7079,6 +8639,7 @@ view.addEventListener('dblclick', (e) => {
 });
 let shoved = 0;
 view.addEventListener('keydown', (e) => {
+  Eye.goal = null;
   const turn = { ArrowLeft: [-0.09, 0], ArrowRight: [0.09, 0], ArrowUp: [0, 0.05], ArrowDown: [0, -0.05] }[e.key];
   if (turn) {
     Eye.az += turn[0];
@@ -7093,6 +8654,644 @@ view.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
+/* ---- the designer ---- */
+// The player's own guys are S.mine, a look for each place on the lot, worn while the outfit is 'mine'. The designer
+// changes one of them at a time (`slot`), and he stands still for it (Sim.sheltered).
+const ACROSS = [3, 1, 0, 2, 4]; // the places on the lot, from left to right
+const CALLED = ['in the middle', 'on the left', 'on the right', 'on the far left', 'on the far right'];
+const NYLON = {
+  White: '#f4f6fa',
+  Cream: '#fff6e8',
+  Yellow: '#ffc313',
+  Orange: '#ff6a10',
+  Red: '#e2201c',
+  Pink: '#ff5fa2',
+  Magenta: '#ff2d9b',
+  Purple: '#7a4be0',
+  Navy: '#1b2a6b',
+  Blue: '#1460d2',
+  Sky: '#28b8d5',
+  Teal: '#0fa896',
+  Green: '#0b7a3b',
+  Lime: '#b7f000',
+  Grey: '#9aa1ab',
+  Black: '#1c1c20',
+  Peach: '#f7c9a4',
+  Tan: '#d9a47c',
+  Brown: '#8a5232',
+  Chocolate: '#3b2416',
+};
+// What can be coloured, and when there's any of it on him
+const PARTS = {
+  body: ['Body', () => true],
+  trim: ['Print', (l) => l.print !== 'plain' || l.hat !== 'none' || l.extras.includes('bowtie')],
+  arms: ['Arms', () => true],
+  hair: ['Hair', (l) => l.hairdo !== 'none' || l.extras.includes('beard') || l.extras.includes('moustache')],
+  hatC: ['Hat', (l) => l.hat !== 'none'],
+  ink: ['Letters', () => letteringOf(slot).trim() !== ''],
+};
+let slot = 0; // whose design it is
+let tint = 'body'; // which of PARTS the colours are for
+let past = []; // what S.mine was before each change, for Undo
+let latest = { by: '', at: 0 }; // the last change: what made it, and when
+let before = null; // how things were when the designer was opened
+
+const wearing = (i) => (S.outfit === 'mine' ? S.mine[i] : readyMade(S.outfit, i));
+// What's on a guy's chest. One word of the lot's goes on the guy in the middle; several are shared out among them all.
+function letteringOf(i) {
+  const words = S.word.trim().split(/\s+/);
+  return wearing(i).word ?? (words.length > 1 || i === 0 ? words[i % words.length] : '');
+}
+const worn = () => Array.from({ length: S.count }, (_, i) => ({ look: wearing(i), word: letteringOf(i) }));
+
+// Changes some of his look. Undo takes back a drag along a slider, or a word that's typed, in one go.
+function restyle(by, change) {
+  const now = performance.now();
+  if (by !== latest.by || now - latest.at > 1200) {
+    past.push(JSON.stringify({ mine: S.mine, slot }));
+    if (past.length > 60) past.shift();
+  }
+  latest = { by, at: now };
+  S.mine[slot] = { ...S.mine[slot], ...change };
+}
+// For what's changed by dragging: a new guy is slow work to sew and print, so only a few times a second.
+let fitting = 0;
+function fitSoon() {
+  show();
+  save();
+  if (fitting) return;
+  fitting = setTimeout(() => {
+    fitting = 0;
+    apply();
+  }, 110);
+}
+function undo() {
+  const last = past.pop();
+  if (!last) return;
+  latest = { by: '', at: 0 };
+  const { mine, slot: whose } = JSON.parse(last);
+  S.mine = mine.map((look) => tidyLook(look, PLAIN)); // which leaves out a photo that's been deleted since
+  if (whose < S.count) slot = whose;
+  changed();
+}
+// One of anything, by luck. His lettering and his photo stay.
+function anyLook() {
+  const one = (list) => list[Math.floor(Math.random() * list.length)],
+    colours = Object.values(NYLON),
+    body = one(colours),
+    trim = one(colours.filter((c) => Math.abs(lum(c) - lum(body)) > 45)),
+    sewn = ([least, most]) => least + ((most - least) * (Math.random() + Math.random() + Math.random())) / 3,
+    look = { ...PLAIN, body, trim, arms: one([trim, trim, one(colours)]), hair: one([trim, one(colours)]), hatC: one([trim, one(colours)]) };
+  for (const k in CHOICES) look[k] = one(Object.keys(CHOICES[k]));
+  if (Math.random() < 0.4) look.hat = 'none';
+  look.extras = Object.keys(EXTRAS).filter(() => Math.random() < 0.18);
+  for (const k in SEWN) look[k] = sewn(SEWN[k]);
+  return look;
+}
+const dressUp = (by, look) => {
+  const { word, photo } = S.mine[slot];
+  restyle(by, { ...look, word, photo });
+  changed();
+};
+
+function openDesigner() {
+  before = { mine: S.mine, outfit: S.outfit, eye: { az: Eye.az, el: Eye.el, zoom: Eye.zoom } };
+  S.mine ??= SPOTS.map((_, i) => structuredClone(wearing(i)));
+  S.outfit = 'mine';
+  S.press = S.shut = false; // the pressure view's colours would cover his
+  past = [];
+  latest = { by: '', at: 0 };
+  slot = Math.min(slot, S.count - 1);
+  Design.go('looks');
+  $('looksTab').focus({ preventScroll: true });
+}
+function closeDesigner() {
+  if (!past.length) ({ mine: S.mine, outfit: S.outfit } = before); // nothing was designed
+  Design.go('off');
+  $('designBtn').focus();
+}
+function turnTo(goal) {
+  Eye.spinAz = Eye.spinEl = 0;
+  Eye.goal = goal;
+}
+const faceHim = () => turnTo({ az: SPOTS[slot][2], el: HOME.el, zoom: 1 });
+function choose(i) {
+  if (i === slot) return;
+  slot = i;
+  latest = { by: '', at: 0 };
+  faceHim();
+  changed();
+  showChosen();
+}
+// Brings what he's wearing into view, in each row that scrolls.
+function showChosen() {
+  for (const row of document.querySelectorAll(`#${Design.state}Leaf .tiles`)) {
+    const on = row.querySelector('[aria-pressed="true"]');
+    if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }
+}
+
+// A picture on a button, drawn again only when what it's of has changed. Any of them can show a photo, so none is ever
+// in a session replay.
+const drawn = new WeakMap();
+function picture(button, of, draw) {
+  const c = button.querySelector('canvas'),
+    key = JSON.stringify(of);
+  if (drawn.get(c) === key) return;
+  drawn.set(c, key);
+  draw(c);
+}
+const tile = (name, wide, tall, { data, words = false }) =>
+  `<button ${data} ${words ? '' : `aria-label="${name}"`} aria-pressed="false"><canvas class="sentry-block" width="${wide * 2}" height="${tall * 2}" style="width:${wide}px;height:${tall}px" aria-hidden="true"></canvas>${words ? `<span>${name}</span>` : ''}</button>`;
+const ROWS = {
+  print: ['Print', 50, 60],
+  eyes: ['Eyes', 66, 48],
+  brows: ['Eyebrows', 66, 48],
+  mouth: ['Mouth', 66, 48],
+  extras: ['Extras', 58, 66],
+  hairdo: ['Hair', 60, 72],
+  hat: ['Hat', 60, 72],
+};
+
+function showDesigner() {
+  if (Design.is('off')) return;
+  const look = S.mine[slot];
+  const on = (el, is) => setAttr(el, 'aria-pressed', is);
+  for (const k in PAGES) setAttr($(`${k}Tab`), 'aria-selected', Design.is(k));
+  for (const b of $('chips').children) {
+    const i = Number(b.dataset.slot);
+    setHidden(b, i >= S.count);
+    if (i >= S.count) continue;
+    on(b, i === slot);
+    const his = S.mine[i];
+    picture(b, [his, Photos.ready(his.photo)], (c) => portrait(c, his, 1.95));
+  }
+  setHidden($('another'), S.count >= MOST_GUYS);
+  $('undoBtn').disabled = !past.length;
+
+  if (Design.is('colours')) {
+    if (!PARTS[tint][1](look)) tint = 'body';
+    for (const b of $('parts').children) {
+      const k = b.dataset.part;
+      on(b, k === tint);
+      b.disabled = !PARTS[k][1](look);
+      const dot = b.firstElementChild,
+        colour = look[k] || 'transparent';
+      if (dot.dataset.colour !== colour) {
+        dot.dataset.colour = colour;
+        dot.style.background = colour;
+      }
+    }
+    const now = look[tint].toLowerCase();
+    for (const b of $('swatches').querySelectorAll('button')) on(b, b.dataset.colour === now);
+    setHidden($('bestInk'), tint !== 'ink');
+    const own = now !== '' && !Object.values(NYLON).includes(now);
+    $('dyeLabel').classList.toggle('on', own);
+    if (now && $('dye').value !== now) $('dye').value = now;
+  }
+  const photo = Photos.has(look.photo);
+  for (const kind in ROWS) {
+    const row = $(`${kind}Tiles`),
+      names = kind === 'extras' ? EXTRAS : CHOICES[kind];
+    if (kind === 'eyes' || kind === 'brows' || kind === 'mouth') setHidden(row.parentElement, photo);
+    if (row.closest('.leaf').id !== `${Design.state}Leaf` || row.parentElement.hidden) continue;
+    for (const b of row.children) {
+      const name = b.dataset.pick;
+      on(b, kind === 'extras' ? look.extras.includes(name) : look[kind] === name);
+      picture(b, [{ ...look, word: 0, tall: 0, wide: 0, reach: 0, [kind]: 0 }, Photos.ready(look.photo)], (c) =>
+        kind === 'extras' ? PICTURES.extras(c, look, name) : PICTURES[kind](c, { ...look, [kind]: name }),
+      );
+    }
+    const chosen = kind === 'extras' ? look.extras.map((k) => names[k][0]).join(', ') || 'None' : names[look[kind]][0];
+    setText($(`${kind}Name`), chosen);
+  }
+  if (Design.is('face')) showPhotos(look);
+  if (document.activeElement !== $('ownWord')) $('ownWord').value = letteringOf(slot);
+}
+// The row his face is chosen from: the one that's drawn, each photo there is, and a way to add one.
+function showPhotos(look) {
+  const ids = ['', ...Object.keys(Photos.made)],
+    row = $('photoTiles');
+  if (row.dataset.ids !== ids.join()) {
+    row.dataset.ids = ids.join();
+    for (const b of row.querySelectorAll('[data-photo]')) b.remove();
+    const tiles = ids.map((id, i) => tile(id ? `Photo ${i}` : 'Drawn', 58, 66, { data: `data-photo="${id}"` }));
+    row.insertAdjacentHTML('afterbegin', tiles.join(''));
+  }
+  for (const b of row.querySelectorAll('[data-photo]')) {
+    const { photo } = b.dataset;
+    setAttr(b, 'aria-pressed', photo === look.photo);
+    const him = { ...look, photo, extras: [], hat: 'none', hairdo: 'none', word: 0, tall: 0, wide: 0, reach: 0 };
+    picture(b, [him, Photos.ready(photo)], (c) => portrait(c, him, 1.95));
+  }
+  setText($('photoName'), look.photo ? 'A photo' : 'Drawn');
+  setHidden($('binPhoto'), !look.photo);
+}
+
+function wireDesigner() {
+  $('designBtn').onclick = openDesigner;
+  $('doneBtn').onclick = closeDesigner;
+  $('undoBtn').onclick = undo;
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !Design.is('off') && !document.querySelector('dialog[open]')) closeDesigner();
+  });
+
+  $('chips').innerHTML = ACROSS.map((i) =>
+    tile(`The guy ${CALLED[i]}`, 40, 40, { data: `data-slot="${i}"` }),
+  ).join('');
+  onPick('chips', (b) => choose(Number(b.dataset.slot)));
+  $('another').onclick = () => {
+    S.count = Math.min(MOST_GUYS, S.count + 1);
+    choose(S.count - 1);
+  };
+  for (const k in PAGES) {
+    $(`${k}Tab`).onclick = () => {
+      if (!Design.is(k)) Design.go(k);
+      else if (S.shut) {
+        S.shut = false;
+        changed();
+      }
+    };
+  }
+  $('designTabs').addEventListener('keydown', (e) => {
+    const names = Object.keys(PAGES),
+      step = { ArrowRight: 1, ArrowLeft: names.length - 1 }[e.key];
+    if (!step) return;
+    Design.go(names[(names.indexOf(Design.state) + step) % names.length]);
+    $(`${Design.state}Tab`).focus();
+  });
+
+  // whole looks to start from: the characters, then the ready-made outfits
+  const looks = { ...CAST };
+  for (const outfit in OUTFITS) OUTFITS[outfit].forEach((_, i) => (looks[`${OUTFIT_NAMES[outfit]} ${i + 1}`] = readyMade(outfit, i)));
+  $('lookTiles').insertAdjacentHTML(
+    'beforeend',
+    Object.keys(looks)
+      .map((name) => tile(name, 64, 80, { data: `data-look="${name}"`, words: true }))
+      .join(''),
+  );
+  for (const b of $('lookTiles').querySelectorAll('[data-look]')) {
+    b.removeAttribute('aria-pressed'); // it's somewhere to start, not something that's on
+    portrait(b.firstElementChild, looks[b.dataset.look], 2.3);
+  }
+  onPick('lookTiles', (b) => {
+    if (b.id === 'dice') dressUp('dice', anyLook());
+    else dressUp(`look ${b.dataset.look}`, looks[b.dataset.look]);
+  });
+
+  $('parts').innerHTML = Object.entries(PARTS)
+    .map(([k, [name]]) => `<button data-part="${k}" aria-pressed="false"><i></i>${name}</button>`)
+    .join('');
+  onPick('parts', (b) => {
+    tint = b.dataset.part;
+    show();
+  });
+  $('dyeLabel').insertAdjacentHTML(
+    'beforebegin',
+    Object.entries(NYLON)
+      .map(([name, colour]) => `<button data-colour="${colour}" style="background:${colour}" aria-label="${name}" aria-pressed="false"></button>`)
+      .join(''),
+  );
+  onPick('swatches', (b) => {
+    restyle(`paint ${tint}`, { [tint]: b.dataset.colour });
+    changed();
+  });
+  $('dye').addEventListener('input', (e) => {
+    restyle(`dye ${tint}`, { [tint]: e.target.value });
+    fitSoon();
+  });
+
+  for (const kind in ROWS) {
+    const [name, wide, tall] = ROWS[kind],
+      names = kind === 'extras' ? EXTRAS : CHOICES[kind];
+    $(`${kind}Row`).innerHTML =
+      `<span class="label">${name} <small id="${kind}Name"></small></span><div class="tiles" id="${kind}Tiles" role="group" aria-label="${name}">${Object.keys(
+        names,
+      )
+        .map((k) => tile(names[k][0], wide, tall, { data: `data-pick="${k}"` }))
+        .join('')}</div>`;
+    onPick(`${kind}Tiles`, (b) => {
+      const { extras } = S.mine[slot],
+        k = b.dataset.pick;
+      if (kind !== 'extras') restyle(kind, { [kind]: k });
+      else restyle(`extra ${k}`, { extras: Object.keys(EXTRAS).filter((e) => extras.includes(e) !== (e === k)) });
+      changed();
+    });
+  }
+  for (const id in SEWN) {
+    const [least, most] = SEWN[id];
+    $(id).min = least * 100;
+    $(id).max = most * 100;
+  }
+  let typing = 0;
+  $('ownWord').addEventListener('input', (e) => {
+    restyle('word', { word: e.target.value });
+    clearTimeout(typing);
+    typing = setTimeout(changed, 200);
+  });
+  $('ownWord').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') e.target.blur();
+  });
+
+  $('photoTiles').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'addPhoto') {
+      if (Object.keys(Photos.made).length < Photos.MOST) openBooth();
+      else hint('That’s as many photos as there’s room for. Delete one first.');
+      return;
+    }
+    restyle('photo', { photo: b.dataset.photo });
+    changed();
+  });
+  $('binPhoto').onclick = () => {
+    const { photo } = S.mine[slot];
+    delete Photos.made[photo];
+    Photos.save();
+    S.mine = S.mine.map((look) => (look.photo === photo ? { ...look, photo: '' } : look));
+    past = past.map((was) => was.replaceAll(`"photo":"${photo}"`, '"photo":""'));
+    changed();
+    $('photoTiles').firstElementChild.focus({ preventScroll: true });
+  };
+  Photos.onLoad = () => {
+    show();
+    if (Sim.dancers.length) Sim.wear(Sim.worn);
+  };
+}
+
+/* ---- the photo booth ---- */
+// Takes his face from photos: one from the front, then one from each side if they're wanted. Each is lined up with the
+// outline of a head on a plate, and unroll() makes one picture of them. Nothing in here leaves the page.
+const STEPS = {
+  front: { title: 'From the front', say: 'Look straight at the camera, in even light.' },
+  left: { title: 'Left side', say: 'Now the sides, so he looks right all the way round. Turn until your left ear’s to the camera.' },
+  right: { title: 'Right side', say: 'And the other way, with your right ear to the camera.' },
+};
+let shots = {}; // the plates so far, by step
+let snap = null; // the photo on the plate, before it's lined up
+let place = null; // and how it's lying there
+let stream = null; // the camera, while it's on
+let facingMe = true; // whether it's the one on the screen's side
+let shotStep = 'front';
+const plateNow = () => $('plate').getContext('2d');
+
+function openBooth() {
+  shots = {};
+  shotStep = 'front';
+  Booth.go('choosing');
+  $('booth').showModal();
+}
+function cameraOff() {
+  if (stream) for (const track of stream.getTracks()) track.stop();
+  stream = null;
+  $('lens').srcObject = null;
+}
+async function cameraOn() {
+  if (!Booth.go('asking')) return;
+  const at = Booth.seq;
+  cameraOff();
+  let found = null;
+  try {
+    found = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: facingMe ? 'user' : 'environment', width: { ideal: 1280 }, height: { ideal: 960 } },
+    });
+  } catch {
+    /* there isn't one, or the answer was no */
+  }
+  if (Booth.seq !== at) {
+    if (found) for (const track of found.getTracks()) track.stop(); // it came too late
+    return;
+  }
+  if (!found) {
+    Booth.go('choosing', 'The camera isn’t available. You can still choose a photo.');
+    return;
+  }
+  stream = found;
+  facingMe = (found.getVideoTracks()[0].getSettings?.().facingMode ?? 'user') !== 'environment';
+  const lens = $('lens');
+  lens.srcObject = found;
+  try {
+    await lens.play();
+  } catch {
+    /* it plays by itself once it can */
+  }
+  const eyes = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  if (Booth.seq !== at) return;
+  $('turnCamera').hidden = eyes.filter((e) => e.kind === 'videoinput').length < 2;
+  Booth.go('live');
+}
+// The back camera is someone else's to hold, so it takes the picture at once. This side's gives time to turn.
+function shutter() {
+  if (!facingMe) return void takeShot();
+  if (!Booth.go('counting')) return;
+  const at = Booth.seq;
+  let left = 3;
+  const tick = () => {
+    if (Booth.seq !== at) return;
+    setText($('ticker'), String(left));
+    if (left-- === 0) takeShot();
+    else setTimeout(tick, 900);
+  };
+  tick();
+}
+function takeShot() {
+  const lens = $('lens');
+  if (!lens.videoWidth) {
+    if (Booth.is('counting')) Booth.go('live');
+    showBooth('The camera has nothing to show yet. Try again.');
+    return;
+  }
+  layOut(lens, lens.videoWidth, lens.videoHeight);
+}
+async function openPhoto(file) {
+  if (!file || !Booth.go('opening')) return;
+  const at = Booth.seq,
+    url = URL.createObjectURL(file),
+    image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+  } catch {
+    /* it isn't a picture this browser can read */
+  }
+  URL.revokeObjectURL(url);
+  if (Booth.seq !== at) return;
+  if (image.naturalWidth) layOut(image, image.naturalWidth, image.naturalHeight);
+  else Booth.go('choosing', 'That file couldn’t be read. Try another photo.');
+}
+// Puts a picture on the plate, as it was in the camera: filling it, from the middle.
+function layOut(picture, w, h) {
+  const k = Math.min(1, 1400 / Math.max(w, h));
+  snap = mkCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+  snap.getContext('2d').drawImage(picture, 0, 0, snap.width, snap.height);
+  place = { x: 0, y: 0, size: 0, tilt: 0, flip: false }; // size: how many times it's doubled
+  $('photoSize').value = $('photoTilt').value = 0;
+  drawPlate();
+  Booth.go('placing');
+}
+function drawPlate() {
+  const x = plateNow(),
+    { w, h } = PLATE,
+    cover = Math.max(w / snap.width, h / snap.height);
+  const put = (dx, dy, k, tilt) => {
+    x.setTransform(1, 0, 0, 1, w / 2 + dx, h / 2 + dy);
+    x.rotate(tilt);
+    x.scale(place.flip ? -k : k, k);
+    x.drawImage(snap, -snap.width / 2, -snap.height / 2);
+  };
+  put(0, 0, cover, 0); // under it, for wherever it doesn't reach
+  put(place.x, place.y, cover * 2 ** place.size, (place.tilt * Math.PI) / 180);
+  x.setTransform(1, 0, 0, 1, 0, 0);
+}
+function move(change) {
+  Object.assign(place, change);
+  place.x = Math.max(-PLATE.w, Math.min(PLATE.w, place.x));
+  place.y = Math.max(-PLATE.h, Math.min(PLATE.h, place.y));
+  place.size = Math.max(-1, Math.min(3, place.size));
+  drawPlate();
+}
+function keepShot() {
+  const c = mkCanvas(PLATE.w, PLATE.h);
+  c.getContext('2d').drawImage($('plate'), 0, 0);
+  shots[shotStep] = c;
+  if (shotStep === 'right') return void develop();
+  shotStep = shotStep === 'front' ? 'left' : 'right';
+  Booth.go(stream ? 'live' : 'choosing');
+}
+function develop() {
+  const id = Photos.add(unroll(shots));
+  const room = Photos.save();
+  Booth.go('closed');
+  $('booth').close();
+  restyle('photo', { photo: id });
+  changed();
+  showChosen();
+  if (!room) hint('There’s no room in this browser to keep that photo, so it goes when you leave.', 7000);
+}
+// The outline of a head, to line one up with, facing the camera or to one side.
+function headLines(side) {
+  const out = [],
+    back = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40,
+      half = headHalf(Math.max(t, 0.002), !!side),
+      nose = side ? 26 * Math.exp(-(((t - 0.62) / 0.055) ** 2)) - 14 * Math.exp(-(((t - 0.5) / 0.05) ** 2)) : 0;
+    out.push([PLATE.w / 2 - half - nose, headY(t)]);
+    back.unshift([PLATE.w / 2 + half, headY(t)]);
+  }
+  const path = `M${[...out, ...back].map((q) => q.map((v) => v.toFixed(1)).join(' ')).join('L')}Z`,
+    y = headY(0.5);
+  if (!side) return `<path d="${path}"/><path d="M96 ${y}q26 -18 52 0q-26 18 -52 0M212 ${y}q26 -18 52 0q-26 18 -52 0M140 ${headY(0.79)}q40 22 80 0"/>`;
+  const turned = side === 'right' ? ` transform="translate(${PLATE.w}) scale(-1 1)"` : '';
+  return `<g${turned}><path d="${path}"/><path d="M66 ${y}q20 -18 34 0q-14 14 -34 0M196 ${y - 6}q34 -34 44 4q2 26 -20 40q-14 6 -18 -12"/></g>`;
+}
+function showBooth(note = '') {
+  const { title, say } = STEPS[shotStep],
+    to = Booth.state,
+    side = shotStep !== 'front';
+  setText($('boothTitle'), title);
+  const says = {
+    asking: 'Waiting for the camera',
+    opening: 'Opening it',
+    placing: 'Drag and pinch it until the head fits the outline.',
+  }[to];
+  setText($('boothSays'), note || says || say);
+  $('guide').innerHTML = headLines(side && shotStep);
+  $('useCamera').hidden = !navigator.mediaDevices?.getUserMedia;
+  $('plateBox').classList.toggle('mirror', facingMe && Booth.is('live', 'counting'));
+  for (const b of document.querySelectorAll('.enough')) {
+    b.hidden = !side;
+    setText(b, shotStep === 'left' ? 'Skip the sides' : 'Same on both sides');
+  }
+  setText($('keepShot'), shotStep === 'right' ? 'Done' : 'Next');
+  if (Booth.is('choosing')) plateNow().clearRect(0, 0, PLATE.w, PLATE.h);
+}
+function wireBooth() {
+  const booth = $('booth'),
+    file = $('photoFile');
+  booth.addEventListener('close', () => {
+    if (!Booth.is('closed')) Booth.go('closed');
+  });
+  $('shutBooth').onclick = () => booth.close();
+  $('useCamera').onclick = cameraOn;
+  $('turnCamera').onclick = () => {
+    facingMe = !facingMe;
+    cameraOn();
+  };
+  for (const b of document.querySelectorAll('.pickPhoto')) b.onclick = () => file.click();
+  file.addEventListener('change', () => {
+    openPhoto(file.files[0]);
+    file.value = ''; // so the same one can be chosen again
+  });
+  $('snapBtn').onclick = shutter;
+  for (const b of document.querySelectorAll('.enough')) b.onclick = develop;
+  $('retake').onclick = () => Booth.go(stream ? 'live' : 'choosing');
+  $('keepShot').onclick = keepShot;
+  $('flipPhoto').onclick = () => move({ flip: !place.flip });
+  $('photoSize').addEventListener('input', (e) => move({ size: Number(e.target.value) / 100 }));
+  $('photoTilt').addEventListener('input', (e) => move({ tilt: Number(e.target.value) }));
+
+  // one finger moves the photo; two turn it and change its size as well
+  const box = $('plateBox'),
+    down = new Map();
+  const span = () => {
+    const [a, b] = [...down.values()];
+    return { far: Math.hypot(a.x - b.x, a.y - b.y), turn: Math.atan2(b.y - a.y, b.x - a.x) };
+  };
+  takeTouches(box);
+  box.addEventListener('pointerdown', (e) => {
+    if (!Booth.is('placing')) return;
+    try {
+      box.setPointerCapture(e.pointerId);
+    } catch {
+      /* the finger has already gone */
+    }
+    down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  box.addEventListener('pointermove', (e) => {
+    const f = down.get(e.pointerId);
+    if (!f || !Booth.is('placing') || down.size > 2) return;
+    const k = PLATE.w / box.clientWidth / down.size,
+      was = down.size === 2 && span(),
+      change = { x: place.x + (e.clientX - f.x) * k, y: place.y + (e.clientY - f.y) * k };
+    f.x = e.clientX;
+    f.y = e.clientY;
+    if (was?.far) {
+      const now = span(),
+        turned = Math.atan2(Math.sin(now.turn - was.turn), Math.cos(now.turn - was.turn));
+      change.size = place.size + Math.log2(Math.max(1, now.far) / was.far);
+      change.tilt = Math.max(-45, Math.min(45, place.tilt + (turned * 180) / Math.PI));
+    }
+    move(change);
+    $('photoSize').value = place.size * 100;
+    $('photoTilt').value = place.tilt;
+  });
+  for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, (e) => down.delete(e.pointerId));
+  box.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      if (!Booth.is('placing')) return;
+      move({ size: place.size - e.deltaY * 0.0016 });
+      $('photoSize').value = place.size * 100;
+    },
+    { passive: false },
+  );
+  box.addEventListener('keydown', (e) => {
+    const by = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[e.key];
+    if (!by || !Booth.is('placing')) return;
+    e.preventDefault();
+    move({ x: place.x + by[0], y: place.y + by[1] });
+  });
+  // the camera never runs behind a hidden tab
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    cameraOff();
+    if (Booth.is('asking', 'live', 'counting')) Booth.go('choosing');
+  });
+}
+
 /* ---- wiring the controls ---- */
 let hinting = 0;
 function hint(text, ms = 4200) {
@@ -7101,13 +9300,13 @@ function hint(text, ms = 4200) {
   clearTimeout(hinting);
   hinting = setTimeout(() => $('hint').classList.add('off'), ms);
 }
+// where a button in a group was tapped, that button
+const onPick = (id, act) =>
+  $(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) act(b);
+  });
 function wire() {
-  // where a button in a group was tapped, that button
-  const onPick = (id, act) =>
-    $(id).addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (b) act(b);
-    });
   const toggle = (id, key) => {
     $(id).onclick = () => {
       S[key] = !S[key];
@@ -7131,23 +9330,28 @@ function wire() {
     b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' });
     if (name === 'Thunderstorm') Weather.nextBolt = 2.2; // the first one soon
   });
-  const called = { lot: 'Car lot', sherbet: 'Sherbet', neon: 'Neon', winter: 'Holiday' };
-  $('outfits').innerHTML = Object.entries(OUTFITS)
-    .map(([k, colours]) => {
-      const three = colours.slice(0, 3).map(([top, tail]) => `<i style="background:linear-gradient(${top} 58%,${tail} 58%)"></i>`);
-      return `<button data-outfit="${k}" aria-label="${called[k]} colours">${three.join('')}</button>`;
-    })
-    .join('');
+  for (const outfit in OUTFITS) {
+    const b = $('yours').cloneNode(true);
+    b.removeAttribute('id');
+    b.dataset.outfit = outfit;
+    b.setAttribute('aria-label', `${OUTFIT_NAMES[outfit]} colours`);
+    b.querySelectorAll('i').forEach((el, i) => paintSwatch(el, readyMade(outfit, i)));
+    b.hidden = false;
+    $('yours').before(b);
+  }
   onPick('outfits', (b) => {
     S.outfit = b.dataset.outfit;
     changed();
   });
 
+  wireDesigner();
+  wireBooth();
   for (const id in SLIDERS) {
     $(id).addEventListener('input', (e) => {
       SLIDERS[id].set(Number(e.target.value));
       if (id in S.wx) S.preset = '';
-      changed();
+      if (id in SEWN) fitSoon();
+      else changed();
     });
   }
   $('fewer').onclick = () => {
@@ -7161,6 +9365,7 @@ function wire() {
   let typing = 0;
   $('word').addEventListener('input', (e) => {
     S.word = e.target.value;
+    if (S.outfit === 'mine') S.mine = S.mine.map((look) => ({ ...look, word: null })); // over any of their own
     clearTimeout(typing);
     typing = setTimeout(changed, 250); // printing five chests is slow work
   });
@@ -7322,6 +9527,7 @@ function readouts(dt) {
 // once the frame is over. It goes by the clock: a slow frame counts for less than it took in everything else here.
 let shown = -Infinity;
 function showReplay(now) {
+  if (view.classList.contains('sentry-block')) return; // somebody's photo is on a guy
   if (now - shown < 2000 || !window.Sentry?.getReplay?.()?.getRecordingMode()) return;
   shown = now;
   const replay = window.Sentry.getClient().getIntegrationByName('ReplayCanvas');
@@ -7357,6 +9563,10 @@ function run() {
   const frame = (now) => {
     if (Screen.seq !== at) return; // it paused or failed; if it's playing again, that has a loop of its own
     requestAnimationFrame(frame);
+    if (!Booth.is('closed')) {
+      last = 0; // the booth covers it, and the camera wants the battery
+      return;
+    }
     if (Render.soft && now - last < SOFT_GAP) return;
     const raw = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
     last = now;
@@ -7403,9 +9613,7 @@ function begin() {
     Weather.wet = rain > 0.1 && temp > 1 ? 0.8 : 0;
     Weather.puddle = rain > 0.3 && temp > 1 ? 0.5 : 0;
     Weather.snowCover = rain > 0.2 && temp < 0 ? 0.7 : 0;
-    Sim.outfit = S.outfit;
-    Sim.word = S.word;
-    Sim.setCount(S.count);
+    Sim.wear(worn());
   } catch (e) {
     fail('The 3D scene couldn’t start.', true);
     throw e;
@@ -7433,7 +9641,7 @@ function begin() {
   const mouse = 'Drag a guy to pull him. Drag the sky to look around, scroll to zoom.';
   const touch = 'Drag a guy to pull him. Drag the sky to look around.';
   setTimeout(() => {
-    if (Screen.is('playing') && Hand.is('idle')) hint(matchMedia('(pointer: coarse)').matches ? touch : mouse, 6000);
+    if (Screen.is('playing') && Hand.is('idle') && Design.is('off')) hint(matchMedia('(pointer: coarse)').matches ? touch : mouse, 6000);
   }, 1200);
 }
 document.addEventListener('visibilitychange', () => {
@@ -7441,6 +9649,7 @@ document.addEventListener('visibilitychange', () => {
   else if (!document.hidden && Screen.is('paused')) Screen.go('playing');
 });
 
+Photos.restore();
 restore();
 document.documentElement.classList.toggle('night', S.wx.hour < 5.5 || S.wx.hour > 20.6); // the sky until there's a real one
 wire();
@@ -7460,6 +9669,10 @@ if (DEBUG) {
       hand: Hand.state,
       tab: Tab.state,
       sound: Sound.state.state,
+      design: Design.state,
+      booth: Booth.state,
+      slot,
+      photos: Object.keys(Photos.made),
       settings: JSON.parse(JSON.stringify(S)),
       weather: {
         ...Weather.now,
@@ -7497,7 +9710,10 @@ if (DEBUG) {
     step(seconds) {
       for (let n = Math.round(seconds * 60); n > 0; n--) advance(1 / 60);
       while (Render.growNoise(Render.n3S));
-      if (seconds > 0.1) Render.skyAge = 0; // it builds up over many frames, and only this one is drawn
+      if (seconds > 0.1) {
+        Render.skyAge = 0; // it builds up over many frames, and only this one is drawn
+        Eye.fresh = true; // and the eye has had the time to get where it's going
+      }
       paint(1 / 60);
       readouts(Math.max(seconds, 1 / 60));
       return this.state();
