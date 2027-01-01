@@ -1,4 +1,4 @@
-## 2026-12-31
+## 2027-01-01
 
 - On an iPhone, tapping quickly on the scope no longer brings up "Search Web".
 
