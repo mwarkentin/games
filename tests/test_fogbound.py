@@ -627,6 +627,8 @@ def test_sinking_the_whole_fleet_wins_and_the_next_game_plays(page: Page, site_u
     page.add_init_script(COUNT_AUDIO)
     new_game(page, site_url)
     set_sail(page)
+    # The fanfare's notes are triangle waves, and so are some admirals' voices, but not these two's.
+    page.evaluate("window.__fog.cast('vane', 'ironjaw')")
     hull = enemy(page)
     for cell in hull[:5]:
         fire(page, cell)

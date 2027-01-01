@@ -274,30 +274,34 @@ def test_a_click_anywhere_on_him_reaches_him(page: Page, site_url, errors, close
             closer,
         )
     # Up his front, down the middle and a little to each side, at moments of the dance; each click says what it did.
-    did = page.evaluate(
+    # So does one in each corner of the view, off the controls.
+    did, corners = page.evaluate(
         """() => {
-      const view = document.getElementById('view'), did = [];
+      const view = document.getElementById('view'), did = [], corners = [];
+      const click = (x, y) => {
+        const at = { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y, bubbles: true };
+        view.dispatchEvent(new PointerEvent('pointerdown', at));
+        const hand = document.documentElement.dataset.hand;
+        view.dispatchEvent(new PointerEvent('pointercancel', at));
+        return hand;
+      };
       for (let n = 0; n < 12; n++) {
         __wacky.step(0.35);
         for (let up = 0.2; up < 0.9; up += 0.03) for (const side of [-12, 0, 12]) {
           const { x: middle, y } = __wacky.where(0, up), x = middle + side;
           if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
-          const at = { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y, bubbles: true };
-          view.dispatchEvent(new PointerEvent('pointerdown', at));
-          did.push(document.documentElement.dataset.hand);
-          view.dispatchEvent(new PointerEvent('pointercancel', at));
+          did.push(click(x, y));
         }
+        for (const [x, y] of [[200, 200], [2000, 200], [200, 1240], [2400, 1240]]) corners.push(click(x, y));
       }
-      return did;
+      return [did, corners];
     }"""
     )
     assert len(did) > 50
     assert did.count("pulling") == len(did), f"{did.count('looking')} of {len(did)} missed him"
-    # Well clear of him, it's still the sky.
-    page.mouse.move(200, 200)
-    page.mouse.down()
-    expect(html(page)).to_have_attribute("data-hand", "looking")
-    page.mouse.up()
+    # Well clear of him, it's still the sky. Zoomed in, he swings through any one corner now and then, but never most of
+    # them for long: in 1,600 moments he was never in more than 13 of 48 running.
+    assert corners.count("looking") > len(corners) / 2, f"{corners.count('pulling')} of {len(corners)} caught him"
     assert errors == []
 
 
